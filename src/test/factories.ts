@@ -70,6 +70,7 @@ export function makeItem(overrides: Partial<SaleItem> = {}): SaleItem {
     label: 'R$ 10',
     priceCents: 1000,
     qty: 1,
+    position: 0,
     ...meta(),
     ...overrides,
   };
@@ -88,6 +89,7 @@ export function makePayment(
     amountCents,
     receivedCents: cash?.receivedCents ?? null,
     changeCents: cash?.changeCents ?? null,
+    position: 0,
     ...meta(),
   };
 }

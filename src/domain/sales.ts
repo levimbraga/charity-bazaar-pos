@@ -76,22 +76,24 @@ export function buildSaleRecords(
     ...meta(ctx.now),
   };
   // Stored oldest-first (the cart keeps the newest line on top).
-  const items: SaleItem[] = [...cart.lines].reverse().map((line) => ({
+  const items: SaleItem[] = [...cart.lines].reverse().map((line, position) => ({
     id: ctx.newId(),
     saleId,
     tierId: line.tierId,
     label: line.label,
     priceCents: line.priceCents,
     qty: line.qty,
+    position,
     ...meta(ctx.now),
   }));
-  const payments: Payment[] = cart.payments.map((payment) => ({
+  const payments: Payment[] = cart.payments.map((payment, position) => ({
     id: ctx.newId(),
     saleId,
     method: payment.method,
     amountCents: payment.amountCents,
     receivedCents: payment.receivedCents,
     changeCents: payment.changeCents,
+    position,
     ...meta(ctx.now),
   }));
   return { sale, items, payments };
@@ -124,7 +126,8 @@ export function assertCanUndo(
 
 /** Puts the items of an undone sale back in a cart (newest on top, no payments). */
 export function cartFromSaleItems(items: readonly SaleItem[], newLineId: () => string): Cart {
-  const lines: CartLine[] = [...items].reverse().map((item) => ({
+  const ordered = [...items].sort((a, b) => a.position - b.position);
+  const lines: CartLine[] = ordered.reverse().map((item) => ({
     lineId: newLineId(),
     tierId: item.tierId,
     label: item.label,

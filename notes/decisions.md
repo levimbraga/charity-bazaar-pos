@@ -81,3 +81,38 @@ Dependências fora da lista da especificação, e por quê:
   - 38,1 mm de altura → barras de 14,4 mm. 35,5 mm → 12,7 mm.
 - O SVG é desenhado pelo app (JsBarcode só fornece a sequência de barras): `viewBox` em módulos e `width`/`height`
   em mm, `shape-rendering: crispEdges`, preto `#000` sobre branco. Não depende da conversão px→mm do navegador.
+
+## Banco
+
+- **Campo `position` em `SaleItem` e `Payment`:** o IndexedDB devolve os registros por id (UUID aleatório), então a
+  ordem de entrada se perderia. `position` preserva a ordem no detalhe da venda e no desfazer.
+- **Sessão aberta:** o IndexedDB não indexa `null`, então a sessão com `closedAt === null` é achada varrendo as
+  sessões (são poucas: 2 ou 3 por semana). O índice `closedAt` da especificação foi mantido.
+- **Seed só uma vez:** marcado com a configuração `seeded`. Não roda de novo depois de uma restauração nem se todas
+  as faixas forem desativadas.
+- **Modelos de etiqueta:** podem ser excluídos (não são registros de negócio), mas sempre sobra pelo menos um e
+  sempre existe exatamente um modelo padrão.
+- **Restauração:** o arquivo é validado de novo dentro de `restoreBackup`, antes de qualquer escrita.
+- **`lastBackupAt` é gravado depois do download** (`markBackupDone`), por isso o arquivo de backup carrega a data
+  do backup anterior. Não afeta nada.
+
+## Como a sincronização deve entrar (não implementado)
+
+Preparação já feita: todo registro de negócio tem `id` (UUID gerado no cliente), `createdAt`, `updatedAt`
+(atualizado em toda escrita) e `syncedAt: null`.
+
+Desenho sugerido para quando houver nuvem:
+
+1. **Fila local:** os registros a enviar são os que têm `syncedAt === null` ou `updatedAt > syncedAt`
+   (tabelas `priceTiers`, `cashSessions`, `sales`, `saleItems`, `payments`). Criar um índice em `syncedAt`/`updatedAt`
+   na versão 2 do schema, ou varrer só a sessão aberta e as fechadas ainda não confirmadas.
+2. **Envio em lote:** quando `navigator.onLine` (e ao abrir/fechar o caixa), mandar os pendentes em lotes para um
+   endpoint único. Ao receber a confirmação, gravar `syncedAt = now` em cada registro confirmado. Falhou? Tenta de
+   novo depois; a venda nunca espera a rede.
+3. **Servidor:** faz _upsert por `id`_ (Supabase/Postgres ou Cloudflare D1 — decisão em aberto). Como o `id` nasce
+   no cliente, reenviar o mesmo lote é inofensivo (idempotente).
+4. **Por que não há conflito:** cada caixa só cria registros próprios (venda, itens, pagamentos, sessão). A única
+   alteração posterior é o cancelamento, que é um update idempotente ("cancelada, com motivo e data") e nunca é
+   desfeito. Fechar a sessão também é um update único. Para faixas de preço, vale "o `updatedAt` mais novo ganha".
+5. **Vários caixas:** cada computador teria um identificador de caixa nos registros; o painel remoto só lê.
+6. **O que não muda:** o caixa continua 100% offline; a nuvem é só cópia e consulta.

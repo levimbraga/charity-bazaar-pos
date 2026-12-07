@@ -72,6 +72,8 @@ export interface SaleItem extends SyncMeta {
   /** Frozen at sale time. */
   priceCents: Cents;
   qty: number;
+  /** Order in which the item entered the sale (0-based). */
+  position: number;
 }
 
 export interface Payment extends SyncMeta {
@@ -84,6 +86,8 @@ export interface Payment extends SyncMeta {
   receivedCents: Cents | null;
   /** Cash only. */
   changeCents: Cents | null;
+  /** Order in which the payment was added (0-based). */
+  position: number;
 }
 
 // Cart (a draft, not yet a sale)

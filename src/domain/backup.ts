@@ -74,6 +74,7 @@ const isNonEmptyString: Check = (v) => typeof v === 'string' && v.length > 0;
 const isBoolean: Check = (v) => typeof v === 'boolean';
 const isIso: Check = (v) => typeof v === 'string' && !Number.isNaN(Date.parse(v));
 const isPositiveInt: Check = (v) => typeof v === 'number' && Number.isInteger(v) && v >= 1;
+const isIndex: Check = (v) => typeof v === 'number' && Number.isInteger(v) && v >= 0;
 const isFiniteNumber: Check = (v) => typeof v === 'number' && Number.isFinite(v);
 const isPositiveCents: Check = (v) => isCents(v) && v > 0;
 const nullable =
@@ -129,6 +130,7 @@ const SHAPES: Record<Exclude<(typeof BACKUP_TABLES)[number], 'settings'>, Shape>
     label: isString,
     priceCents: isPositiveCents,
     qty: isPositiveInt,
+    position: isIndex,
     ...syncMeta,
   },
   payments: {
@@ -138,6 +140,7 @@ const SHAPES: Record<Exclude<(typeof BACKUP_TABLES)[number], 'settings'>, Shape>
     amountCents: isPositiveCents,
     receivedCents: nullable(isCents),
     changeCents: nullable(isCents),
+    position: isIndex,
     ...syncMeta,
   },
   labelTemplates: {
