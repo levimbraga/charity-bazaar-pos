@@ -129,6 +129,24 @@ Dependências fora da lista da especificação, e por quê:
 - Impressão: `@page` padrão A4 com 15 mm de margem (relatórios); as folhas de etiqueta usam a página nomeada
   `labels` com margem zero.
 
+## Etiquetas (M6)
+
+- **Uma folha = um SVG com `viewBox` em milímetros** (210 × 297). Tudo que é desenhado usa mm como unidade, então a
+  prévia é só o mesmo SVG reduzido e a impressão sai em tamanho real sem contas de pixel.
+- **O preço da etiqueta vem do valor da faixa** ("R$ 10", "R$ 2,50"), não do nome livre da faixa: o que está impresso
+  tem que ser o que o caixa cobra.
+- **Faixa colorida na lateral esquerda** (3 mm) em vez de borda em volta: borda inteira denuncia qualquer desalinho
+  da folha; a faixa lateral tolera. Em impressora P&B sai em cinza; a informação é o preço.
+- **"Folhas inteiras" completa primeiro a folha em andamento** e depois acrescenta folhas cheias; assim dá para pedir
+  "1 folha de R$ 10" depois de algumas avulsas sem sobrar buraco.
+- **Linhas de recorte**: ligadas por padrão no modelo "para recortar" e desligadas nos demais; a operadora pode
+  trocar na tela.
+- A fila fica em `sessionStorage` (só ids de faixa e quantidades): sobrevive a recarregar e a ir para outra tela.
+- A fila é limitada a 20 folhas por impressão.
+- A janela de impressão abre sozinha ao tocar em "Imprimir" (uma vez); a rota também tem botão "Imprimir".
+- O editor de modelos exige que o código de barras caiba **com** o nome do bazar ligado, para a opção poder ser
+  ligada/desligada depois sem quebrar a impressão.
+
 ## Como a sincronização deve entrar (não implementado)
 
 Preparação já feita: todo registro de negócio tem `id` (UUID gerado no cliente), `createdAt`, `updatedAt`

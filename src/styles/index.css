@@ -163,6 +163,17 @@
   margin: 0;
 }
 
+/* One label sheet per printed page, starting at the very corner of the paper. */
+.label-page {
+  page: labels;
+  break-after: page;
+  break-inside: avoid;
+}
+
+.label-page:last-child {
+  break-after: auto;
+}
+
 @media print {
   html,
   body {

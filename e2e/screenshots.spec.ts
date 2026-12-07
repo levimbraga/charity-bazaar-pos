@@ -116,5 +116,34 @@ for (const size of SIZES) {
       });
       await page.emulateMedia({ media: 'screen' });
     });
+
+    test('etiquetas', async ({ page }) => {
+      await page.goto('/etiquetas');
+      await expect(page.getByRole('heading', { name: 'Etiquetas', level: 1 })).toBeVisible();
+      await shot(page, '21-etiquetas-vazio');
+      const values = page.getByRole('group', { name: 'Valor da etiqueta' });
+      await values.getByRole('button', { name: 'R$ 10' }).click();
+      await page.getByRole('button', { name: 'Etiquetas avulsas' }).click();
+      await page.getByRole('button', { name: 'Adicionar à fila' }).click();
+      await values.getByRole('button', { name: 'R$ 5', exact: true }).click();
+      await page.getByRole('textbox', { name: /^Etiquetas \(1 a 500\)/ }).fill('6');
+      await page.getByRole('button', { name: 'Adicionar à fila' }).click();
+      await values.getByRole('button', { name: 'R$ 30' }).click();
+      await page.getByRole('button', { name: 'Folhas inteiras' }).click();
+      await page.getByRole('button', { name: 'Adicionar à fila' }).click();
+      await expect(page.getByText('21 etiquetas', { exact: true })).toBeVisible();
+      await shot(page, '22-etiquetas-fila-mista');
+      await page.getByRole('button', { name: /^Imprimir 1 folha/ }).click();
+      await expect(page).toHaveURL(/\/etiquetas\/imprimir$/);
+      await expect(page.getByRole('link', { name: 'Voltar para Etiquetas' })).toBeVisible();
+      await shot(page, '23-etiquetas-impressao');
+      await page.getByRole('link', { name: 'Voltar para Etiquetas' }).click();
+      await page.getByRole('button', { name: 'Imprimir folha de teste de alinhamento' }).click();
+      await expect(page.getByRole('img', { name: 'Folha de teste de alinhamento' })).toBeVisible();
+      await page.screenshot({
+        path: `docs/screenshots/${size.name}/24-etiquetas-teste-de-alinhamento.png`,
+        fullPage: true,
+      });
+    });
   });
 }

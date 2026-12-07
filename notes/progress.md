@@ -61,3 +61,21 @@
 - Screenshots 13–20 revisados nos dois tamanhos. Corrigido na revisão: botões do Resumo ficavam abaixo da dobra em
   768 px (agora ficam ao lado do resumo).
 - Total: 303 testes unitários/componentes + 5 e2e passando; typecheck, lint e build verdes.
+
+## M6 — Etiquetas (concluído)
+
+- **Etiquetas** (`/etiquetas`, funciona com o caixa fechado): escolher a faixa, folhas inteiras (1–20) ou avulsas
+  (1–500), fila mista, "começar na etiqueta nº", modelo da folha, prévia em escala, botão Imprimir sempre visível e
+  folha de teste de alinhamento (contornos + réguas de 100 mm na horizontal e na vertical).
+- **Rota de impressão** (`/etiquetas/imprimir`): só as folhas, uma por página, `@page labels { size: A4; margin: 0 }`.
+- **Código de barras**: `lib/code128.ts` usa o JsBarcode só como codificador; as barras são retângulos SVG em
+  milímetros (`shape-rendering: crispEdges`, preto puro). Na etiqueta 63,5 × 38,1 mm: módulo 0,40 mm, 90 módulos +
+  zonas de silêncio de 10 módulos, barras de 13,8 mm de altura.
+- **Editor de modelos** (`TemplateEditor`, entra na tela Configurações no M7): campos numéricos, prévia ao vivo,
+  aviso das medidas da embalagem e erro claro quando o código de barras não cabe.
+- Testes: `code128.test.ts` (confere padrões e dígito verificador à mão), `templateForm.test.ts`,
+  `e2e/etiquetas.spec.ts` (mede no navegador: módulo ≥ 0,33 mm, barras ≥ 12 mm, zona de silêncio ≥ 10 módulos, 90
+  módulos, folha de 210 × 297 mm; PDF com exatamente 2 páginas A4; posição inicial; régua de 100 mm).
+- `docs/exemplo-etiquetas.pdf` gerado pelo e2e e conferido visualmente (render a 300 dpi).
+- Screenshots 21–24 revisados. Corrigido na revisão: o botão Imprimir ficava fora da tela (agora é rodapé fixo).
+- Total: 316 testes unitários/componentes + 8 e2e passando.
