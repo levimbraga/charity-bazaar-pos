@@ -184,4 +184,50 @@ describe('checkSalesIntegrity', () => {
       'item_count',
     ]);
   });
+
+  // Blind spots found by the independent review.
+  it('change only exists on cash and has to add up', () => {
+    const ok = sale('a', 2000, 2, [
+      makePayment('a', 'cash', 2000, { receivedCents: 5000, changeCents: 3000 }),
+    ]);
+    expect(checkSalesIntegrity([ok.sale], ok.items, ok.payments)).toEqual([]);
+
+    const problems = (payment: ReturnType<typeof makePayment>) =>
+      checkSalesIntegrity([ok.sale], ok.items, [payment]).map((issue) => issue.problem);
+    expect(
+      problems(makePayment('a', 'pix', 2000, { receivedCents: 5000, changeCents: 3000 })),
+    ).toEqual(['payment_change']);
+    expect(problems(makePayment('a', 'cash', 2000))).toEqual(['payment_change']);
+    expect(
+      problems(makePayment('a', 'cash', 2000, { receivedCents: 1000, changeCents: 0 })),
+    ).toEqual(['payment_change']);
+    expect(
+      problems(makePayment('a', 'cash', 2000, { receivedCents: 5000, changeCents: 100 })),
+    ).toEqual(['payment_change']);
+  });
+
+  it('status has to agree with the cancellation time', () => {
+    const e = sale('a', 1000, 1, [makePayment('a', 'pix', 1000)]);
+    const problems = (changes: Partial<typeof e.sale>) =>
+      checkSalesIntegrity([{ ...e.sale, ...changes }], e.items, e.payments).map((i) => i.problem);
+    expect(problems({ status: 'cancelled', cancelledAt: null })).toEqual(['status']);
+    expect(problems({ status: 'completed', cancelledAt: e.sale.createdAt })).toEqual(['status']);
+    expect(problems({ status: 'cancelled', cancelledAt: e.sale.createdAt })).toEqual([]);
+  });
+
+  it('finds repeated sale numbers and children without a sale', () => {
+    const a = sale('a', 1000, 1, [makePayment('a', 'pix', 1000)]);
+    const b = sale('b', 1000, 1, [makePayment('b', 'pix', 1000)]);
+    const sameNumber = { ...b.sale, sessionId: a.sale.sessionId, number: a.sale.number };
+    expect(
+      checkSalesIntegrity(
+        [a.sale, sameNumber],
+        [...a.items, ...b.items],
+        [...a.payments, ...b.payments],
+      ),
+    ).toEqual([{ saleId: 'b', saleNumber: a.sale.number, problem: 'duplicate_number' }]);
+    expect(
+      checkSalesIntegrity([a.sale], a.items, [...a.payments, makePayment('ghost', 'pix', 500)]),
+    ).toEqual([{ saleId: 'ghost', saleNumber: 0, problem: 'orphan' }]);
+  });
 });

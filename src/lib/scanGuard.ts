@@ -18,6 +18,8 @@ export const BURST_GAP_MS = 35;
 export const BURST_END_GAP_MS = 60;
 /** Shortest burst treated as a scan. People do not type 3 keys + Enter at < 35 ms each. */
 export const MIN_BURST_LENGTH = 3;
+/** Scanners set to CR+LF send Enter twice; the second one is swallowed for this long after a burst. */
+export const BURST_SUFFIX_MS = 150;
 
 export const SCAN_FIELD_ATTR = 'data-scan-field';
 
@@ -28,6 +30,7 @@ type TextField = HTMLInputElement | HTMLTextAreaElement;
 let chars = '';
 let lastKeyAt = Number.NEGATIVE_INFINITY;
 let currentKeyInBurst = false;
+let swallowSuffixUntil = Number.NEGATIVE_INFINITY;
 let snapshot: { field: TextField; value: string } | null = null;
 const handlers: BlockedScanHandler[] = [];
 
@@ -75,11 +78,18 @@ function onKeyDown(event: KeyboardEvent): void {
   }
 
   if (event.key === 'Enter' || event.key === 'Tab') {
+    if (chars === '' && now <= swallowSuffixUntil) {
+      // Second half of a CR+LF (or Enter+Tab) suffix: it must not confirm or finalize anything.
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      return;
+    }
     const text = chars;
     const taken = snapshot;
     const isBurst = text.length >= MIN_BURST_LENGTH && gap <= BURST_END_GAP_MS;
     reset();
     if (!isBurst) return;
+    swallowSuffixUntil = now + BURST_SUFFIX_MS;
     const active = document.activeElement;
     if (active instanceof HTMLElement && active.hasAttribute(SCAN_FIELD_ATTR)) return; // the normal path
     event.preventDefault();
@@ -124,5 +134,6 @@ export function resetScanGuardForTests(): void {
   reset();
   lastKeyAt = Number.NEGATIVE_INFINITY;
   currentKeyInBurst = false;
+  swallowSuffixUntil = Number.NEGATIVE_INFINITY;
   handlers.length = 0;
 }

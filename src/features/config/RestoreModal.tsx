@@ -77,6 +77,15 @@ export function RestoreModal({
         {plural(summary.sales, 'venda', 'vendas')}, {plural(summary.tiers, 'faixa', 'faixas')} de
         preço e {plural(summary.templates, 'modelo', 'modelos')} de etiqueta.
       </p>
+      {summary.inconsistentSales > 0 && (
+        <p className="mt-2 rounded-lg border-2 border-amber-600 bg-amber-50 px-3 py-2 font-semibold text-amber-950">
+          Atenção: {summary.inconsistentSales}{' '}
+          {summary.inconsistentSales === 1
+            ? 'venda deste arquivo tem valores que não fecham'
+            : 'vendas deste arquivo têm valores que não fecham'}
+          . Elas serão restauradas como estão; avise a responsável.
+        </p>
+      )}
       <p className="mt-3 rounded-lg border-2 border-danger bg-red-50 px-3 py-2 text-lg font-semibold text-danger">
         Tudo o que está neste computador agora será apagado e trocado pelo conteúdo deste arquivo.
         Não dá para desfazer.

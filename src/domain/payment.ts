@@ -70,9 +70,31 @@ export function addPayment(cart: Cart, input: PaymentInput): Cart {
   return { lines: cart.lines, payments: [...cart.payments, payment] };
 }
 
+/**
+ * Removes one payment. Cash payments are worked out again against what is now
+ * owed: "debit 30 + cash 50 (change 30)" minus the debit becomes "cash 50, no
+ * change", instead of keeping a change that no longer exists.
+ */
 export function removePayment(cart: Cart, index: number): Cart {
   if (index < 0 || index >= cart.payments.length) return cart;
-  return { lines: cart.lines, payments: cart.payments.filter((_, i) => i !== index) };
+  let left = cartTotal(cart);
+  const payments: DraftPayment[] = [];
+  for (const [position, payment] of cart.payments.entries()) {
+    if (position === index) continue;
+    if (payment.method === 'cash' && payment.receivedCents !== null) {
+      const preview = previewCash(Math.max(left, 0), payment.receivedCents);
+      payments.push({
+        ...payment,
+        amountCents: preview.amountCents,
+        changeCents: preview.changeCents,
+      });
+      left -= preview.amountCents;
+    } else {
+      payments.push(payment);
+      left -= payment.amountCents;
+    }
+  }
+  return { lines: cart.lines, payments: payments.filter((payment) => payment.amountCents > 0) };
 }
 
 export function clearPayments(cart: Cart): Cart {

@@ -456,6 +456,14 @@ describe('price tiers', () => {
     expect(recoloured).toMatchObject({ colorKey: 'indigo', priceCents: 1200, label: 'R$ 12' });
   });
 
+  it('an automatic label follows a new price; a custom one is kept', async () => {
+    const repriced = await updateTier(tier('BZ002').id, { priceCents: 700 }, at(1000));
+    expect(repriced.label).toBe('R$ 7');
+    await updateTier(tier('BZ001').id, { label: 'Promoção' }, at(1000));
+    const kept = await updateTier(tier('BZ001').id, { priceCents: 300 }, at(2000));
+    expect(kept.label).toBe('Promoção');
+  });
+
   it('validates', async () => {
     await expect(createTier({ priceCents: 0, colorKey: 'blue' }, T0)).rejects.toThrow(
       InvalidTierError,
@@ -590,6 +598,15 @@ describe('backup', () => {
     expect((await getOpenSession())?.operatorName).toBe('João');
     expect(await seedIfNeeded(at(10_000))).toBe(false);
     expect(await db.priceTiers.count()).toBe(8);
+  });
+
+  it('restoring discards the sale that was in progress', async () => {
+    const backup = await exportBackup(at(0), '0.1.0');
+    await open();
+    await saveDraft(addTier(emptyCart(), tier('BZ001'), 'a'), at(1000));
+    expect(await hasDraft()).toBe(true);
+    await restoreBackup(backup);
+    expect(await hasDraft()).toBe(false);
   });
 
   it('restoring replaces everything that was there', async () => {

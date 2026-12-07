@@ -3,7 +3,7 @@ import { Navigate, useNavigate } from 'react-router';
 import { Button } from '../../components/Button';
 import { MoneyInput } from '../../components/MoneyInput';
 import { openSession } from '../../db/repo/sessionsRepo';
-import { parseBRLDetailed } from '../../domain/money';
+import { MAX_DRAWER_CENTS, parseBRLDetailed } from '../../domain/money';
 import { OPERATOR_NAME_MAX, OPERATOR_NAME_MIN, REGISTER_NAME_MAX } from '../../domain/sales';
 import { useAppSettings } from '../../hooks/useAppSettings';
 import { useCurrentSession } from '../../hooks/useCurrentSession';
@@ -28,12 +28,14 @@ function AbrirCaixaForm({ defaultRegisterName }: { defaultRegisterName: string }
     const nameOk = operatorName.trim().length >= OPERATOR_NAME_MIN;
     setNameError(nameOk ? null : 'Escreva o seu nome (pelo menos 2 letras).');
     const float =
-      floatText.trim() === '' ? ({ ok: true, cents: 0 } as const) : parseBRLDetailed(floatText);
+      floatText.trim() === ''
+        ? ({ ok: true, cents: 0 } as const)
+        : parseBRLDetailed(floatText, MAX_DRAWER_CENTS);
     setFloatError(
       float.ok
         ? null
         : float.reason === 'too_large'
-          ? 'O valor máximo é R$ 9.999,99.'
+          ? 'O valor máximo é R$ 99.999,99.'
           : 'Digite um valor em reais, por exemplo 50,00.',
     );
     if (!nameOk || !float.ok) return;

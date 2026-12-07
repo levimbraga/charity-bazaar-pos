@@ -1,9 +1,11 @@
+import { isTierCode } from './barcode';
+import { checkSalesIntegrity } from './closing';
 import { fileStamp } from './dates';
 import { InvalidBackupError } from './errors';
 import { templateProblems } from './labels';
 import { isCents } from './money';
 import { isTierColorKey } from './tiers';
-import type { BackupData, BackupFile, ISODateTime, LabelTemplate } from './types';
+import type { BackupData, BackupFile, ISODateTime, LabelTemplate, Setting } from './types';
 
 export const BACKUP_APP = 'caixa-bazar';
 /**
@@ -49,6 +51,8 @@ export interface BackupSummary {
   payments: number;
   tiers: number;
   templates: number;
+  /** Sales whose stored numbers do not add up. They are restored as they are; the screen warns. */
+  inconsistentSales: number;
 }
 
 export function summarizeBackup(backup: BackupFile): BackupSummary {
@@ -61,6 +65,11 @@ export function summarizeBackup(backup: BackupFile): BackupSummary {
     payments: backup.data.payments.length,
     tiers: backup.data.priceTiers.length,
     templates: backup.data.labelTemplates.length,
+    inconsistentSales: new Set(
+      checkSalesIntegrity(backup.data.sales, backup.data.saleItems, backup.data.payments).map(
+        (issue) => issue.saleId,
+      ),
+    ).size,
   };
 }
 
@@ -69,14 +78,26 @@ export function summarizeBackup(backup: BackupFile): BackupSummary {
 type Check = (value: unknown) => boolean;
 type Shape = Record<string, Check>;
 
+/** Far above anything a bazaar handles; keeps every later sum a safe integer. */
+const MAX_BACKUP_CENTS = 100_000_000_00;
+const MAX_BACKUP_COUNT = 1_000_000;
+
 const isString: Check = (v) => typeof v === 'string';
 const isNonEmptyString: Check = (v) => typeof v === 'string' && v.length > 0;
 const isBoolean: Check = (v) => typeof v === 'boolean';
-const isIso: Check = (v) => typeof v === 'string' && !Number.isNaN(Date.parse(v));
-const isPositiveInt: Check = (v) => typeof v === 'number' && Number.isInteger(v) && v >= 1;
-const isIndex: Check = (v) => typeof v === 'number' && Number.isInteger(v) && v >= 0;
+/** Exactly what `Date.prototype.toISOString` writes: range queries compare these as text. */
+const isIso: Check = (v) => {
+  if (typeof v !== 'string') return false;
+  const time = Date.parse(v);
+  return !Number.isNaN(time) && new Date(time).toISOString() === v;
+};
+const isPositiveInt: Check = (v) =>
+  typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= MAX_BACKUP_COUNT;
+const isIndex: Check = (v) =>
+  typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= MAX_BACKUP_COUNT;
 const isFiniteNumber: Check = (v) => typeof v === 'number' && Number.isFinite(v);
-const isPositiveCents: Check = (v) => isCents(v) && v > 0;
+const isMoney: Check = (v) => isCents(v) && v <= MAX_BACKUP_CENTS;
+const isPositiveCents: Check = (v) => isMoney(v) && (v as number) > 0;
 const nullable =
   (check: Check): Check =>
   (v) =>
@@ -91,7 +112,7 @@ const syncMeta: Shape = { createdAt: isIso, updatedAt: isIso, syncedAt: nullable
 const SHAPES: Record<Exclude<(typeof BACKUP_TABLES)[number], 'settings'>, Shape> = {
   priceTiers: {
     id: isNonEmptyString,
-    code: isNonEmptyString,
+    code: (v) => typeof v === 'string' && isTierCode(v),
     label: isString,
     priceCents: isPositiveCents,
     colorKey: isTierColorKey,
@@ -105,9 +126,9 @@ const SHAPES: Record<Exclude<(typeof BACKUP_TABLES)[number], 'settings'>, Shape>
     registerName: isString,
     operatorName: isString,
     openedAt: isIso,
-    openingFloatCents: isCents,
+    openingFloatCents: isMoney,
     closedAt: nullable(isIso),
-    countedCashCents: nullable(isCents),
+    countedCashCents: nullable(isMoney),
     closingNotes: isString,
     nextSaleNumber: isPositiveInt,
     ...syncMeta,
@@ -116,7 +137,7 @@ const SHAPES: Record<Exclude<(typeof BACKUP_TABLES)[number], 'settings'>, Shape>
     id: isNonEmptyString,
     sessionId: isNonEmptyString,
     number: isPositiveInt,
-    totalCents: isCents,
+    totalCents: isMoney,
     itemCount: isPositiveInt,
     status: oneOf('completed', 'cancelled'),
     cancelledAt: nullable(isIso),
@@ -138,8 +159,8 @@ const SHAPES: Record<Exclude<(typeof BACKUP_TABLES)[number], 'settings'>, Shape>
     saleId: isNonEmptyString,
     method: oneOf('cash', 'debit', 'credit', 'pix'),
     amountCents: isPositiveCents,
-    receivedCents: nullable(isCents),
-    changeCents: nullable(isCents),
+    receivedCents: nullable(isMoney),
+    changeCents: nullable(isMoney),
     position: isIndex,
     ...syncMeta,
   },
@@ -160,6 +181,20 @@ const SHAPES: Record<Exclude<(typeof BACKUP_TABLES)[number], 'settings'>, Shape>
     offsetYMm: isFiniteNumber,
     isDefault: isBoolean,
   },
+};
+
+/**
+ * Settings are checked by key: a wrong type here could lock the Configurações
+ * screen (PIN) or break opening the register (name).
+ */
+const SETTING_CHECKS: Record<string, Check> = {
+  seeded: isBoolean,
+  registerName: (v) => typeof v === 'string' && v.trim().length > 0 && v.length <= 100,
+  soundEnabled: isBoolean,
+  pinHash: (v) => typeof v === 'string' && /^[0-9a-f]{64}$/.test(v),
+  lastBackupAt: nullable(isIso),
+  storagePersisted: isBoolean,
+  showStoreNameOnLabels: isBoolean,
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -209,11 +244,16 @@ export function validateBackup(raw: unknown): BackupFile {
 
   const settingsRaw = source.settings;
   if (!Array.isArray(settingsRaw)) throw new InvalidBackupError('missing_table', 'settings');
-  const settings = settingsRaw.map((row, index) => {
+  const settings: Setting[] = [];
+  settingsRaw.forEach((row, index) => {
     if (!isRecord(row) || !isNonEmptyString(row.key) || !('value' in row)) {
       throw new InvalidBackupError('bad_record', `settings[${index}]`);
     }
-    return { key: row.key as string, value: row.value };
+    const check = SETTING_CHECKS[row.key as string];
+    if (!check) return; // a setting this version does not know: left out, like unknown fields
+    if (!check(row.value))
+      throw new InvalidBackupError('bad_record', `settings.${String(row.key)}`);
+    settings.push({ key: row.key as string, value: row.value });
   });
 
   const data: BackupData = {
@@ -241,6 +281,20 @@ export function validateBackup(raw: unknown): BackupFile {
       throw new InvalidBackupError('bad_record', `labelTemplates[${index}]`);
     }
   });
+  if (data.labelTemplates.length === 0) {
+    throw new InvalidBackupError('bad_record', 'no label template');
+  }
+  // Exactly one default template: the label screen starts from it.
+  if (data.labelTemplates.filter((template) => template.isDefault).length !== 1) {
+    const keep = Math.max(
+      0,
+      data.labelTemplates.findIndex((template) => template.isDefault),
+    );
+    data.labelTemplates = data.labelTemplates.map((template, index) => ({
+      ...template,
+      isDefault: index === keep,
+    }));
+  }
 
   // Referential integrity: item/payment -> sale -> session; item -> tier.
   const sessionIds = new Set(data.cashSessions.map((session) => session.id));
@@ -264,6 +318,24 @@ export function validateBackup(raw: unknown): BackupFile {
       throw new InvalidBackupError('broken_reference', `payment ${payment.id} -> sale`);
     }
   }
+
+  // The next sale number of a session is always above the numbers already used,
+  // otherwise the next sale would repeat a number.
+  const highestNumber = new Map<string, number>();
+  for (const sale of data.sales) {
+    highestNumber.set(
+      sale.sessionId,
+      Math.max(highestNumber.get(sale.sessionId) ?? 0, sale.number),
+    );
+  }
+  data.cashSessions = data.cashSessions.map((session) => {
+    const next = (highestNumber.get(session.id) ?? 0) + 1;
+    return session.nextSaleNumber >= next ? session : { ...session, nextSaleNumber: next };
+  });
+
+  // Sales whose amounts do not add up are NOT refused: a backup is the only copy
+  // of the bazaar's history and must stay restorable. `summarizeBackup` counts
+  // them so the restore screen can warn, and the integrity check keeps reporting.
 
   return {
     app: BACKUP_APP,

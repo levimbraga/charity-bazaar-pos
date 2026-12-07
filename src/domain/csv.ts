@@ -112,7 +112,7 @@ export function buildItemsCsv(rows: readonly CsvItemRow[], timeZone?: string): s
     String(sale.number),
     STATUS_LABEL[sale.status],
     csvText(item.label),
-    tierCode,
+    csvText(tierCode),
     csvMoney(item.priceCents),
     String(item.qty),
     csvMoney(item.priceCents * item.qty),

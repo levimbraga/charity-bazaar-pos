@@ -14,7 +14,12 @@ import type { BackupData, BackupFile } from './types';
 
 function sampleData(): BackupData {
   const tier = makeTier({ id: 'tier-1' });
-  const session = makeSession({ id: 'session-1', closedAt: T0, countedCashCents: 1000 });
+  const session = makeSession({
+    id: 'session-1',
+    closedAt: T0,
+    countedCashCents: 1000,
+    nextSaleNumber: 2,
+  });
   const sale = makeSale({ id: 'sale-1', sessionId: 'session-1', totalCents: 2000, itemCount: 2 });
   return {
     priceTiers: [tier],
@@ -104,6 +109,7 @@ describe('serialize + validate', () => {
       payments: 1,
       tiers: 1,
       templates: 2,
+      inconsistentSales: 0,
     });
     expect(backupFileName('2026-12-14T19:00:00.000Z', 'America/Sao_Paulo')).toBe(
       'bazar-backup-2026-12-14-1600.json',
@@ -215,5 +221,106 @@ describe('invalid files are refused', () => {
     ['item with unknown tier', (f) => (f.data.saleItems[0]!.tierId = 'ghost')],
   ])('broken reference: %s', (_name, change) => {
     expectProblem(corrupt(change), 'broken_reference');
+  });
+});
+
+// Findings of the independent data review: things a hand-edited or damaged file
+// could carry that would lock, crash or silently corrupt the app after a restore.
+describe('validateBackup: files that would break the app', () => {
+  it('refuses settings of the wrong type', () => {
+    expectProblem(
+      corrupt((f) => f.data.settings.push({ key: 'pinHash', value: 12345 })),
+      'bad_record',
+    );
+    expectProblem(
+      corrupt((f) => (f.data.settings[0].value = 42)),
+      'bad_record',
+    );
+    expectProblem(
+      corrupt((f) => f.data.settings.push({ key: 'lastBackupAt', value: 'ontem' })),
+      'bad_record',
+    );
+  });
+
+  it('leaves out settings it does not know', () => {
+    const file = validateBackup(corrupt((f) => f.data.settings.push({ key: 'theme', value: 'x' })));
+    expect(file.data.settings.map((setting) => setting.key)).toEqual([
+      'registerName',
+      'soundEnabled',
+    ]);
+  });
+
+  it('only accepts dates exactly as the app writes them', () => {
+    for (const value of ['2026-12-15T01:00:00-03:00', 'December 15, 2026 10:00', '1']) {
+      expectProblem(
+        corrupt((f) => (f.data.sales[0].createdAt = value)),
+        'bad_record',
+      );
+    }
+    expectProblem(
+      corrupt((f) => (f.exportedAt = '2026-12-14')),
+      'bad_record',
+    );
+  });
+
+  it('refuses amounts and counts that are absurdly large', () => {
+    expectProblem(
+      corrupt((f) => (f.data.sales[0].totalCents = Number.MAX_SAFE_INTEGER)),
+      'bad_record',
+    );
+    expectProblem(
+      corrupt((f) => (f.data.saleItems[0].qty = 5_000_000)),
+      'bad_record',
+    );
+    expectProblem(
+      corrupt((f) => (f.data.cashSessions[0].openingFloatCents = 1e15)),
+      'bad_record',
+    );
+  });
+
+  it('refuses a tier code a label could not carry', () => {
+    expectProblem(
+      corrupt((f) => (f.data.priceTiers[0].code = 'bz001')),
+      'bad_record',
+    );
+    expectProblem(
+      corrupt((f) => (f.data.priceTiers[0].code = 'ABC')),
+      'bad_record',
+    );
+  });
+
+  it('refuses a file without label templates and repairs a missing default', () => {
+    expectProblem(
+      corrupt((f) => (f.data.labelTemplates = [])),
+      'bad_record',
+    );
+    const none = validateBackup(
+      corrupt((f) =>
+        f.data.labelTemplates.forEach((t: { isDefault: boolean }) => (t.isDefault = false)),
+      ),
+    );
+    expect(none.data.labelTemplates.map((t) => t.isDefault)).toEqual([true, false]);
+    const two = validateBackup(
+      corrupt((f) =>
+        f.data.labelTemplates.forEach((t: { isDefault: boolean }) => (t.isDefault = true)),
+      ),
+    );
+    expect(two.data.labelTemplates.map((t) => t.isDefault)).toEqual([true, false]);
+  });
+
+  it('never lets the next sale repeat a number already used', () => {
+    const file = validateBackup(corrupt((f) => (f.data.cashSessions[0].nextSaleNumber = 1)));
+    expect(file.data.cashSessions[0]?.nextSaleNumber).toBe(2);
+    const ahead = validateBackup(corrupt((f) => (f.data.cashSessions[0].nextSaleNumber = 9)));
+    expect(ahead.data.cashSessions[0]?.nextSaleNumber).toBe(9);
+  });
+
+  it('keeps sales whose amounts do not add up, and counts them for the warning', () => {
+    const raw = corrupt((f) => {
+      f.data.payments[0].amountCents = 1500; // total is 2000
+    });
+    const file = validateBackup(raw);
+    expect(file.data.payments[0]?.amountCents).toBe(1500);
+    expect(summarizeBackup(file).inconsistentSales).toBe(1);
   });
 });

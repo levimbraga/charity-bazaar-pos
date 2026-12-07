@@ -61,7 +61,8 @@ export class CaixaDb extends Dexie {
   labelTemplates!: EntityTable<LabelTemplate, 'id'>;
 
   constructor(name: string = DB_NAME) {
-    super(name);
+    // 'strict': a sale is on disk before "Venda registrada" appears, even if the power fails right after.
+    super(name, { chromeTransactionDurability: 'strict' });
     this.version(1).stores({
       priceTiers: 'id, &code, sortOrder, active',
       cashSessions: 'id, openedAt, closedAt',

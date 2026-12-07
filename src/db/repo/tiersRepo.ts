@@ -1,6 +1,11 @@
 import { nextTierCode, normalizeScan } from '../../domain/barcode';
 import { InvalidTierError } from '../../domain/errors';
-import { isTierColorKey, validateTierLabel, validateTierPrice } from '../../domain/tiers';
+import {
+  defaultTierLabel,
+  isTierColorKey,
+  validateTierLabel,
+  validateTierPrice,
+} from '../../domain/tiers';
 import type { Cents, ISODateTime, PriceTier, TierColorKey, UUID } from '../../domain/types';
 import { db, newId } from '../schema';
 
@@ -66,7 +71,12 @@ export async function updateTier(
       ...current,
       priceCents,
       colorKey: patch.colorKey ?? current.colorKey,
-      label: patch.label === undefined ? current.label : validateTierLabel(patch.label, priceCents),
+      label:
+        patch.label !== undefined
+          ? validateTierLabel(patch.label, priceCents)
+          : current.label === defaultTierLabel(current.priceCents)
+            ? defaultTierLabel(priceCents) // an automatic label ("R$ 10") follows the new price
+            : current.label,
       isExample: false,
       updatedAt: now,
     };

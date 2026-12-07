@@ -36,7 +36,17 @@ describe('MoneyInput', () => {
     render(<Field />);
     const input = screen.getByLabelText<HTMLInputElement>('Valor recebido');
     await user.type(input, '7.5');
+    expect(input.value).toBe('7.5');
+    await user.tab(); // leaving the field shows it the Brazilian way
     expect(input.value).toBe('7,5');
+  });
+
+  it('typing "1.234,56" gives R$ 1.234,56, not R$ 1,23', async () => {
+    const user = userEvent.setup();
+    render(<Field />);
+    const input = screen.getByLabelText<HTMLInputElement>('Valor recebido');
+    await user.type(input, '1.234,56');
+    expect(input.value).toBe('1234,56');
   });
 
   it('shows the error next to the field and marks it invalid', () => {

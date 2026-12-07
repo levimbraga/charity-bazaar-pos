@@ -7,8 +7,12 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
  * events on the focused element, ending with Enter — so the real code path
  * (scan field, burst guard, shortcuts) is exercised instead of a direct call.
  */
-export async function simulateScan(code: string, gapMs = 4): Promise<void> {
-  for (const key of [...code, 'Enter']) {
+export async function simulateScan(
+  code: string,
+  gapMs = 4,
+  suffix: readonly string[] = ['Enter'],
+): Promise<void> {
+  for (const key of [...code, ...suffix]) {
     const target = document.activeElement ?? document.body;
     const notCancelled = target.dispatchEvent(
       new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),

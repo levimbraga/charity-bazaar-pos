@@ -45,6 +45,9 @@ export default function SobrePage() {
   }, []);
 
   const granted = persisted ?? settings?.storagePersisted ?? null;
+  const problemSales = [
+    ...new Set((integrity?.issues ?? []).map((issue) => issue.saleNumber)),
+  ].filter((number) => number > 0);
 
   return (
     <section className="mx-auto w-full max-w-3xl p-4">
@@ -92,11 +95,12 @@ export default function SobrePage() {
                 </span>
               ) : (
                 <span className="font-semibold text-danger">
-                  {integrity.issues.length}{' '}
-                  {integrity.issues.length === 1 ? 'venda tem' : 'vendas têm'} valores que não
-                  fecham (nº{' '}
-                  {[...new Set(integrity.issues.map((issue) => issue.saleNumber))].join(', ')}).
-                  Avise a responsável.
+                  {integrity.issues.length === 1
+                    ? 'Foi encontrado 1 problema nos dados'
+                    : `Foram encontrados ${integrity.issues.length} problemas nos dados`}
+                  {problemSales.length > 0 &&
+                    ` (${problemSales.length === 1 ? 'venda' : 'vendas'} nº ${problemSales.join(', ')})`}
+                  . Faça um backup e avise a responsável.
                 </span>
               )}
             </Row>

@@ -3,6 +3,8 @@ import type { Cents } from './types';
 
 /** Largest amount a person may type in a single field: R$ 9.999,99. */
 export const MAX_INPUT_CENTS: Cents = 999_999;
+/** The whole drawer (opening float, counted cash at closing) may hold more: R$ 99.999,99. */
+export const MAX_DRAWER_CENTS: Cents = 9_999_999;
 
 export function isCents(value: unknown): value is Cents {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
@@ -55,7 +57,7 @@ const DOT_DECIMAL = /^(\d+)\.(\d{1,2})$/;
  * Parses what a person typed, in **reais**: "15" -> 1500, "15,5" -> 1550,
  * "1.500,00" -> 150000. Returns the reason when it cannot be parsed.
  */
-export function parseBRLDetailed(input: string): ParseBRLResult {
+export function parseBRLDetailed(input: string, maxCents: Cents = MAX_INPUT_CENTS): ParseBRLResult {
   const text = input
     .replace(/\u00a0/g, ' ')
     .trim()
@@ -84,7 +86,7 @@ export function parseBRLDetailed(input: string): ParseBRLResult {
   const significant = reais.replace(/^0+(?=\d)/, '');
   if (significant.length > 7) return { ok: false, reason: 'too_large' };
   const cents = Number(significant) * 100 + Number(decimals.padEnd(2, '0'));
-  if (cents > MAX_INPUT_CENTS) return { ok: false, reason: 'too_large' };
+  if (cents > maxCents) return { ok: false, reason: 'too_large' };
   return { ok: true, cents };
 }
 

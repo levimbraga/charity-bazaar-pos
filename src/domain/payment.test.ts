@@ -141,6 +141,28 @@ describe('split payments', () => {
     const untouched = cart37();
     expect(clearPayments(untouched)).toBe(untouched);
   });
+
+  // Review finding: the cash line kept "change 30" after the debit before it was removed.
+  it('removing a payment works the cash out again', () => {
+    let cart = addPayment(cart37(), { method: 'debit', amountCents: 2000 });
+    cart = addPayment(cart, { method: 'cash', receivedCents: 5000 }); // covers 17, change 33
+    expect(totalChange(cart)).toBe(3300);
+    cart = removePayment(cart, 0);
+    expect(cart.payments).toEqual([
+      { method: 'cash', amountCents: 3700, receivedCents: 5000, changeCents: 1300 },
+    ]);
+    expect(canFinalize(cart)).toBe(true);
+  });
+
+  it('removing a payment can leave the cash short, never with phantom change', () => {
+    let cart = addPayment(cart37(), { method: 'pix', amountCents: 3000 });
+    cart = addPayment(cart, { method: 'cash', receivedCents: 1000 }); // covers 7, change 3
+    cart = removePayment(cart, 0);
+    expect(cart.payments).toEqual([
+      { method: 'cash', amountCents: 1000, receivedCents: 1000, changeCents: 0 },
+    ]);
+    expect(remaining(cart)).toBe(2700);
+  });
 });
 
 describe('canFinalize', () => {

@@ -93,8 +93,8 @@ Dependências fora da lista da especificação, e por quê:
 - **Modelos de etiqueta:** podem ser excluídos (não são registros de negócio), mas sempre sobra pelo menos um e
   sempre existe exatamente um modelo padrão.
 - **Restauração:** o arquivo é validado de novo dentro de `restoreBackup`, antes de qualquer escrita.
-- **`lastBackupAt` é gravado depois do download** (`markBackupDone`), por isso o arquivo de backup carrega a data
-  do backup anterior. Não afeta nada.
+- **`lastBackupAt`**: no M3 era gravado depois do download; a partir do M7 é gravado **antes** de exportar (ver
+  "Configurações e backup"), para o arquivo carregar a própria data.
 
 ## Tela do caixa (M4)
 

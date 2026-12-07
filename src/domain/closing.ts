@@ -78,7 +78,18 @@ export function summarizeSession(
   };
 }
 
-export type IntegrityProblem = 'payments_total' | 'items_total' | 'item_count';
+export type IntegrityProblem =
+  | 'payments_total'
+  | 'items_total'
+  | 'item_count'
+  /** Change or "received" on a card/Pix payment, or cash whose numbers do not add up. */
+  | 'payment_change'
+  /** "cancelled" without a cancellation time, or the other way round. */
+  | 'status'
+  /** Two sales with the same number in the same cash session. */
+  | 'duplicate_number'
+  /** An item or payment that belongs to no sale (saleNumber is 0). */
+  | 'orphan';
 
 export interface IntegrityIssue {
   saleId: UUID;
@@ -86,9 +97,20 @@ export interface IntegrityIssue {
   problem: IntegrityProblem;
 }
 
+function paymentChangeOk(payment: Payment): boolean {
+  if (payment.method !== 'cash') {
+    return payment.receivedCents === null && payment.changeCents === null;
+  }
+  const { receivedCents, changeCents } = payment;
+  if (receivedCents === null || changeCents === null) return false;
+  return changeCents >= 0 && receivedCents - changeCents === payment.amountCents;
+}
+
 /**
- * Cheap consistency check of stored sales (spec 7.6): payments add up to the
- * total, items add up to the total, and itemCount matches. Reports, never fixes.
+ * Consistency check of stored sales (spec 7.6): payments and items add up to
+ * the total, itemCount matches, change only exists on cash and adds up, the
+ * status agrees with the cancellation time, numbers are unique per session and
+ * no item or payment is left without its sale. Reports, never fixes.
  */
 export function checkSalesIntegrity(
   sales: readonly Sale[],
@@ -102,15 +124,20 @@ export function checkSalesIntegrity(
     itemsQty.set(item.saleId, (itemsQty.get(item.saleId) ?? 0) + item.qty);
   }
   const paymentsTotal = new Map<UUID, number>();
+  const badChange = new Set<UUID>();
   for (const payment of payments) {
     paymentsTotal.set(
       payment.saleId,
       (paymentsTotal.get(payment.saleId) ?? 0) + payment.amountCents,
     );
+    if (!paymentChangeOk(payment)) badChange.add(payment.saleId);
   }
 
   const issues: IntegrityIssue[] = [];
+  const numbersSeen = new Set<string>();
+  const saleIds = new Set<UUID>();
   for (const sale of sales) {
+    saleIds.add(sale.id);
     const base = { saleId: sale.id, saleNumber: sale.number };
     if ((paymentsTotal.get(sale.id) ?? 0) !== sale.totalCents) {
       issues.push({ ...base, problem: 'payments_total' });
@@ -121,6 +148,18 @@ export function checkSalesIntegrity(
     if ((itemsQty.get(sale.id) ?? 0) !== sale.itemCount) {
       issues.push({ ...base, problem: 'item_count' });
     }
+    if (badChange.has(sale.id)) issues.push({ ...base, problem: 'payment_change' });
+    if ((sale.status === 'cancelled') !== (sale.cancelledAt !== null)) {
+      issues.push({ ...base, problem: 'status' });
+    }
+    const numberKey = `${sale.sessionId}#${sale.number}`;
+    if (numbersSeen.has(numberKey)) issues.push({ ...base, problem: 'duplicate_number' });
+    numbersSeen.add(numberKey);
   }
+  const orphans = new Set<UUID>();
+  for (const child of [...items, ...payments]) {
+    if (!saleIds.has(child.saleId)) orphans.add(child.saleId);
+  }
+  for (const saleId of orphans) issues.push({ saleId, saleNumber: 0, problem: 'orphan' });
   return issues;
 }

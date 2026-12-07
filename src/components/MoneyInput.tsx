@@ -1,5 +1,5 @@
 import { useId, type KeyboardEvent, type Ref } from 'react';
-import { sanitizeMoneyText } from './keypad';
+import { normalizeMoneyText, sanitizeMoneyText } from './keypad';
 
 export interface MoneyInputProps {
   label: string;
@@ -60,6 +60,10 @@ export function MoneyInput({
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy || undefined}
           onChange={(event) => onChange(sanitizeMoneyText(event.target.value))}
+          onBlur={() => {
+            const shown = normalizeMoneyText(value);
+            if (shown !== value) onChange(shown);
+          }}
           onKeyDown={onKeyDown}
           className={`money w-full min-w-0 rounded-lg bg-transparent px-2 font-bold outline-none ${
             size === 'lg' ? 'min-h-16 text-4xl' : 'min-h-12 text-2xl'

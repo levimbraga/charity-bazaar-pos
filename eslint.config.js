@@ -49,6 +49,41 @@ export default defineConfig(
     },
   },
   {
+    // The domain is pure: no browser, no database, no UI (spec 7.1).
+    files: ['src/domain/**'],
+    ignores: ['src/domain/**/*.test.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: [
+                '**/db/*',
+                '**/lib/*',
+                '**/app/*',
+                '**/features/*',
+                '**/components/*',
+                '**/hooks/*',
+              ],
+              message: 'src/domain must not depend on the database, the browser or the UI.',
+            },
+          ],
+          paths: [
+            { name: 'dexie', message: 'src/domain must stay pure.' },
+            { name: 'react', message: 'src/domain must stay pure.' },
+          ],
+        },
+      ],
+      'no-restricted-globals': [
+        'error',
+        ...['window', 'document', 'navigator', 'localStorage', 'sessionStorage', 'indexedDB'].map(
+          (name) => ({ name, message: 'src/domain must not use browser globals.' }),
+        ),
+      ],
+    },
+  },
+  {
     files: ['scripts/**/*.mjs', '*.config.{js,ts}', 'e2e/**/*.ts'],
     extends: [js.configs.recommended],
     languageOptions: { globals: { ...globals.node, ...globals.browser } },

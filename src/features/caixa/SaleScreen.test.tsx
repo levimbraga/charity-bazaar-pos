@@ -108,6 +108,18 @@ describe('scanner on the Caixa screen', () => {
   });
 });
 
+describe('reader that ends with Enter twice (CR+LF)', () => {
+  it('adds the piece once and does nothing else', async () => {
+    await renderScreen();
+    await simulateScan('BZ003', 4, ['Enter', 'Enter']);
+    await waitFor(() => expect(totalText()).toBe('R$ 10,00'));
+    await pause(50);
+    expect(screen.getByText('1 peça')).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByText(/Etiqueta não reconhecida/)).toBeNull();
+  });
+});
+
 describe('scanner while the payment window is open', () => {
   async function openPaymentInCash() {
     const user = userEvent.setup();
@@ -137,6 +149,19 @@ describe('scanner while the payment window is open', () => {
     // Nothing was added to the sale either.
     expect((await getDraft()).lines).toHaveLength(1);
     expect((await getDraft()).lines[0]?.qty).toBe(1);
+  });
+
+  // Review finding: scanners set to CR+LF press Enter twice; the second one used to reach the window.
+  it('a reader that sends Enter twice still cannot finalize the sale', async () => {
+    const { user, received } = await openPaymentInCash();
+    await user.type(received, '20');
+    await pause(80);
+    await simulateScan('BZ003', 4, ['Enter', 'Enter']);
+    await pause(50);
+
+    expect(received.value).toBe('20');
+    expect(screen.getByRole('dialog', { name: 'Pagamento' })).toBeTruthy();
+    expect(await listSalesBySession(sessionId)).toHaveLength(0);
   });
 
   it('a numeric barcode does not become the amount received', async () => {

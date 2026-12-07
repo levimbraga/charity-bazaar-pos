@@ -54,6 +54,8 @@ describe('day helpers', () => {
     expect(isDayKey('2026-12-15')).toBe(true);
     expect(isDayKey('15/12/2026')).toBe(false);
     expect(isDayKey('2026-13-40')).toBe(false);
+    expect(isDayKey('2026-02-30')).toBe(false); // would silently roll over into March
+    expect(isDayKey('2028-02-29')).toBe(true);
     expect(isDayKey('')).toBe(false);
   });
 

@@ -58,7 +58,10 @@ export function fileStamp(iso: ISODateTime, timeZone?: string): string {
 const DAY_KEY = /^\d{4}-\d{2}-\d{2}$/;
 
 export function isDayKey(value: string): boolean {
-  return DAY_KEY.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`));
+  if (!DAY_KEY.test(value)) return false;
+  const time = Date.parse(`${value}T00:00:00Z`);
+  // Date.parse rolls "2026-02-30" over into March; a real day survives the round trip.
+  return !Number.isNaN(time) && new Date(time).toISOString().slice(0, 10) === value;
 }
 
 /** Inclusive on both ends. Day keys compare correctly as strings. */

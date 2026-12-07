@@ -7,7 +7,7 @@ import { EmptyState } from '../../components/EmptyState';
 import { LockIcon } from '../../components/icons';
 import { MoneyInput } from '../../components/MoneyInput';
 import { CLOSING_NOTES_MAX, closeSession } from '../../db/repo/sessionsRepo';
-import { parseBRLDetailed } from '../../domain/money';
+import { MAX_DRAWER_CENTS, parseBRLDetailed } from '../../domain/money';
 import type { CashSession } from '../../domain/types';
 import { useCurrentSession } from '../../hooks/useCurrentSession';
 import { useOpenSessionIntegrity, useSessions, useSessionView } from '../../hooks/useSessions';
@@ -48,7 +48,7 @@ function CloseForm({ session }: { session: CashSession }) {
 
   if (!view) return null;
   const { summary } = view;
-  const counted = parseBRLDetailed(countedText);
+  const counted = parseBRLDetailed(countedText, MAX_DRAWER_CENTS);
   const difference = counted.ok ? counted.cents - summary.expectedCashCents : null;
 
   function askToClose() {
@@ -56,7 +56,7 @@ function CloseForm({ session }: { session: CashSession }) {
     if (!counted.ok) {
       setCountError(
         counted.reason === 'too_large'
-          ? 'O valor máximo é R$ 9.999,99.'
+          ? 'O valor máximo é R$ 99.999,99.'
           : 'Conte o dinheiro da gaveta e digite o valor. Se não tiver nada, digite 0.',
       );
       return;

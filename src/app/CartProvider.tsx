@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { getDraft, saveDraft } from '../db/repo/draftRepo';
 import { finalizeSale, undoSale } from '../db/repo/salesRepo';
 import { emptyCart } from '../domain/cart';
-import type { Cart, ISODateTime, UUID } from '../domain/types';
+import type { Cart, ISODateTime, Sale, UUID } from '../domain/types';
 import { nowIso } from '../lib/format';
 import { CartContext, type CartApi } from './cartContext';
 
@@ -43,8 +43,23 @@ export function CartProvider({ children }: { children: ReactNode }) {
     setCart(next);
   }, []);
 
+  /**
+   * Non-null while a finalize or undo is being written. Cart changes made in
+   * those few milliseconds (a label read right after "Desfazer", for example)
+   * wait here and are applied to the cart that results from the operation, so
+   * a late draft write can never resurrect a sold cart or drop a piece.
+   */
+  const deferred = useRef<((cart: Cart) => Cart)[] | null>(null);
+  const operation = useRef<Promise<unknown>>(Promise.resolve());
+  const operationsWaiting = useRef(0);
+  const finalizing = useRef<Promise<Sale> | null>(null);
+
   const apply = useCallback<CartApi['apply']>(
     (change) => {
+      if (deferred.current) {
+        deferred.current.push(change);
+        return cartRef.current;
+      }
       const next = change(cartRef.current);
       if (next === cartRef.current) return next;
       set(next);
@@ -62,25 +77,57 @@ export function CartProvider({ children }: { children: ReactNode }) {
     [set],
   );
 
-  const finalize = useCallback<CartApi['finalize']>(
-    async (now: ISODateTime) => {
-      await writes.current;
-      const sale = await finalizeSale(cartRef.current, now); // clears the draft in the same transaction
-      set(emptyCart());
-      setRecovered(false);
-      return sale;
+  /** Runs one database operation on the cart at a time, after every pending draft write. */
+  const exclusive = useCallback(
+    <T,>(run: () => Promise<T>): Promise<T> => {
+      // From this very moment cart changes wait (not only once the operation starts).
+      deferred.current ??= [];
+      operationsWaiting.current += 1;
+      const result = operation.current.then(async () => {
+        try {
+          await writes.current;
+          return await run();
+        } finally {
+          operationsWaiting.current -= 1;
+          if (operationsWaiting.current === 0) {
+            const waiting = deferred.current ?? [];
+            deferred.current = null;
+            for (const change of waiting) apply(change);
+          }
+        }
+      });
+      operation.current = result.catch(() => undefined);
+      return result;
     },
-    [set],
+    [apply],
+  );
+
+  const finalize = useCallback<CartApi['finalize']>(
+    (now: ISODateTime) => {
+      // A second call while the first is being saved (double click, Enter twice) is the same sale.
+      if (finalizing.current) return finalizing.current;
+      const result = exclusive(async () => {
+        const sale = await finalizeSale(cartRef.current, now); // clears the draft in the same transaction
+        set(emptyCart());
+        setRecovered(false);
+        return sale;
+      }).finally(() => {
+        finalizing.current = null;
+      });
+      finalizing.current = result;
+      return result;
+    },
+    [exclusive, set],
   );
 
   const undo = useCallback<CartApi['undo']>(
-    async (saleId: UUID, now: ISODateTime) => {
-      await writes.current;
-      const restored = await undoSale(saleId, now); // writes the draft in the same transaction
-      set(restored);
-      return restored;
-    },
-    [set],
+    (saleId: UUID, now: ISODateTime) =>
+      exclusive(async () => {
+        const restored = await undoSale(saleId, now); // writes the draft in the same transaction
+        set(restored);
+        return restored;
+      }),
+    [exclusive, set],
   );
 
   const dismissRecovered = useCallback(() => setRecovered(false), []);

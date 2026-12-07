@@ -1,0 +1,286 @@
+# Caixa do Bazar
+
+Caixa para o bazar beneficente da **Casa Transitória** (Jundiaí-SP). É uma página que se instala no computador do
+caixa e **funciona sem internet**: tudo fica guardado no próprio computador.
+
+## 1. O que é e o que não é
+
+**É:**
+
+- um caixa simples para voluntários: ler a etiqueta da peça, somar, receber (dinheiro, débito, crédito, Pix ou
+  dividido) e mostrar o troco;
+- lista de vendas do dia, cancelamento com motivo e fechamento do caixa com conferência da gaveta;
+- impressão de etiquetas com preço e código de barras em folhas A4;
+- backup em arquivo e exportação das vendas para planilha (CSV).
+
+**Não é** (de propósito, para ficar simples e confiável):
+
+- não sincroniza com a nuvem, não tem login nem painel remoto, e não junta dois caixas;
+- não fala com a maquininha e não gera QR Code do Pix — a cobrança é feita na maquininha, e o caixa só registra;
+- não emite nota fiscal, não controla estoque e não guarda **nenhum dado de clientes**;
+- não tem descontos, promoções nem relatórios além do fechamento e da lista de vendas.
+
+## 2. Telas
+
+|                                                                            |                                                                                            |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| ![Venda em andamento](docs/screenshots/1366x768/04-venda-em-andamento.png) | ![Pagamento dividido com troco](docs/screenshots/1366x768/08-pagamento-dividido-troco.png) |
+| Venda em andamento                                                         | Parte no Pix, parte em dinheiro, com troco                                                 |
+| ![Vendas](docs/screenshots/1366x768/13-vendas.png)                         | ![Fechar caixa](docs/screenshots/1366x768/16-fechar-caixa.png)                             |
+| Vendas do caixa                                                            | Fechamento com conferência da gaveta                                                       |
+| ![Etiquetas](docs/screenshots/1366x768/22-etiquetas-fila-mista.png)        | ![Backup](docs/screenshots/1366x768/32-config-backup.png)                                  |
+| Fila de etiquetas com prévia da folha                                      | Backup e exportação                                                                        |
+
+Todas as telas e janelas, em 1366×768 e 1024×768, estão em [`docs/screenshots/`](docs/screenshots/). Elas são geradas
+por `pnpm screenshots`.
+
+## 3. Como rodar
+
+Precisa de [Node.js](https://nodejs.org) 22 ou mais novo e do [pnpm](https://pnpm.io).
+
+```bash
+pnpm i
+```
+
+```bash
+pnpm dev
+```
+
+Abra o endereço que aparecer (normalmente `http://localhost:5173`). No modo de desenvolvimento a tela do caixa mostra
+um painel que simula o leitor, para testar sem o leitor de verdade.
+
+## 4. Testes
+
+```bash
+pnpm test
+```
+
+Testes de unidade, de componentes e de banco (Vitest, com IndexedDB simulado).
+
+```bash
+pnpm test:e2e
+```
+
+Testes de ponta a ponta no navegador (Playwright) sobre a versão de produção: venda completa, recarregar no meio do
+pagamento, etiquetas medidas em milímetros, configurações, backup e restauração, funcionamento sem internet,
+acessibilidade e desempenho com 300 vendas. Na primeira vez, instale o navegador de teste com
+`pnpm exec playwright install chromium`.
+
+```bash
+pnpm typecheck
+```
+
+```bash
+pnpm lint
+```
+
+```bash
+pnpm screenshots
+```
+
+## 5. Gerar a versão de produção
+
+```bash
+pnpm build
+```
+
+O resultado fica na pasta `dist/` (só arquivos estáticos, cerca de 800 kB). Para conferir no próprio computador:
+
+```bash
+pnpm preview
+```
+
+## 6. Publicar no Cloudflare Pages
+
+O aplicativo é um site estático; qualquer hospedagem de arquivos com HTTPS serve. O passo a passo abaixo é para o
+Cloudflare Pages (plano gratuito). **Nada disto foi executado por este projeto: não há conta, deploy nem domínio
+configurados.**
+
+**Opção A — enviar a pasta pronta (mais simples)**
+
+1. Crie uma conta em <https://dash.cloudflare.com> (só na primeira vez).
+2. No computador de desenvolvimento, gere a versão de produção: `pnpm build`.
+3. Entre na conta pelo terminal: `pnpm dlx wrangler login`.
+4. Crie o projeto (só na primeira vez): `pnpm dlx wrangler pages project create` — escolha um nome, por exemplo
+   `caixa-bazar`, e `main` como branch de produção.
+5. Envie a pasta: `pnpm dlx wrangler pages deploy dist`.
+6. O endereço será `https://<nome-do-projeto>.pages.dev`.
+
+**Opção B — ligado ao repositório Git**
+
+1. Suba o repositório para o GitHub.
+2. No painel do Cloudflare: _Workers & Pages_ → _Create_ → _Pages_ → _Connect to Git_ e escolha o repositório.
+3. Configure: comando de build `pnpm build`, pasta de saída `dist`, variável de ambiente `NODE_VERSION` = `22`.
+4. A cada `git push` na branch principal o Cloudflare publica de novo.
+
+Observações:
+
+- Não crie um arquivo `404.html` na raiz: sem ele o Pages devolve o `index.html` para qualquer endereço, que é o que
+  um aplicativo de página única precisa (`/vendas`, `/etiquetas` etc.).
+- Depois de publicar uma versão nova, o caixa mostra "Nova versão disponível" na próxima vez que abrir com internet.
+  A atualização só acontece quando alguém toca em "Atualizar agora", e o botão fica desativado durante uma venda.
+- O endereço precisa ser HTTPS (o `pages.dev` já é). Sem HTTPS o navegador não deixa instalar nem funcionar offline.
+
+## 7. Instalar no computador do caixa
+
+1. Com internet, abra o endereço do aplicativo no **Google Chrome** (ou Microsoft Edge).
+2. Espere a tela aparecer por completo. Nesse momento o aplicativo inteiro é guardado no computador.
+3. Na barra de endereço, clique no ícone **Instalar** (um monitor com uma seta) e confirme. Em alguns computadores a
+   opção fica no menu ⋮ → "Transmitir, salvar e compartilhar" → "Instalar página como app".
+4. O Chrome cria um atalho **Caixa do Bazar** na área de trabalho. Use sempre esse atalho.
+5. Abra _Ajuda (?)_ → _Sobre o sistema_ e confira se "Armazenamento protegido" diz **Sim**. Se disser Não, instale o
+   aplicativo como no passo 3 e abra de novo.
+6. Teste desligando a internet: o aplicativo tem que abrir normalmente.
+
+Cuidados:
+
+- **Não use janela anônima** e não mande "limpar dados de navegação" desse computador: isso apaga as vendas.
+- Use sempre o mesmo navegador e o mesmo usuário do Windows; os dados ficam ligados a eles.
+- O caixa só funciona em uma aba por vez. Se abrir outra, ela avisa e não deixa vender.
+
+## 8. Leitor de código de barras
+
+Qualquer leitor USB do tipo "teclado" serve (ele digita o código e aperta Enter).
+
+1. **Teste no Bloco de Notas:** abra o Bloco de Notas e leia uma etiqueta. Tem que aparecer algo como `BZ003` e o
+   cursor tem que pular para a linha de baixo. Se não pular, o leitor não está mandando Enter: configure o sufixo
+   "Enter" (ou "CR") com os códigos do manual do leitor.
+2. **Letras trocadas ou símbolos estranhos:** o leitor está configurado para outro teclado. Os códigos do bazar usam
+   **só letras de A a Z sem acento e números** justamente para funcionar em qualquer configuração de teclado
+   (brasileiro ABNT2 ou americano). Se ainda assim vier errado, leia no manual do leitor o código de "idioma do
+   teclado" correspondente ao teclado do computador.
+3. **Maiúsculas e minúsculas não importam:** `bz003` e `BZ003` são a mesma coisa (Caps Lock ligado não atrapalha).
+4. No aplicativo não é preciso clicar em nada antes de ler: a leitura é reconhecida pela velocidade das teclas,
+   mesmo com uma janela aberta. Uma leitura feita com a janela de pagamento aberta é ignorada, de propósito, para
+   não virar "valor recebido".
+5. Etiqueta amassada ou que não lê: use os botões coloridos com o valor, ou "Valor avulso".
+
+## 9. Etiquetas
+
+Tela **Etiquetas** (funciona com o caixa fechado):
+
+1. Escolha o valor, diga quantas folhas ou quantas etiquetas e toque em "Adicionar à fila". Dá para misturar valores
+   na mesma folha.
+2. Se a folha já foi usada em parte, informe em "Começar na etiqueta nº" a primeira posição livre.
+3. Toque em "Imprimir". Na janela de impressão do navegador use **Escala 100%** (ou "Tamanho real") e **desligue
+   "Ajustar à página"**. Se a impressora reduzir a página, o código de barras sai menor e as etiquetas saem fora do
+   lugar.
+
+Os modelos que vêm prontos são a folha A4 de 21 etiquetas de 63,5 × 38,1 mm (3 × 7) e papel comum A4 para recortar
+(24 por folha, com linhas de corte).
+
+**Calibrar um modelo novo** (outra marca ou tamanho de folha):
+
+1. Em _Configurações → Modelos de etiqueta_, toque em "Novo modelo" e digite as medidas que vêm na embalagem
+   (largura e altura da etiqueta, margens, espaço entre etiquetas, colunas e linhas). A prévia mostra o resultado.
+2. Em _Etiquetas_, escolha o modelo e toque em "Imprimir folha de teste de alinhamento" — em **papel comum**.
+3. Coloque a folha impressa por cima de uma folha de etiquetas, contra a luz. Os contornos têm que coincidir.
+4. Confira a régua impressa: ela tem que medir **100 mm** com uma régua de verdade. Se medir menos, a impressão não
+   está em 100%.
+5. Se tudo estiver deslocado para um lado, corrija em "Ajuste fino" (milímetros) e repita.
+
+O código de barras é Code 128, com módulo de 0,40 mm e 13,8 mm de altura na etiqueta padrão, em preto puro — funciona
+em impressora preto e branco. Há um PDF de exemplo em [`docs/exemplo-etiquetas.pdf`](docs/exemplo-etiquetas.pdf).
+
+## 10. Backup e restauração
+
+Os dados existem **só no computador do caixa**. Se o computador quebrar ou alguém limpar o navegador, o que não
+estiver em backup se perde.
+
+- **Fazer backup:** ao fechar o caixa (botão "Fazer backup agora") ou em _Configurações → Backup → Fazer backup
+  (arquivo .json)_. O arquivo `bazar-backup-AAAA-MM-DD-HHMM.json` vai para a pasta Downloads. Copie para um pen drive
+  ou mande por e-mail para a responsável.
+- **Lembrete:** depois de mais de 7 dias sem backup aparece um aviso amarelo no alto da tela.
+- **Restaurar:** _Configurações → Backup → Restaurar backup_, escolha o arquivo, confira o resumo ("1 sessão de caixa,
+  812 vendas…") e digite `RESTAURAR`. **Restaurar apaga o que está no computador e coloca o conteúdo do arquivo.** Um
+  arquivo inválido é recusado sem alterar nada.
+- **Planilha:** _Configurações → Backup → Exportar vendas (CSV)_ gera dois arquivos (vendas e itens) do período
+  escolhido, prontos para o Excel em português (separador `;`, vírgula decimal). Na primeira vez o Chrome pode
+  perguntar se o site pode baixar vários arquivos: responda "Permitir".
+- O PIN das Configurações (inicial: 1234) **só evita mudanças sem querer**. Não é proteção de segurança: quem usa o
+  computador consegue ver e alterar os dados.
+
+## 11. Estrutura do código e onde mora cada regra
+
+```
+src/
+  domain/     Regras puras, sem navegador nem banco (tudo testado)
+  db/         Banco local (Dexie/IndexedDB): schema, dados iniciais e repositórios
+  lib/        Utilidades do navegador: leitor, som, download, PIN, Code 128
+  hooks/      Leitura reativa do banco e atalhos de teclado
+  components/ Peças de interface reutilizáveis (botão, janela, campo de dinheiro…)
+  features/   Uma pasta por tela: caixa, sessao, vendas, etiquetas, config, sobre, guia
+  app/        Rotas, barra do alto, carrinho, atualização do aplicativo
+e2e/          Testes de ponta a ponta e gerador de screenshots (Playwright)
+docs/         Guia do operador, exemplo de etiquetas e screenshots
+notes/        Progresso, decisões e perguntas em aberto
+```
+
+| Regra                                                            | Onde                                                   |
+| ---------------------------------------------------------------- | ------------------------------------------------------ |
+| Dinheiro em centavos inteiros, ler e escrever "12,50"            | `src/domain/money.ts`                                  |
+| Carrinho (somar, juntar peças iguais, valor avulso)              | `src/domain/cart.ts`                                   |
+| Pagamento, divisão e troco                                       | `src/domain/payment.ts`                                |
+| Montar a venda, cancelar, desfazer (10 s)                        | `src/domain/sales.ts`                                  |
+| Fechamento: dinheiro esperado, diferença, conferência das vendas | `src/domain/closing.ts`                                |
+| Códigos das faixas (BZ001…) e leitura da etiqueta                | `src/domain/barcode.ts`, `src/domain/tiers.ts`         |
+| Medidas das etiquetas e do código de barras                      | `src/domain/labels.ts`, `src/lib/code128.ts`           |
+| CSV para Excel                                                   | `src/domain/csv.ts`                                    |
+| Formato e validação do backup                                    | `src/domain/backup.ts`                                 |
+| Dia local (America/Sao_Paulo) e nomes de arquivo                 | `src/domain/dates.ts`                                  |
+| Gravar a venda "tudo ou nada", numeração, cancelamento           | `src/db/repo/salesRepo.ts`                             |
+| Abrir e fechar caixa (um aberto por vez)                         | `src/db/repo/sessionsRepo.ts`                          |
+| Rascunho da venda em andamento                                   | `src/db/repo/draftRepo.ts`, `src/app/CartProvider.tsx` |
+| Reconhecer a leitura do leitor e proteger as janelas             | `src/lib/scanGuard.ts`, `src/hooks/useScanner.ts`      |
+| Atualização que nunca interrompe uma venda                       | `src/app/pwa.tsx`, `src/app/Layout.tsx`                |
+| Textos de erro em português                                      | `src/lib/errorMessages.ts`                             |
+
+Duas regras de arquitetura são verificadas pelo lint: as telas não acessam o banco direto (só pelos repositórios em
+`src/db/repo/`), e nada em `src/domain/` depende do navegador.
+
+## 12. Como criar uma nova versão do banco
+
+O passo a passo completo está no topo de [`src/db/schema.ts`](src/db/schema.ts). Em resumo:
+
+1. **Nunca edite** o bloco `version(1)`. Acrescente um `this.version(2).stores({...}).upgrade(...)` logo abaixo,
+   preenchendo os campos novos nos registros antigos.
+2. Aumente `DB_SCHEMA_VERSION` (em `src/db/schema.ts`) e `BACKUP_SCHEMA_VERSION` (em `src/domain/backup.ts`) para o
+   mesmo número — um teste confere que são iguais.
+3. Ensine `validateBackup` a aceitar arquivos da versão 1 e convertê-los, para que backups antigos continuem
+   funcionando. Arquivo de versão mais nova que o aplicativo é sempre recusado.
+4. Atualize os tipos em `src/domain/types.ts` e escreva um teste que abre um banco da versão 1 e confere o resultado.
+
+## 13. Sincronização com a nuvem (futuro)
+
+Não está implementada, mas os dados já nascem preparados: todo registro tem `id` (UUID criado no próprio caixa),
+`createdAt`, `updatedAt` e `syncedAt` (hoje sempre `null`). A ideia, detalhada em
+[`notes/decisions.md`](notes/decisions.md):
+
+- o caixa continua funcionando 100% sem internet; a nuvem seria só cópia e consulta;
+- quando houver internet, enviar em lote os registros com `syncedAt` vazio ou mais antigo que `updatedAt`;
+- o servidor grava por `id` (reenviar o mesmo lote não duplica nada);
+- não há conflito, porque cada caixa só cria os próprios registros e o cancelamento é uma marcação que nunca volta
+  atrás.
+
+## 14. Limitações conhecidas
+
+- **Um computador, um navegador.** Os dados não passam de um computador para outro sozinhos (só por backup).
+- **Sem backup, sem recuperação.** Limpar os dados do navegador ou trocar o computador apaga tudo.
+- **Dois caixas ao mesmo tempo** funcionam separados: cada um com a sua numeração, o seu fechamento e o seu backup.
+- **O relógio do computador manda.** Datas e horários das vendas vêm dele; confira se está certo.
+- **O PIN não é segurança**, é só uma trava contra toques sem querer.
+- **Cartão e Pix não são conferidos**: o caixa registra o que o operador informou.
+- **Impressão depende do navegador**: precisa imprimir em escala 100%; cada impressora tem margens um pouco
+  diferentes (por isso existe a folha de teste e o ajuste fino).
+- Testado no Chromium (Chrome/Edge). Firefox e Safari não foram testados e não instalam o aplicativo do mesmo jeito.
+- Os valores das faixas que vêm no aplicativo são **exemplos**; os reais precisam ser cadastrados em Configurações.
+- Não foi testado com o leitor e a impressora de verdade do bazar — veja o roteiro em
+  [`notes/open-questions.md`](notes/open-questions.md).
+
+Para quem opera o caixa há um guia de uma página: [`docs/guia-do-operador.md`](docs/guia-do-operador.md)
+([PDF para imprimir](docs/guia-do-operador.pdf), também disponível dentro do aplicativo em _Ajuda → Guia do
+operador_).
+
+## 15. Licença
+
+[MIT](LICENSE).
