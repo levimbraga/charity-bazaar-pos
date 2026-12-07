@@ -28,6 +28,10 @@ export const router = createBrowserRouter([
         }),
       },
       {
+        path: 'resumo/:sessionId',
+        lazy: async () => ({ Component: (await import('../features/sessao/ResumoPage')).default }),
+      },
+      {
         path: 'etiquetas',
         lazy: async () => ({
           Component: (await import('../features/etiquetas/EtiquetasPage')).default,

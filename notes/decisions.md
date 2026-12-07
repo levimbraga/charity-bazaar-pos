@@ -114,6 +114,21 @@ Dependências fora da lista da especificação, e por quê:
 - Janelas: título e rodapé (botões) fixos, só o miolo rola; cabem em 768 px de altura.
 - Botão de desistir das confirmações chama "Voltar" (e não "Cancelar"), para não confundir com cancelar venda.
 
+## Vendas e fechamento (M5)
+
+- **Rascunho da venda**: a tela muda na hora e a gravação no IndexedDB termina poucos milissegundos depois (fila em
+  ordem). Recarregar nesse intervalo perderia só a última tecla; uma pessoa não consegue ser tão rápida. Não foi criado
+  espelho em `localStorage`: duas fontes de verdade poderiam ressuscitar uma venda já finalizada, o que é pior.
+- **Cancelar venda**: uma janela só — o título é a pergunta "Cancelar a venda N de R$ X?", o corpo pede o motivo
+  (4 motivos rápidos + "Outro…") e o botão vermelho confirma. Menos cliques do que motivo + confirmação separada.
+- **"Baixar vendas (CSV)" baixa os dois arquivos** (vendas e itens) em sequência. Na primeira vez o Chrome pode
+  perguntar se permite vários downloads; documentado no README.
+- **Resumo do caixa** tem endereço próprio (`/resumo/:id`), então dá para reabrir e reimprimir o fechamento de
+  qualquer sessão antiga a partir de Vendas.
+- Tela Vendas: com o caixa fechado mostra a sessão mais recente (somente leitura).
+- Impressão: `@page` padrão A4 com 15 mm de margem (relatórios); as folhas de etiqueta usam a página nomeada
+  `labels` com margem zero.
+
 ## Como a sincronização deve entrar (não implementado)
 
 Preparação já feita: todo registro de negócio tem `id` (UUID gerado no cliente), `createdAt`, `updatedAt`

@@ -1,7 +1,7 @@
 // Generates the screenshots of every main screen and modal (pnpm screenshots).
 // They are versioned in docs/screenshots/ to be shown to the bazaar's coordinator.
 import { expect, test, type Page } from '@playwright/test';
-import { scan } from './helpers';
+import { openRegister, quickSale, scan } from './helpers';
 
 const SIZES = [
   { name: '1366x768', width: 1366, height: 768 },
@@ -71,6 +71,50 @@ for (const size of SIZES) {
       await page.keyboard.press('Escape');
       await page.getByRole('button', { name: 'Ajuda e atalhos' }).click();
       await shot(page, '12-ajuda');
+    });
+
+    test('vendas e fechamento', async ({ page }) => {
+      await openRegister(page, 'Maria', '50');
+      await quickSale(page, ['BZ003', 'BZ002', 'BZ002'], 'Dinheiro', '50');
+      await quickSale(page, ['BZ005'], 'Débito');
+      await quickSale(page, ['BZ006', 'BZ001'], 'Pix');
+      await quickSale(page, ['BZ004'], 'Crédito');
+      await quickSale(page, ['BZ007', 'BZ003'], 'Dinheiro');
+
+      await page.getByRole('link', { name: 'Vendas', exact: true }).click();
+      await page.getByRole('button', { name: 'Ver venda 2' }).click();
+      await page.getByRole('button', { name: 'Cancelar venda' }).click();
+      await page.getByRole('button', { name: 'Forma de pagamento errada' }).click();
+      await shot(page, '15-cancelar-venda');
+      await page.getByRole('button', { name: 'Cancelar venda' }).click();
+      await expect(page.getByText('Venda 2 cancelada.')).toBeVisible();
+      await expect(page.getByText('Venda 2 cancelada.')).toBeHidden({ timeout: 10_000 });
+      await shot(page, '13-vendas');
+      await page.getByRole('button', { name: 'Ver venda 1' }).click();
+      await shot(page, '14-venda-detalhe');
+      await page.keyboard.press('Escape');
+
+      await page.getByRole('link', { name: 'Fechar caixa' }).click();
+      await page.getByLabel(/Quanto dinheiro tem na gaveta agora/).fill('133');
+      await page.getByLabel('Observações (opcional)').fill('Contagem conferida por duas pessoas.');
+      await shot(page, '16-fechar-caixa');
+      await page.getByLabel(/Quanto dinheiro tem na gaveta agora/).fill('100');
+      await shot(page, '17-fechar-caixa-diferenca-grande');
+      await page.getByLabel(/Quanto dinheiro tem na gaveta agora/).fill('135');
+      await page.getByRole('button', { name: 'Fechar caixa' }).click();
+      await shot(page, '18-fechar-caixa-confirmacao');
+      await page
+        .getByRole('dialog', { name: 'Fechar o caixa?' })
+        .getByRole('button', { name: 'Fechar caixa' })
+        .click();
+      await expect(page.getByRole('heading', { name: 'Resumo do caixa', level: 1 })).toBeVisible();
+      await shot(page, '19-resumo-do-caixa');
+      await page.emulateMedia({ media: 'print' });
+      await page.screenshot({
+        path: `docs/screenshots/${size.name}/20-resumo-do-caixa-impressao.png`,
+        fullPage: true,
+      });
+      await page.emulateMedia({ media: 'screen' });
     });
   });
 }

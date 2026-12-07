@@ -152,6 +152,17 @@
   animation: line-flash 600ms ease-out;
 }
 
+/* Reports print on A4 with normal margins; label sheets use the named page below. */
+@page {
+  size: A4;
+  margin: 15mm;
+}
+
+@page labels {
+  size: A4;
+  margin: 0;
+}
+
 @media print {
   html,
   body {

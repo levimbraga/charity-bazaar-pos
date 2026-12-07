@@ -44,3 +44,20 @@
   1024 px, aviso de etiqueta inválida que ficava na tela depois da venda, e o troco que não aparecia no banner
   quando a venda era finalizada direto pelo Enter no campo de dinheiro.
 - Total: 296 testes passando; typecheck, lint, build e e2e (smoke + offline) verdes.
+
+## M5 — Vendas e fechamento (concluído)
+
+- **Vendas** (`/vendas`): seletor de caixa (o aberto por padrão; anteriores só para consulta), cartões Vendas / Peças /
+  Total / Dinheiro / Débito / Crédito / Pix, lista da mais recente para a mais antiga, canceladas riscadas com o selo
+  "Cancelada", detalhe da venda (peças, pagamentos, troco, situação) e cancelamento com motivo.
+- **Fechar caixa** (`/fechar`): bloqueia com venda em andamento, mostra o resumo, pede a contagem da gaveta e mostra a
+  diferença ao vivo (Confere! / Sobrou / Faltou, com cor + texto), observações, confirmação e aviso da verificação de
+  integridade.
+- **Resumo do caixa** (`/resumo/:id`): imprimível em A4, com "Imprimir resumo", "Baixar vendas (CSV)" (dois arquivos) e
+  "Fazer backup agora".
+- Testes: `e2e/venda-completa.spec.ts` (os 9 passos da especificação + CSV baixado + recarregar no meio do pagamento +
+  bloqueio do fechamento), `exportRepo.test.ts`, `CancelSaleModal.test.tsx`.
+- Medição: finalizar venda leva bem menos de 200 ms (o e2e falha se passar disso).
+- Screenshots 13–20 revisados nos dois tamanhos. Corrigido na revisão: botões do Resumo ficavam abaixo da dobra em
+  768 px (agora ficam ao lado do resumo).
+- Total: 303 testes unitários/componentes + 5 e2e passando; typecheck, lint e build verdes.
