@@ -179,6 +179,53 @@ Dependências fora da lista da especificação, e por quê:
 - **Links de texto** têm pelo menos 44 px de altura (classe `text-link`), mesmo no meio de uma frase.
 - **Teste de desempenho** faz 300 vendas pela tela de verdade antes de medir (cerca de 50 s); fica na suíte e2e.
 
+## Revisão independente (M9)
+
+Dois revisores (subagentes) olharam o projeto pronto: um o domínio e os dados, outro a experiência de quem opera o
+caixa, usando o build de produção. Decisões tomadas a partir dos achados:
+
+- **Ponto como separador de milhar:** `1.234,56` vira `1234,56`. Um ponto seguido de até 2 números continua sendo
+  decimal (`12.50`, teclado numérico americano); com 3 números depois, ou quando vem uma vírgula, é milhar.
+- **Gaveta até R$ 99.999,99:** fundo de troco e contagem do fechamento aceitam mais que o limite de uma peça
+  (R$ 9.999,99).
+- **Finalizar e desfazer são exclusivos:** o que for feito no carrinho enquanto a venda está sendo gravada espera e
+  é aplicado depois; dois "finalizar" ao mesmo tempo são a mesma venda. Não foi criado índice único
+  `[sessionId+number]` para não mexer no schema.
+- **Gravação com `durability: 'strict'`:** o navegador só confirma a venda depois de gravar no disco. Custo medido:
+  nenhum perceptível (finalizar continua em ~20 ms).
+- **Restauração tolerante:** arquivo com estrutura errada é recusado; venda com valores que não fecham é aceita com
+  aviso (melhor recuperar o dia e avisar do que recusar tudo); `nextSaleNumber` e o modelo padrão são consertados.
+- **Leitor que manda Enter duas vezes (CR+LF):** o segundo Enter é engolido se vier em até 150 ms, colado na
+  leitura (qualquer outra tecla ou clique no meio cancela essa espera).
+- **Leitor lento:** além da regra de velocidade (teclas a menos de 35 ms), uma sequência `BZ` + 3 números + Enter
+  com até 300 ms entre as teclas é tratada como leitura fora do campo de leitura. Os atalhos 1–4 ignoram um número
+  que venha logo depois de `BZ`. O tempo usado é o do próprio evento do teclado (`event.timeStamp`), que não
+  estica quando o computador está lento. Limite conhecido: código só de números lido devagar não é reconhecido.
+- **Dinheiro é lançado uma vez:** um novo valor em dinheiro substitui o anterior (antes somava, e "10" seguido de
+  "100" dava troco de 110). No pagamento simples, dinheiro abaixo do total é recusado com "Falta R$ X" em vez de
+  virar pagamento parcial em silêncio; para pagar o resto de outra forma existe "Dividir pagamento".
+- **Teclado nas janelas:** Esc, Enter e Tab são ouvidos no documento inteiro pela janela que está na frente, e o
+  foco volta para a janela se o elemento focado sumir. Antes, um clique num valor rápido deixava Enter e Esc mortos.
+- **Pagamento lançado aparece fora da janela:** a tela de venda mostra "Pagamento lançado: Pix R$ 10,00 · falta
+  R$ 5,00"; "Limpar venda" avisa para devolver/estornar; a janela reabre como pagamento dividido.
+- **Lembrete de maquininha/Pix** em destaque, com uma linha para cada parte que não é dinheiro.
+- **Avisos (toasts)** ficam sobre a barra azul do alto, no máximo dois, e não recebem clique: nunca cobrem o campo
+  de leitura nem os botões de valor.
+- **Leitura fora da tela Vender** mostra "Para ler etiquetas, volte para a tela Vender." (não muda de tela sozinha:
+  a pessoa pode estar no meio de um cancelamento ou do fechamento).
+- **Tecla perdida antes da leitura:** até 3 caracteres antes de um código válido são ignorados (`5BZ003`). Dois
+  códigos colados (`BZ001BZ003`) continuam dando erro, para a pessoa ler de novo em vez de perder uma peça.
+- **"?" abre a ajuda também com o cursor no campo de leitura** (o campo só recebe letras e números).
+- **Botões de valor em ordem de preço**, do menor para o maior (antes, ordem de criação). Criar uma faixa com o
+  mesmo valor de outra ativa mostra um aviso, mas é permitido (pode ser de propósito: cor diferente).
+- **Etiquetas:** as opções da folha (modelo, começar na etiqueta nº, nome do bazar, linhas de recorte) ficam
+  recolhidas em "Mudar opções" para os passos 1–3 e o botão Imprimir caberem em 768 px de altura. "Limpar fila"
+  pede confirmação quando há mais de um item.
+- **Textos:** "sessão" virou "caixa"/"abertura de caixa"; "Fazer backup agora" e "Baixar vendas (CSV)" têm o mesmo
+  nome em todas as telas. "Toque" foi mantido (serve para mouse e para tela de toque, e o hardware é desconhecido).
+- **Contraste:** texto de exemplo dos campos passou de 2,9:1 para 4,8:1; a dica "Enter" no botão verde, de 3,8:1
+  para 5:1; dicas de tecla com no mínimo 13 px.
+
 ## Como a sincronização deve entrar (não implementado)
 
 Preparação já feita: todo registro de negócio tem `id` (UUID gerado no cliente), `createdAt`, `updatedAt`

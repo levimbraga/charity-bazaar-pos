@@ -58,5 +58,5 @@ Caixa do Bazar — Casa Transitória. Deixe esta folha ao lado do caixa.
 
 - A tela travou ou fechou? Abra de novo: a venda que estava na tela volta sozinha.
 - Sem internet? O caixa funciona do mesmo jeito.
-- Leu a etiqueta errada? Toque no **−** ou na lixeira ao lado da peça.
+- Leu a etiqueta errada? Toque no **−** ou no **✕** vermelho ao lado da peça.
 - Dúvida? Toque no **?** no alto da tela.

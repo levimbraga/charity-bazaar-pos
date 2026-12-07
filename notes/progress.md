@@ -128,3 +128,27 @@
 
 - Total: 339 testes unitários/componentes + 19 e2e + 8 roteiros de screenshots passando; typecheck, lint e build
   verdes.
+
+## M9 — Documentação e revisão (concluído)
+
+- **README** em pt-BR (15 seções: rodar, testar, build, publicar no Cloudflare Pages — só documentado —, instalar
+  no computador do caixa, leitor, etiquetas e calibração, backup e restauração, estrutura, onde mora cada regra,
+  nova versão do banco, sincronização futura, limitações). Regra de lint que impede o domínio de importar banco,
+  React ou APIs do navegador.
+- **Revisor de domínio e dados:** 1 achado grave (ponto de milhar transformava `1.234,56` em `1,23`) e 9 médios —
+  corrida entre finalizar/desfazer e alterações do carrinho, buracos na validação do backup, segundo Enter de
+  leitores CR+LF, durabilidade da gravação, pontos cegos da conferência de integridade, troco velho ao remover um
+  pagamento, limite da gaveta. Todos corrigidos com teste.
+- **Revisor de experiência do operador** (rodou o build em 1024×768 e 1366×768): 2 bloqueadores (leitor lento
+  virava dinheiro recebido ou finalizava a venda; ponto de milhar), 2 graves (troco errado depois de um erro de
+  digitação; Enter e Esc mortos depois de clicar num valor rápido) e 10 médios (avisos cobrindo o campo de
+  leitura, leitura em outra tela sem explicação, pagamento lançado invisível fora da janela, teclado numérico em
+  valor sugerido, tecla perdida estragando a leitura, limite e foco do fechamento, tela Etiquetas cortada em
+  1024×768, guia diferente da tela, faixas com valor repetido e fora de ordem, lembrete da maquininha pouco
+  visível). Todos corrigidos; o que ficou de fora está em `notes/open-questions.md`, com o motivo.
+- **Testes novos:** `e2e/leitor.spec.ts` (5 roteiros no build de produção) e 41 testes unitários/de componente
+  (carrinho exclusivo, backup inválido, leitor lento, dinheiro substituído, foco das janelas, código com prefixo).
+- **Screenshots finais:** 40 por tamanho em `docs/screenshots/`, regenerados e revisados depois das correções.
+- **Total: 380 testes unitários/componentes + 24 e2e + 8 roteiros de screenshots passando**; typecheck, lint e
+  build verdes. JS inicial 156 kB gzip; 30 arquivos em cache (723 KiB). Medições do M8 repetidas com gravação
+  `strict`: sem mudança perceptível.

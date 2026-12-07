@@ -152,8 +152,14 @@ Qualquer leitor USB do tipo "teclado" serve (ele digita o código e aperta Enter
 3. **Maiúsculas e minúsculas não importam:** `bz003` e `BZ003` são a mesma coisa (Caps Lock ligado não atrapalha).
 4. No aplicativo não é preciso clicar em nada antes de ler: a leitura é reconhecida pela velocidade das teclas,
    mesmo com uma janela aberta. Uma leitura feita com a janela de pagamento aberta é ignorada, de propósito, para
-   não virar "valor recebido".
-5. Etiqueta amassada ou que não lê: use os botões coloridos com o valor, ou "Valor avulso".
+   não virar "valor recebido". Fora da tela Vender, a leitura só mostra o aviso "Para ler etiquetas, volte para a
+   tela Vender".
+5. **Leitor lento:** alguns leitores esperam 40 a 50 ms entre uma letra e outra. Na tela Vender isso não muda nada.
+   Com uma janela aberta, as etiquetas do bazar (`BZ` + 3 números) continuam sendo reconhecidas e ignoradas mesmo
+   nessa velocidade; códigos de barras de outros produtos (só números) lidos devagar podem ser digitados no campo
+   que estiver com o cursor. Se o manual do leitor tiver a opção "inter-character delay", deixe em 0.
+6. Uma tecla apertada sem querer antes da leitura (ex.: `5BZ003`) não atrapalha: a etiqueta é reconhecida.
+7. Etiqueta amassada ou que não lê: use os botões coloridos com o valor, ou "Valor avulso".
 
 ## 9. Etiquetas
 
@@ -188,13 +194,13 @@ Os dados existem **só no computador do caixa**. Se o computador quebrar ou algu
 estiver em backup se perde.
 
 - **Fazer backup:** ao fechar o caixa (botão "Fazer backup agora") ou em _Configurações → Backup → Fazer backup
-  (arquivo .json)_. O arquivo `bazar-backup-AAAA-MM-DD-HHMM.json` vai para a pasta Downloads. Copie para um pen drive
+  agora_. O arquivo `bazar-backup-AAAA-MM-DD-HHMM.json` vai para a pasta Downloads. Copie para um pen drive
   ou mande por e-mail para a responsável.
 - **Lembrete:** depois de mais de 7 dias sem backup aparece um aviso amarelo no alto da tela.
-- **Restaurar:** _Configurações → Backup → Restaurar backup_, escolha o arquivo, confira o resumo ("1 sessão de caixa,
+- **Restaurar:** _Configurações → Backup → Restaurar backup_, escolha o arquivo, confira o resumo ("1 abertura de caixa,
   812 vendas…") e digite `RESTAURAR`. **Restaurar apaga o que está no computador e coloca o conteúdo do arquivo.** Um
   arquivo inválido é recusado sem alterar nada.
-- **Planilha:** _Configurações → Backup → Exportar vendas (CSV)_ gera dois arquivos (vendas e itens) do período
+- **Planilha:** _Configurações → Backup → Baixar vendas (CSV)_ gera dois arquivos (vendas e itens) do período
   escolhido, prontos para o Excel em português (separador `;`, vírgula decimal). Na primeira vez o Chrome pode
   perguntar se o site pode baixar vários arquivos: responda "Permitir".
 - O PIN das Configurações (inicial: 1234) **só evita mudanças sem querer**. Não é proteção de segurança: quem usa o

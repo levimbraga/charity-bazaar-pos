@@ -89,6 +89,9 @@ Ao fim de cada marco: `pnpm typecheck && pnpm lint && pnpm test && pnpm build`, 
   independentes (domínio/dados e UX de caixa), correções.
 - Aceite: definição de pronto (seção 27 da especificação) toda marcada.
 
+**Situação em 07/12/2026:** M1 a M9 concluídos. Detalhes em `notes/progress.md`; o que depende do equipamento do
+bazar e das respostas da responsável está em `notes/open-questions.md`.
+
 ## 3. Riscos técnicos e mitigação
 
 | Risco                                                                                         | Mitigação                                                                                                                                                         |
