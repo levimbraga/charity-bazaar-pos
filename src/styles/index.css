@@ -1,0 +1,150 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: system-ui, 'Segoe UI', Roboto, Arial, sans-serif;
+
+  --color-primary: #1e3a8a;
+  --color-primary-strong: #172554;
+  --color-ink: #0f172a;
+  --color-muted: #475569;
+  --color-line: #cbd5e1;
+  --color-surface: #f1f5f9;
+  --color-success: #15803d;
+  --color-success-strong: #14532d;
+  --color-warn: #b45309;
+  --color-danger: #b91c1c;
+
+  /* Price tier palette (spec 10.2): all AA with white text. */
+  --color-tier-blue: #1d4ed8;
+  --color-tier-red: #b91c1c;
+  --color-tier-green: #15803d;
+  --color-tier-purple: #7e22ce;
+  --color-tier-orange: #c2410c;
+  --color-tier-teal: #0f766e;
+  --color-tier-amber: #a16207;
+  --color-tier-pink: #be185d;
+  --color-tier-slate: #374151;
+  --color-tier-indigo: #4338ca;
+}
+
+@layer base {
+  html {
+    font-size: 16px;
+    color: var(--color-ink);
+    background: var(--color-surface);
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+  }
+
+  button,
+  [role='button'],
+  a {
+    touch-action: manipulation;
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+
+  /* Strong, always-visible keyboard focus (spec 16). */
+  :focus-visible {
+    outline: 3px solid #f59e0b;
+    outline-offset: 2px;
+  }
+}
+
+@utility money {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Tier colours as classes (no inline style attributes: keeps the CSP strict). */
+@layer components {
+  .tier-bg-blue {
+    background-color: var(--color-tier-blue);
+  }
+  .tier-bg-red {
+    background-color: var(--color-tier-red);
+  }
+  .tier-bg-green {
+    background-color: var(--color-tier-green);
+  }
+  .tier-bg-purple {
+    background-color: var(--color-tier-purple);
+  }
+  .tier-bg-orange {
+    background-color: var(--color-tier-orange);
+  }
+  .tier-bg-teal {
+    background-color: var(--color-tier-teal);
+  }
+  .tier-bg-amber {
+    background-color: var(--color-tier-amber);
+  }
+  .tier-bg-pink {
+    background-color: var(--color-tier-pink);
+  }
+  .tier-bg-slate {
+    background-color: var(--color-tier-slate);
+  }
+  .tier-bg-indigo {
+    background-color: var(--color-tier-indigo);
+  }
+
+  .tier-border-blue {
+    border-color: var(--color-tier-blue);
+  }
+  .tier-border-red {
+    border-color: var(--color-tier-red);
+  }
+  .tier-border-green {
+    border-color: var(--color-tier-green);
+  }
+  .tier-border-purple {
+    border-color: var(--color-tier-purple);
+  }
+  .tier-border-orange {
+    border-color: var(--color-tier-orange);
+  }
+  .tier-border-teal {
+    border-color: var(--color-tier-teal);
+  }
+  .tier-border-amber {
+    border-color: var(--color-tier-amber);
+  }
+  .tier-border-pink {
+    border-color: var(--color-tier-pink);
+  }
+  .tier-border-slate {
+    border-color: var(--color-tier-slate);
+  }
+  .tier-border-indigo {
+    border-color: var(--color-tier-indigo);
+  }
+}
+
+@keyframes line-flash {
+  from {
+    background-color: #bbf7d0;
+  }
+  to {
+    background-color: transparent;
+  }
+}
+.line-flash {
+  animation: line-flash 600ms ease-out;
+}
+
+@media print {
+  html,
+  body {
+    background: #fff;
+  }
+  .no-print {
+    display: none !important;
+  }
+}
