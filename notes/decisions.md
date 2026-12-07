@@ -45,3 +45,39 @@ Dependências fora da lista da especificação, e por quê:
   testes de componente pedem jsdom com o comentário `// @vitest-environment jsdom`.
 - **e2e sempre contra o build de produção** (`pnpm build && pnpm preview`): é onde existem service worker e CSP.
 - **Regra de lint:** telas, componentes e hooks não podem importar `dexie` nem `db/schema` (seção 7.3).
+
+## Domínio
+
+- **Arquivos além dos listados na especificação:** `sales.ts` (monta os registros de uma venda a partir do carrinho,
+  cancelamento e regra do desfazer), `tiers.ts` (paleta e label padrão), `dates.ts` (dia local, formatação) e
+  `errors.ts`. A verificação de integridade (7.6) fica em `closing.ts`.
+- **`parseBRL`:** além dos exemplos, `"1,500.00"` (formato americano) e `"1.5,0"` são recusados. Há também
+  `parseBRLDetailed`, que diz o motivo (`empty`, `invalid`, `too_large`) para a tela explicar.
+- **Mesma faixa com preço diferente no carrinho:** se o preço da faixa mudar no meio de uma venda, a próxima leitura
+  cria outra linha em vez de somar na linha antiga (cada linha guarda o preço congelado).
+- **`cashSuggestions`:** "próximo múltiplo de R$ 5" = arredondar para cima. R$ 250 → só `[250]` (não há cédula maior).
+- **Itens da venda são gravados na ordem em que entraram** (o carrinho mostra o mais novo em cima).
+- **Desfazer:** a tela mostra o botão por 10 s; o repositório aceita até 15 s (folga para um clique no último instante).
+- **CSV — proteção contra fórmula:** textos digitados (operador, motivo, descrição do avulso) que começam com
+  `=`, `+`, `-` ou `@` ganham um apóstrofo na frente, para o Excel não interpretar como fórmula.
+- **CSV — data e hora:** `DD/MM/AAAA` e `HH:MM`, no fuso local.
+- **Backup:** a validação devolve uma cópia só com os campos conhecidos (campos estranhos são descartados) e também
+  recusa: ids duplicados, códigos de faixa duplicados, mais de uma sessão aberta e modelo de etiqueta impossível.
+- **Modelo "Papel comum A4 — 24 etiquetas":** 3 × 8 de 66 × 35,5 mm com margem de 6 / 6,5 mm. A especificação pede
+  "sem margem de folha adesiva"; a margem pequena existe porque impressoras comuns não imprimem até a borda do papel.
+
+## Código de barras (contas)
+
+- Formato: Code 128, conjunto B, para `BZ001` (5 caracteres).
+- Módulos das barras: `11 × (5 dados + 1 início + 1 verificador) + 13 (parada) = 90`.
+- Zona quieta: 10 módulos de cada lado → símbolo completo com `90 + 20 = 110` módulos.
+- Largura do módulo: `min(0,40 mm; largura útil ÷ 110)`, arredondado para baixo em 0,01 mm, nunca menor que 0,33 mm.
+  Largura útil = largura da etiqueta − faixa colorida (3 mm) − 2 × margem interna (1,5 mm).
+  - Etiqueta de 63,5 mm: útil 57,5 mm → módulo 0,40 mm → símbolo de **44,0 mm** (barras 36,0 mm + 2 × 4,0 mm).
+  - Etiqueta de 66 mm: útil 60 mm → módulo 0,40 mm → 44,0 mm.
+  - Largura mínima de etiqueta: `110 × 0,33 + 6 = 42,3 mm`. Abaixo disso o editor mostra erro.
+- Altura das barras: o que sobra da altura da etiqueta depois de nome da loja (3,2 mm), preço (35% da altura),
+  código legível (3 mm), margens e espaços; mínimo 12 mm, máximo 16 mm.
+  - 38,1 mm de altura → barras de 14,4 mm. 35,5 mm → 12,7 mm.
+- O SVG é desenhado pelo app (JsBarcode só fornece a sequência de barras): `viewBox` em módulos e `width`/`height`
+  em mm, `shape-rendering: crispEdges`, preto `#000` sobre branco. Não depende da conversão px→mm do navegador.
