@@ -1,4 +1,5 @@
 import { serializeBackup, validateBackup } from '../../domain/backup';
+import { daysBetween } from '../../domain/dates';
 import type { BackupFile, ISODateTime } from '../../domain/types';
 import { db } from '../schema';
 
@@ -50,4 +51,26 @@ export async function restoreBackup(raw: unknown): Promise<BackupFile> {
     await db.labelTemplates.bulkAdd(backup.data.labelTemplates);
   });
   return backup;
+}
+
+export const BACKUP_REMINDER_DAYS = 7;
+
+export interface BackupStatus {
+  lastBackupAt: ISODateTime | null;
+  /** More than 7 days without a backup while there is something to lose. */
+  overdue: boolean;
+}
+
+export async function getBackupStatus(now: ISODateTime): Promise<BackupStatus> {
+  const record = await db.settings.get('lastBackupAt');
+  const lastBackupAt = (record?.value as ISODateTime | null | undefined) ?? null;
+  if (lastBackupAt) {
+    return { lastBackupAt, overdue: daysBetween(lastBackupAt, now) > BACKUP_REMINDER_DAYS };
+  }
+  // Never backed up: only nag once the first cash session is more than a week old.
+  const first = await db.cashSessions.orderBy('openedAt').first();
+  return {
+    lastBackupAt: null,
+    overdue: first !== undefined && daysBetween(first.openedAt, now) > BACKUP_REMINDER_DAYS,
+  };
 }

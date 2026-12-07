@@ -79,3 +79,21 @@
 - `docs/exemplo-etiquetas.pdf` gerado pelo e2e e conferido visualmente (render a 300 dpi).
 - Screenshots 21–24 revisados. Corrigido na revisão: o botão Imprimir ficava fora da tela (agora é rodapé fixo).
 - Total: 316 testes unitários/componentes + 8 e2e passando.
+
+## M7 — Configurações e backup (concluído)
+
+- **Configurações** (`/config`, com PIN no teclado da tela): Faixas de preço (tabela, nova faixa, editar, ativar/
+  desativar, aviso ao mudar valor, aviso de valores de exemplo), Caixa (nome, som com botões "Ouvir"), Modelos de
+  etiqueta (lista + editor do M6), Backup e PIN (troca em dois passos).
+- **Backup:** "Fazer backup (arquivo .json)", "Restaurar backup" (aviso → arquivo → resumo → digitar RESTAURAR),
+  "Exportar vendas (CSV)" por período, "Último backup". Aviso amarelo na barra do alto depois de mais de 7 dias.
+- **Sobre** (`/sobre`): versão, data da versão, armazenamento protegido, espaço usado, conferência de todas as vendas,
+  último backup e link para o guia.
+- Testes: `configRepo.test.ts`, `PinPad.test.tsx`, `ConfigPage.test.tsx` e `e2e/config.spec.ts` (PIN errado/certo/
+  trocado; faixa nova vende na hora; backup → mudanças → restaurar → segundo backup idêntico ao primeiro; arquivo
+  inválido recusado; restauração bloqueada com venda em andamento; CSV com BOM, `;` e vírgula decimal; lembrete de
+  backup).
+- Screenshots 25–36 revisados nos dois tamanhos. Corrigido na revisão: botão "Salvar nome" desalinhado, "1 venda
+  conferidas", item do menu quebrando em duas linhas.
+- Total: 332 testes unitários/componentes + 14 e2e passando; typecheck, lint e build verdes. JS inicial: 155,6 kB
+  gzip (Configurações é carregada à parte: 8,5 kB).

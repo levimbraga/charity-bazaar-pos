@@ -172,3 +172,18 @@ export async function checkOpenSessionIntegrity(): Promise<IntegrityIssue[]> {
   const { sales, items, payments } = await getSessionSalesData(session.id);
   return checkSalesIntegrity(sales, items, payments);
 }
+
+/** Integrity check over every sale ever made on this computer (the "Sobre" screen). */
+export async function checkAllSalesIntegrity(): Promise<{
+  sales: number;
+  issues: IntegrityIssue[];
+}> {
+  return db.transaction('r', [db.sales, db.saleItems, db.payments], async () => {
+    const [sales, items, payments] = await Promise.all([
+      db.sales.toArray(),
+      db.saleItems.toArray(),
+      db.payments.toArray(),
+    ]);
+    return { sales: sales.length, issues: checkSalesIntegrity(sales, items, payments) };
+  });
+}

@@ -21,6 +21,12 @@ export async function openRegister(page: Page, operator = 'Maria', float = '50')
   await expect(page.getByPlaceholder('Leia a etiqueta ou digite o código')).toBeFocused();
 }
 
+/** Goes back to the sale screen and waits until it is ready to read labels. */
+export async function goToSale(page: Page): Promise<void> {
+  await page.getByRole('link', { name: 'Vender' }).click();
+  await expect(page.getByPlaceholder('Leia a etiqueta ou digite o código')).toBeFocused();
+}
+
 export const total = (page: Page) => page.locator('footer').filter({ hasText: 'TOTAL' });
 
 /** "R$ 37,00" with the non-breaking space Intl puts after the symbol. */

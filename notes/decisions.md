@@ -147,6 +147,30 @@ Dependências fora da lista da especificação, e por quê:
 - O editor de modelos exige que o código de barras caiba **com** o nome do bazar ligado, para a opção poder ser
   ligada/desligada depois sem quebrar a impressão.
 
+## Configurações e backup (M7)
+
+- **PIN:** a tela Configurações pede o PIN toda vez que é aberta (sair da página tranca de novo). Enquanto o PIN é
+  o padrão, a própria tela do PIN diz "O PIN inicial é 1234" — sem isso, a primeira pessoa a configurar ficaria
+  travada. O texto "o PIN só evita mudanças sem querer, não é senha de segurança" aparece no PIN, na troca e no Sobre.
+  A troca recusa voltar para 1234.
+- **Faixas de exemplo:** além de editar, há o botão "Os valores já estão certos", que só tira o aviso de exemplo
+  (caso os valores reais coincidam com os de exemplo). Editar o valor de uma faixa também tira a marca dela.
+- **Mudar valor de faixa:** o aviso tem três saídas — Voltar, "Criar faixa nova" (a antiga fica como está) e
+  "Mudar mesmo assim".
+- **Faixa desativada:** some dos botões e da tela Etiquetas, mas etiquetas antigas dela continuam sendo lidas (com
+  aviso), para não travar a fila por causa de uma peça antiga.
+- **Nome do caixa:** vale a partir da próxima abertura (a sessão aberta guarda o nome com que foi aberta).
+- **Restaurar:** dois passos — aviso + escolher arquivo; depois resumo do arquivo + digitar RESTAURAR. Bloqueado com
+  venda em andamento. Arquivo inválido não altera nada. Depois de restaurar, a página recarrega do zero.
+- **Data do backup dentro do arquivo:** "último backup" é gravado antes de exportar, então o arquivo carrega a própria
+  data; ao restaurar num computador novo aparece a data daquele backup, não "Nunca". (Se o download falhar, a data
+  volta ao valor anterior.)
+- **Lembrete de backup:** conta dias inteiros; avisa a partir do 8º dia sem backup, para um bazar que faz backup uma
+  vez por semana nunca ver o aviso. Sem nenhum backup, só avisa quando a primeira abertura de caixa tem mais de 7 dias.
+  O aviso aparece na barra do alto (com link) e na seção Backup.
+- **CSV por período:** duas datas (hoje por padrão); período sem vendas não baixa nada e avisa.
+- **Sobre:** a conferência de integridade roda sobre todas as vendas do computador, não só as do caixa aberto.
+
 ## Como a sincronização deve entrar (não implementado)
 
 Preparação já feita: todo registro de negócio tem `id` (UUID gerado no cliente), `createdAt`, `updatedAt`

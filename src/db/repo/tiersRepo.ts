@@ -80,3 +80,8 @@ export async function setTierActive(id: UUID, active: boolean, now: ISODateTime)
   const updated = await db.priceTiers.update(id, { active, isExample: false, updatedAt: now });
   if (updated === 0) throw new InvalidTierError('tier not found');
 }
+
+/** "The example values are already right": stops the "these are examples" warning. */
+export async function confirmExampleTiers(now: ISODateTime): Promise<void> {
+  await db.priceTiers.filter((tier) => tier.isExample).modify({ isExample: false, updatedAt: now });
+}

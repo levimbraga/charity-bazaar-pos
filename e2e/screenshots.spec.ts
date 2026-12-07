@@ -145,5 +145,76 @@ for (const size of SIZES) {
         fullPage: true,
       });
     });
+
+    test('configurações e sobre', async ({ page }, testInfo) => {
+      await openRegister(page);
+      await quickSale(page, ['BZ003', 'BZ002'], 'Pix');
+      await page.getByRole('link', { name: 'Configurações' }).click();
+      await expect(page.getByRole('group', { name: /Digite o PIN/ })).toBeFocused();
+      await page.keyboard.type('12');
+      await shot(page, '25-config-pin');
+      await page.keyboard.type('34');
+      await expect(page.getByRole('heading', { name: 'Faixas de preço' })).toBeVisible();
+      await shot(page, '26-config-faixas');
+
+      await page.getByRole('button', { name: 'Nova faixa' }).click();
+      await page.getByRole('dialog').getByLabel('Valor').fill('35');
+      await shot(page, '27-config-nova-faixa');
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      await page.getByRole('button', { name: /^Editar faixa R\$\s10 / }).click();
+      const form = page.getByRole('dialog', { name: 'Editar faixa BZ003' });
+      await form.getByLabel('Valor').fill('12');
+      await form.getByRole('button', { name: 'Salvar' }).click();
+      await expect(page.getByRole('dialog', { name: 'Mudar o valor desta faixa?' })).toBeVisible();
+      await shot(page, '28-config-mudar-valor-aviso');
+      await page.getByRole('dialog').getByRole('button', { name: 'Voltar' }).click();
+      await expect(form).toBeVisible();
+      await form.getByRole('button', { name: 'Voltar' }).click();
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+
+      const sections = page.getByRole('navigation', { name: 'Seções das configurações' });
+      await sections.getByRole('button', { name: 'Caixa' }).click();
+      await shot(page, '29-config-caixa');
+      await sections.getByRole('button', { name: 'Modelos de etiqueta' }).click();
+      await shot(page, '30-config-modelos');
+      await page
+        .getByRole('button', { name: /^Editar modelo/ })
+        .first()
+        .click();
+      await shot(page, '31-config-modelo-edicao');
+      await sections.getByRole('button', { name: 'Backup' }).click();
+      await expect(page.getByTestId('last-backup')).toHaveText('Nunca');
+      await shot(page, '32-config-backup');
+
+      const [download] = await Promise.all([
+        page.waitForEvent('download'),
+        page.getByRole('button', { name: 'Fazer backup (arquivo .json)' }).click(),
+      ]);
+      const backupPath = testInfo.outputPath(download.suggestedFilename());
+      await download.saveAs(backupPath);
+      await expect(page.getByText(/Backup salvo na pasta Downloads/)).toBeVisible();
+      await expect(page.getByText(/Backup salvo na pasta Downloads/)).toBeHidden({
+        timeout: 12_000,
+      });
+      await page.getByRole('button', { name: 'Restaurar backup' }).click();
+      await shot(page, '33-config-restaurar-aviso');
+      const [chooser] = await Promise.all([
+        page.waitForEvent('filechooser'),
+        page.getByRole('dialog').getByRole('button', { name: 'Escolher o arquivo' }).click(),
+      ]);
+      await chooser.setFiles(backupPath);
+      await page.getByLabel(/Para confirmar, digite RESTAURAR/).fill('RESTAURAR');
+      await shot(page, '34-config-restaurar-confirmacao');
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+
+      await sections.getByRole('button', { name: 'PIN' }).click();
+      await shot(page, '35-config-pin-trocar');
+
+      await page.goto('/sobre');
+      await expect(page.getByTestId('integrity-ok')).toBeVisible();
+      await shot(page, '36-sobre');
+    });
   });
 }

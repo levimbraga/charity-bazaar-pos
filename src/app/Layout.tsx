@@ -1,6 +1,8 @@
-import { useState } from 'react';
-import { NavLink, Outlet } from 'react-router';
+import { useEffect, useState } from 'react';
+import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import { useAnyModalOpen } from '../components/modalStack';
+import { useToast } from '../components/toastContext';
+import { useBackupStatus } from '../hooks/useBackupStatus';
 import { useCurrentSession } from '../hooks/useCurrentSession';
 import { useHotkeys } from '../hooks/useHotkeys';
 import { useOnline } from '../hooks/useOnline';
@@ -8,6 +10,7 @@ import { formatTime } from '../lib/format';
 import { useCart } from './cartContext';
 import { HelpModal } from './HelpModal';
 import { usePwaUpdate } from './pwa';
+import { RESTORED_FLAG } from './restoredFlag';
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
   `inline-flex min-h-12 items-center rounded-lg px-3 font-semibold whitespace-nowrap ${
@@ -39,11 +42,36 @@ function UpdateNotice() {
   );
 }
 
+function BackupNotice() {
+  const status = useBackupStatus();
+  const { pathname } = useLocation();
+  if (!status?.overdue || pathname.startsWith('/config')) return null;
+  return (
+    <div className="no-print flex flex-wrap items-center justify-center gap-x-3 bg-amber-100 px-4 py-1 text-amber-950">
+      <span className="font-semibold">
+        {status.lastBackupAt
+          ? 'Faz mais de 7 dias que não é feito um backup.'
+          : 'Ainda não foi feito nenhum backup.'}
+      </span>
+      <Link to="/config" className="inline-flex min-h-10 items-center font-semibold underline">
+        Fazer backup nas Configurações
+      </Link>
+    </div>
+  );
+}
+
 export function Layout() {
   const { loading, session } = useCurrentSession();
   const online = useOnline();
   const anyModalOpen = useAnyModalOpen();
   const [helpOpen, setHelpOpen] = useState(false);
+  const toast = useToast();
+
+  useEffect(() => {
+    if (sessionStorage.getItem(RESTORED_FLAG) === null) return;
+    sessionStorage.removeItem(RESTORED_FLAG);
+    toast.show({ kind: 'success', message: 'Backup restaurado.', durationMs: 8000 });
+  }, [toast]);
 
   useHotkeys({ F1: () => setHelpOpen(true), '?': () => setHelpOpen(true) }, !anyModalOpen);
 
@@ -97,6 +125,7 @@ export function Layout() {
         </nav>
       </header>
       <UpdateNotice />
+      <BackupNotice />
       <main className="flex min-h-0 flex-1 flex-col overflow-auto print:overflow-visible">
         <Outlet />
       </main>

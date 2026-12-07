@@ -2,7 +2,12 @@
 import { exportBackup } from '../../db/repo/backupRepo';
 import { buildCsvFiles } from '../../db/repo/exportRepo';
 import { getSalesDataForPeriod, getSessionSalesData } from '../../db/repo/salesRepo';
-import { markBackupDone } from '../../db/repo/settingsRepo';
+import {
+  SETTING_KEYS,
+  getAppSettings,
+  markBackupDone,
+  setSetting,
+} from '../../db/repo/settingsRepo';
 import { backupFileName } from '../../domain/backup';
 import { csvFileName } from '../../domain/csv';
 import type { CashSession, DayKey } from '../../domain/types';
@@ -31,16 +36,26 @@ export async function downloadSessionCsv(session: CashSession): Promise<void> {
 /** Both CSV files for every sale made between two days (inclusive). Returns how many sales. */
 export async function downloadPeriodCsv(fromDay: DayKey, toDay: DayKey): Promise<number> {
   const data = await getSalesDataForPeriod(fromDay, toDay);
+  if (data.sales.length === 0) return 0; // nothing to download: the screen says so
   await downloadBoth(await buildCsvFiles(data), fromDay, toDay);
   return data.sales.length;
 }
 
-/** Full backup as a .json file. Records the time so the "último backup" reminder resets. */
+/**
+ * Full backup as a .json file. The time is recorded before exporting so the file
+ * carries its own date: restoring it shows "último backup" as the day it was made.
+ */
 export async function downloadBackup(): Promise<string> {
   const now = nowIso();
-  const backup = await exportBackup(now, __APP_VERSION__);
-  const fileName = backupFileName(now);
-  downloadTextFile(fileName, JSON.stringify(backup), JSON_MIME);
+  const previous = (await getAppSettings()).lastBackupAt;
   await markBackupDone(now);
-  return fileName;
+  try {
+    const backup = await exportBackup(now, __APP_VERSION__);
+    const fileName = backupFileName(now);
+    downloadTextFile(fileName, JSON.stringify(backup), JSON_MIME);
+    return fileName;
+  } catch (error) {
+    await setSetting(SETTING_KEYS.lastBackupAt, previous);
+    throw error;
+  }
 }
