@@ -7,6 +7,7 @@ import { useCurrentSession } from '../hooks/useCurrentSession';
 import { useHotkeys } from '../hooks/useHotkeys';
 import { useOnline } from '../hooks/useOnline';
 import { formatTime } from '../lib/format';
+import { setFallbackScanHandler } from '../lib/scanGuard';
 import { useCart } from './cartContext';
 import { HelpModal } from './HelpModal';
 import { usePwaUpdate } from './pwa';
@@ -71,6 +72,14 @@ export function Layout() {
     if (sessionStorage.getItem(RESTORED_FLAG) === null) return;
     sessionStorage.removeItem(RESTORED_FLAG);
     toast.show({ kind: 'success', message: 'Backup restaurado.', durationMs: 8000 });
+  }, [toast]);
+
+  // A label read on a screen that does not sell: say why nothing happened.
+  useEffect(() => {
+    setFallbackScanHandler(() =>
+      toast.show({ kind: 'warn', message: 'Para ler etiquetas, volte para a tela Vender.' }),
+    );
+    return () => setFallbackScanHandler(null);
   }, [toast]);
 
   useHotkeys({ F1: () => setHelpOpen(true), '?': () => setHelpOpen(true) }, !anyModalOpen);

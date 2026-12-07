@@ -30,7 +30,7 @@ export async function goToSale(page: Page): Promise<void> {
 export const total = (page: Page) => page.locator('footer').filter({ hasText: 'TOTAL' });
 
 /** "R$ 37,00" with the non-breaking space Intl puts after the symbol. */
-export const brl = (text: string) => new RegExp(text.replace('R$ ', 'R\\$\\s').replace(',', ','));
+export const brl = (text: string) => new RegExp(text.replaceAll('R$ ', 'R\\$\\s'));
 
 /**
  * Waits until the draft cart on disk has this many payments. The screen updates

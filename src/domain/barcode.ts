@@ -23,6 +23,24 @@ export function isTierCode(value: string): boolean {
   return TIER_CODE_PATTERN.test(value);
 }
 
+/** How many stray characters before a label are forgiven (see tierCodeFromScan). */
+export const MAX_STRAY_PREFIX = 3;
+const TIER_CODE_AT_END = /^(.*?)(BZ\d{3})$/;
+
+/**
+ * The tier code in a normalized scan, or null. A key or two pressed by
+ * accident before the scanner typed the label ("5BZ003") must not ruin the
+ * scan, so a short prefix is ignored. A prefix that itself holds a label
+ * ("BZ001BZ003": two scans glued together) is refused: guessing would drop a piece.
+ */
+export function tierCodeFromScan(scan: string): string | null {
+  const match = TIER_CODE_AT_END.exec(scan);
+  if (!match) return null;
+  const [, prefix = '', code = ''] = match;
+  if (prefix.length > MAX_STRAY_PREFIX || prefix.includes(TIER_CODE_PREFIX)) return null;
+  return code;
+}
+
 export function formatTierCode(sequence: number): string {
   if (!Number.isInteger(sequence) || sequence < 1 || sequence > MAX_TIER_NUMBER) {
     throw new InvalidTierError(`tier number out of range: ${sequence}`);

@@ -5,7 +5,7 @@ import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { Modal } from '../../components/Modal';
 import { useAnyModalOpen } from '../../components/modalStack';
 import { useToast } from '../../components/toastContext';
-import { isTierCode } from '../../domain/barcode';
+import { tierCodeFromScan } from '../../domain/barcode';
 import {
   addCustom,
   addTier,
@@ -17,14 +17,14 @@ import {
   removeLine,
 } from '../../domain/cart';
 import { CartNotEmptyError } from '../../domain/errors';
-import { totalChange } from '../../domain/payment';
+import { remaining, totalChange } from '../../domain/payment';
 import { UNDO_WINDOW_MS } from '../../domain/sales';
 import type { Cart, PriceTier } from '../../domain/types';
 import { useBeep } from '../../hooks/useBeep';
 import { useHotkeys } from '../../hooks/useHotkeys';
 import { useScanner } from '../../hooks/useScanner';
 import { errorMessage } from '../../lib/errorMessages';
-import { formatBRL, nowIso, pieces } from '../../lib/format';
+import { PAYMENT_LABEL, formatBRL, nowIso, pieces } from '../../lib/format';
 import { SCAN_FIELD_ATTR } from '../../lib/scanGuard';
 import { CartList } from './CartList';
 import { CustomAmountModal } from './CustomAmountModal';
@@ -43,6 +43,16 @@ const FLASH_MS = 600;
 const LAST_SALE_MS = 60_000;
 
 const newLineId = () => crypto.randomUUID();
+
+/** "Pix R$ 10,00 e Dinheiro R$ 5,00": the payments already entered for the sale on screen. */
+function describePayments(cart: Cart): string {
+  const parts = cart.payments.map(
+    (payment) => `${PAYMENT_LABEL[payment.method]} ${formatBRL(payment.amountCents)}`,
+  );
+  return parts.length <= 1
+    ? parts.join('')
+    : `${parts.slice(0, -1).join(', ')} e ${parts.at(-1) ?? ''}`;
+}
 
 export function SaleScreen({ tiers }: { tiers: PriceTier[] }) {
   const { cart, apply, finalize, undo, recovered, dismissRecovered, draftSaveFailed } = useCart();
@@ -82,16 +92,16 @@ export function SaleScreen({ tiers }: { tiers: PriceTier[] }) {
   const changeLines = useCallback(
     (change: (cart: Cart) => Cart): Cart | null => {
       try {
-        let hadPayments = false;
+        let removed = '';
         const next = apply((current) => {
-          hadPayments = current.payments.length > 0;
+          removed = describePayments(current);
           return change(current);
         });
-        if (hadPayments && next.payments.length === 0) {
+        if (removed !== '' && next.payments.length === 0) {
           toast.show({
             kind: 'warn',
-            message: 'O total mudou. Os pagamentos foram removidos para você refazer.',
-            durationMs: 6000,
+            message: `O total mudou. O pagamento já lançado (${removed}) foi removido para você refazer.`,
+            durationMs: 8000,
           });
         }
         // The next sale has started: the previous sale's banner has done its job.
@@ -121,8 +131,9 @@ export function SaleScreen({ tiers }: { tiers: PriceTier[] }) {
   );
 
   const handleScan = useCallback(
-    (code: string) => {
-      const tier = isTierCode(code) ? tiersByCode.get(code) : undefined;
+    (scan: string) => {
+      const code = tierCodeFromScan(scan) ?? scan;
+      const tier = tiersByCode.get(code);
       if (!tier) {
         beep.error();
         showNotice('error', `Etiqueta não reconhecida: ${code.slice(0, 30)}`, SCAN_ERROR_MS);
@@ -219,10 +230,18 @@ export function SaleScreen({ tiers }: { tiers: PriceTier[] }) {
     }
   }
 
+  /** Opening the payment window means the operator moved on: an old scan error goes away. */
+  function openPayment() {
+    if (isEmpty) return;
+    clearTimeout(timers.current.notice);
+    setNotice(null);
+    setModal('payment');
+  }
+
   useHotkeys(
     {
       F2: () => setModal('custom'),
-      F4: () => !isEmpty && setModal('payment'),
+      F4: openPayment,
       F8: () => !isEmpty && setModal('clear'),
     },
     !anyModalOpen,
@@ -311,7 +330,20 @@ export function SaleScreen({ tiers }: { tiers: PriceTier[] }) {
         />
 
         <footer className="flex items-end justify-between gap-4 border-t-2 border-slate-400 bg-slate-50 px-4 py-2">
-          <p className="pb-2 text-xl text-muted">{isEmpty ? 'Nenhuma peça' : pieces(itemCount)}</p>
+          <div className="pb-2">
+            <p className="text-xl text-muted">{isEmpty ? 'Nenhuma peça' : pieces(itemCount)}</p>
+            {cart.payments.length > 0 && (
+              <p data-testid="already-paid" className="font-semibold text-blue-950">
+                Pagamento lançado: {describePayments(cart)}
+                {remaining(cart) > 0 && (
+                  <>
+                    {' '}
+                    · falta <span className="money">{formatBRL(remaining(cart))}</span>
+                  </>
+                )}
+              </p>
+            )}
+          </div>
           <p aria-live="polite" className="flex items-baseline gap-4 font-bold">
             <span className="text-2xl">TOTAL</span>
             <span data-testid="cart-total" className="money text-[3.75rem] leading-none">
@@ -348,7 +380,7 @@ export function SaleScreen({ tiers }: { tiers: PriceTier[] }) {
             variant="primary"
             size="xl"
             disabled={isEmpty}
-            onClick={() => setModal('payment')}
+            onClick={openPayment}
             hotkey="F4"
             className="px-3 text-3xl"
           >
@@ -388,7 +420,13 @@ export function SaleScreen({ tiers }: { tiers: PriceTier[] }) {
             setModal(null);
           }}
         >
-          Os itens serão removidos.
+          <p>As peças serão removidas da tela.</p>
+          {cart.payments.length > 0 && (
+            <p className="mt-2 font-semibold text-danger">
+              Atenção: esta venda já tem pagamento lançado ({describePayments(cart)}). Se o cliente
+              já pagou, devolva o dinheiro ou estorne o cartão/Pix.
+            </p>
+          )}
         </ConfirmDialog>
       )}
       {saveError && (

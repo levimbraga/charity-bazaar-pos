@@ -2,6 +2,7 @@
 // Ordering guarantees of the cart: nothing done while a sale is being saved or
 // undone may resurrect a sold cart or drop a piece (independent review finding).
 import 'fake-indexeddb/auto'; // must come before anything that opens the database
+import { useEffect } from 'react';
 import { act, render, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { getDraft, hasDraft } from '../db/repo/draftRepo';
@@ -23,7 +24,10 @@ let sessionId: string;
 const tier = (code: string) => tiers.find((candidate) => candidate.code === code)!;
 
 function Probe() {
-  api = useCart();
+  const current = useCart();
+  useEffect(() => {
+    api = current;
+  });
   return null;
 }
 

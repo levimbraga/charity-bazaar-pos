@@ -1,6 +1,6 @@
-import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { isAnyModalOpen, popModal, pushModal } from './modalStack';
+import { isAnyModalOpen, isTopModal, popModal, pushModal } from './modalStack';
 
 const FOCUSABLE =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -17,13 +17,19 @@ export interface ModalProps {
   size?: keyof typeof WIDTHS;
   /** Red title bar for errors. */
   tone?: 'default' | 'danger';
-  onKeyDown?: (event: KeyboardEvent<HTMLDivElement>) => void;
+  /** Keys other than Esc and Tab, wherever the focus is while this modal is on top. */
+  onKeyDown?: (event: KeyboardEvent) => void;
 }
 
 /**
  * Accessible modal: focus is trapped inside, Esc closes, the page behind is
  * inert and focus returns to where it was. Initial focus goes to the element
  * marked with `data-autofocus`, or to the dialog itself.
+ *
+ * The keyboard is heard on the whole document, not on the dialog: when the
+ * focused element disappears (a field that closes, a button that becomes
+ * disabled) the browser moves the focus to the page body, and Enter/Esc must
+ * keep working there. The focus is also brought back into the dialog.
  */
 export function Modal({
   title,
@@ -38,15 +44,54 @@ export function Modal({
   const dialogRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
 
+  const latest = useRef({ onClose, onKeyDown });
+  useEffect(() => {
+    latest.current = { onClose, onKeyDown };
+  });
+
   useEffect(() => {
     const previouslyFocused = document.activeElement;
     const root = document.getElementById('root');
-    pushModal();
+    const token = pushModal();
     if (root) root.inert = true;
     const dialog = dialogRef.current;
     (dialog?.querySelector<HTMLElement>('[data-autofocus]') ?? dialog)?.focus();
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (!dialog || !isTopModal(token) || event.defaultPrevented) return;
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        latest.current.onClose();
+        return;
+      }
+      if (event.key === 'Tab') {
+        const focusable = [...dialog.querySelectorAll<HTMLElement>(FOCUSABLE)];
+        const first = focusable[0];
+        const last = focusable.at(-1);
+        if (!first || !last) {
+          event.preventDefault();
+          return;
+        }
+        const active = document.activeElement;
+        if (!dialog.contains(active)) {
+          event.preventDefault();
+          (event.shiftKey ? last : first).focus();
+        } else if (event.shiftKey && (active === first || active === dialog)) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && active === last) {
+          event.preventDefault();
+          first.focus();
+        }
+        return;
+      }
+      latest.current.onKeyDown?.(event);
+    }
+    document.addEventListener('keydown', handleKeyDown);
+
     return () => {
-      popModal();
+      document.removeEventListener('keydown', handleKeyDown);
+      popModal(token);
       if (!isAnyModalOpen()) {
         if (root) root.inert = false;
         if (previouslyFocused instanceof HTMLElement && previouslyFocused.isConnected) {
@@ -56,35 +101,15 @@ export function Modal({
     };
   }, []);
 
-  function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      event.stopPropagation();
-      onClose();
-      return;
+  // After every render: if the focused element was removed, the focus fell to
+  // the page body. Bring it back so the next Tab starts inside the dialog.
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (dialog && !dialog.contains(document.activeElement) && isAnyModalOpen()) {
+      const top = [...document.querySelectorAll('[role="dialog"]')].at(-1);
+      if (top === dialog) dialog.focus();
     }
-    if (event.key === 'Tab') {
-      const dialog = dialogRef.current;
-      if (!dialog) return;
-      const focusable = [...dialog.querySelectorAll<HTMLElement>(FOCUSABLE)];
-      const first = focusable[0];
-      const last = focusable.at(-1);
-      if (!first || !last) {
-        event.preventDefault();
-        return;
-      }
-      const active = document.activeElement;
-      if (event.shiftKey && (active === first || active === dialog)) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && active === last) {
-        event.preventDefault();
-        first.focus();
-      }
-      return;
-    }
-    onKeyDown?.(event);
-  }
+  });
 
   return createPortal(
     <div className="no-print fixed inset-0 z-40 flex items-center justify-center bg-slate-900/60 p-3">
@@ -94,7 +119,6 @@ export function Modal({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        onKeyDown={handleKeyDown}
         className={`flex max-h-full w-full flex-col ${WIDTHS[size]} rounded-lg border border-slate-400 bg-white text-ink outline-none`}
       >
         <header

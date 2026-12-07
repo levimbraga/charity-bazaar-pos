@@ -127,9 +127,15 @@ test('a sale in progress survives a reload, even in the middle of the payment', 
 
   await expect(page.getByText('Recuperamos uma venda que estava em andamento.')).toBeVisible();
   await expect(total(page)).toContainText(brl('R$ 15,00'));
+  // What was already received is visible without opening the payment window.
+  await expect(page.getByTestId('already-paid')).toHaveText(
+    brl('Pagamento lançado: Pix R$ 5,00 · falta R$ 10,00'),
+  );
   await page.keyboard.press('F4');
   await expect(payment.getByText(brl('Falta pagar: R$ 10,00'))).toBeVisible();
   await expect(payment.getByText(brl('Pix R$ 5,00'))).toBeVisible();
+  // ... and the window comes back as a split payment.
+  await expect(payment.getByRole('button', { name: 'Voltar ao pagamento simples' })).toBeVisible();
 });
 
 test('closing is blocked while a sale is in progress', async ({ page }) => {

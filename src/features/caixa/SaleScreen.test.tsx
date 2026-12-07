@@ -207,6 +207,172 @@ describe('scanner while the payment window is open', () => {
     expect(totalText()).toBe('R$ 0,00');
   });
 
+  // UX review blocker: a scanner with a 40-50 ms delay between keys is not a
+  // "burst", and "BZ005" in the cash field used to become R$ 5,00 received.
+  it('a slow reader does not turn a label into money received', async () => {
+    const { received } = await openPaymentInCash();
+    await simulateScan('BZ005', 45);
+    await pause(60);
+
+    expect(received.value).toBe('');
+    expect(await screen.findByText('Feche esta janela antes de ler etiquetas.')).toBeTruthy();
+    expect((await getDraft()).payments).toHaveLength(0);
+    expect(await listSalesBySession(sessionId)).toHaveLength(0);
+  });
+
+  it('a slow reader keeps what was already typed in the field', async () => {
+    const { user, received } = await openPaymentInCash();
+    await user.type(received, '50');
+    await pause(400);
+    await simulateScan('BZ005', 45);
+    await pause(60);
+
+    expect(received.value).toBe('50');
+    expect(await listSalesBySession(sessionId)).toHaveLength(0);
+  });
+
+  it('a slow reader cannot finalize a sale that is ready, nor pick a payment method', async () => {
+    const user = userEvent.setup();
+    await renderScreen();
+    await simulateScan('BZ003');
+    await waitFor(() => expect(totalText()).toBe('R$ 10,00'));
+    await user.keyboard('{F4}');
+    const dialog = await screen.findByRole('dialog', { name: 'Pagamento' });
+    await pause(400);
+    // No payment yet: the "2" inside the label must not choose Débito.
+    await simulateScan('BZ002', 45);
+    await pause(120);
+    expect((await getDraft()).payments).toHaveLength(0);
+
+    await pause(400);
+    await user.keyboard('4'); // Pix: the sale is ready, FINALIZAR is enabled
+    expect(await within(dialog).findByText('Confira o Pix de R$ 10,00 no celular.')).toBeTruthy();
+    await pause(400);
+    await simulateScan('BZ005', 50);
+    await pause(120);
+
+    expect(screen.getByRole('dialog', { name: 'Pagamento' })).toBeTruthy();
+    expect(await listSalesBySession(sessionId)).toHaveLength(0);
+    expect((await getDraft()).payments.map((payment) => payment.method)).toEqual(['pix']);
+  });
+
+  it('a slow reader still sells normally on the Caixa screen', async () => {
+    await renderScreen();
+    await simulateScan('BZ003', 45);
+    await waitFor(() => expect(totalText()).toBe('R$ 10,00'));
+    await simulateScan('BZ002', 50);
+    await waitFor(() => expect(totalText()).toBe('R$ 15,00'));
+  });
+
+  // UX review finding: a key pressed by accident used to ruin the next scan.
+  it('a stray key in the scan field does not ruin the next label', async () => {
+    const user = userEvent.setup();
+    await renderScreen();
+    await user.keyboard('5');
+    await pause(300);
+    await simulateScan('BZ003');
+    await waitFor(() => expect(totalText()).toBe('R$ 10,00'));
+    expect(screen.queryByText(/Etiqueta não reconhecida/)).toBeNull();
+  });
+
+  // UX review finding: "10" typed for "100" silently became a part payment, and
+  // the retry then showed (and recorded) change for R$ 110.
+  it('cash below the total is refused in a simple payment', async () => {
+    const { user, dialog, received } = await openPaymentInCash();
+    await user.type(received, '5');
+    await pause(80);
+    await user.keyboard('{Enter}');
+
+    expect(plain((await within(dialog).findByRole('alert')).textContent)).toContain(
+      'Falta R$ 5,00.',
+    );
+    expect((await getDraft()).payments).toHaveLength(0);
+    expect(await listSalesBySession(sessionId)).toHaveLength(0);
+
+    await user.clear(received);
+    await user.type(received, '50');
+    await pause(80);
+    await user.keyboard('{Enter}');
+    await screen.findByText(/Venda 1 registrada/);
+    const { payments } = await getSessionSalesData(sessionId);
+    expect(payments).toHaveLength(1);
+    expect(payments[0]).toMatchObject({
+      amountCents: 1000,
+      receivedCents: 5000,
+      changeCents: 4000,
+    });
+  });
+
+  it('in a split payment a new cash amount replaces the previous one', async () => {
+    const { user, dialog, received } = await openPaymentInCash();
+    await user.click(within(dialog).getByRole('button', { name: 'Dividir pagamento' }));
+    await user.type(received, '4');
+    await user.click(within(dialog).getByRole('button', { name: 'Receber em dinheiro' }));
+    await waitFor(async () => expect((await getDraft()).payments).toHaveLength(1));
+
+    await user.click(within(dialog).getByRole('button', { name: /^Dinheiro/ }));
+    const again = await within(dialog).findByLabelText<HTMLInputElement>(
+      'Dinheiro — valor recebido',
+    );
+    await user.type(again, '20');
+    expect(plain(within(dialog).getByText('TROCO').parentElement?.textContent)).toContain(
+      'R$ 10,00',
+    );
+    await pause(80);
+    await user.keyboard('{Enter}');
+    await screen.findByText(/Venda 1 registrada/);
+    const { payments } = await getSessionSalesData(sessionId);
+    expect(payments).toHaveLength(1);
+    expect(payments[0]).toMatchObject({
+      amountCents: 1000,
+      receivedCents: 2000,
+      changeCents: 1000,
+    });
+  });
+
+  // UX review finding: after a click on a quick value the amount field closes,
+  // the focus fell to the page body and Enter/Esc did nothing.
+  it('Enter finalizes after a quick value was clicked', async () => {
+    const { user, dialog } = await openPaymentInCash();
+    await user.click(within(dialog).getByRole('button', { name: /^R\$\s50$/ }));
+    expect(await within(dialog).findByText('TROCO')).toBeTruthy();
+    await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+    // An Enter right behind a scan (< 150 ms) is taken for the reader's second Enter.
+    await pause(200);
+    await user.keyboard('{Enter}');
+    expect(await screen.findByText(/Venda 1 registrada/)).toBeTruthy();
+  });
+
+  it('Enter and Esc work even when the focus is on the page body', async () => {
+    const { dialog } = await openPaymentInCash();
+    (document.activeElement as HTMLElement).blur();
+    expect(document.activeElement).toBe(document.body);
+    document.body.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(dialog.isConnected).toBe(false);
+  });
+
+  it('a sale reopened with part of it paid shows what was received and stays split', async () => {
+    const { user, dialog, received } = await openPaymentInCash();
+    await user.click(within(dialog).getByRole('button', { name: 'Dividir pagamento' }));
+    await user.type(received, '4');
+    await user.click(within(dialog).getByRole('button', { name: 'Receber em dinheiro' }));
+    await waitFor(async () => expect((await getDraft()).payments).toHaveLength(1));
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    expect(plain(screen.getByTestId('already-paid').textContent)).toBe(
+      'Pagamento lançado: Dinheiro R$ 4,00 · falta R$ 6,00',
+    );
+    await user.keyboard('{F4}');
+    const reopened = await screen.findByRole('dialog', { name: 'Pagamento' });
+    expect(
+      within(reopened).getByRole('button', { name: 'Voltar ao pagamento simples' }),
+    ).toBeTruthy();
+  });
+
   it('cash with change: Enter finalizes and the change stays on screen', async () => {
     const { user, received } = await openPaymentInCash();
     await user.type(received, '50');

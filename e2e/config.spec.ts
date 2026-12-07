@@ -16,7 +16,7 @@ const section = (page: Page, name: string) =>
 async function downloadBackup(page: Page): Promise<{ path: string; json: BackupJson }> {
   const [download] = await Promise.all([
     page.waitForEvent('download'),
-    page.getByRole('button', { name: 'Fazer backup (arquivo .json)' }).click(),
+    page.getByRole('button', { name: 'Fazer backup agora' }).click(),
   ]);
   expect(download.suggestedFilename()).toMatch(/^bazar-backup-\d{4}-\d{2}-\d{2}-\d{4}\.json$/);
   const path = await download.path();
@@ -157,7 +157,7 @@ test('backup and restore give back exactly the same data', async ({ page }) => {
   await chooser.setFiles(first.path);
   const restore = page.getByRole('dialog', { name: 'Restaurar este backup?' });
   await expect(restore.getByTestId('backup-summary')).toContainText(
-    '1 sessão de caixa, 2 vendas, 7 faixas de preço e 2 modelos de etiqueta',
+    '1 abertura de caixa, 2 vendas, 7 faixas de preço e 2 modelos de etiqueta',
   );
   const confirm = restore.getByRole('button', { name: 'Restaurar backup' });
   await expect(confirm).toBeDisabled();
@@ -202,7 +202,7 @@ test('CSV by period opens right in Excel pt-BR: BOM, semicolons, decimal comma',
   page.on('download', (download) =>
     downloads.push({ name: download.suggestedFilename(), path: download.path() }),
   );
-  await page.getByRole('button', { name: 'Exportar vendas (CSV)' }).click();
+  await page.getByRole('button', { name: 'Baixar vendas (CSV)' }).click();
   await expect.poll(() => downloads.length).toBe(2);
   await expect(page.getByText(/Dois arquivos baixados .* com 1 venda\./)).toBeVisible();
 
@@ -220,7 +220,7 @@ test('CSV by period opens right in Excel pt-BR: BOM, semicolons, decimal comma',
   // A period without sales downloads nothing and says so.
   await page.getByLabel('De', { exact: true }).fill('2020-01-01');
   await page.getByLabel('Até', { exact: true }).fill('2020-01-31');
-  await page.getByRole('button', { name: 'Exportar vendas (CSV)' }).click();
+  await page.getByRole('button', { name: 'Baixar vendas (CSV)' }).click();
   await expect(page.getByText('Nenhuma venda nesse período. Nada foi baixado.')).toBeVisible();
   expect(downloads).toHaveLength(2);
 });

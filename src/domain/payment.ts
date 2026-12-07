@@ -70,6 +70,22 @@ export function addPayment(cart: Cart, input: PaymentInput): Cart {
   return { lines: cart.lines, payments: [...cart.payments, payment] };
 }
 
+/** What is owed once the cards and Pix already entered are taken out (cash is worked out last). */
+export function remainingBeforeCash(cart: Cart): number {
+  const others = cart.payments.filter((payment) => payment.method !== 'cash');
+  return cartTotal(cart) - sumCents(others.map((payment) => payment.amountCents));
+}
+
+/**
+ * Records the cash the customer handed over. The money is handed over once, so
+ * a new amount replaces the one entered before instead of adding to it: "10"
+ * typed by mistake and then "100" must give the change for 100, not for 110.
+ */
+export function receiveCash(cart: Cart, receivedCents: Cents): Cart {
+  const others = cart.payments.filter((payment) => payment.method !== 'cash');
+  return addPayment({ lines: cart.lines, payments: others }, { method: 'cash', receivedCents });
+}
+
 /**
  * Removes one payment. Cash payments are worked out again against what is now
  * owed: "debit 30 + cash 50 (change 30)" minus the debit becomes "cash 50, no

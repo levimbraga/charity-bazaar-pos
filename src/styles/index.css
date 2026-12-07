@@ -53,6 +53,12 @@
     background-color: #e2e8f0;
   }
 
+  /* Readable (4.8:1 on white) but still clearly lighter than typed text. */
+  ::placeholder {
+    color: #64748b;
+    opacity: 1;
+  }
+
   button,
   [role='button'],
   a {

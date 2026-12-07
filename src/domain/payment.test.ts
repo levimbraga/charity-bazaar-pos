@@ -9,7 +9,9 @@ import {
   clearPayments,
   paidTotal,
   previewCash,
+  receiveCash,
   remaining,
+  remainingBeforeCash,
   removePayment,
   totalChange,
 } from './payment';
@@ -162,6 +164,37 @@ describe('split payments', () => {
       { method: 'cash', amountCents: 1000, receivedCents: 1000, changeCents: 0 },
     ]);
     expect(remaining(cart)).toBe(2700);
+  });
+});
+
+// UX review finding: "10" typed for "100", then "100", used to give change for 110.
+describe('receiveCash: the cash is handed over once', () => {
+  it('a second cash amount replaces the first instead of adding to it', () => {
+    const short = receiveCash(cart37(), 1000);
+    expect(remaining(short)).toBe(2700);
+    const fixed = receiveCash(short, 10000);
+    expect(fixed.payments).toEqual([
+      { method: 'cash', amountCents: 3700, receivedCents: 10000, changeCents: 6300 },
+    ]);
+    expect(totalChange(fixed)).toBe(6300);
+    expect(canFinalize(fixed)).toBe(true);
+  });
+
+  it('keeps cards and Pix and works the cash out against what they leave', () => {
+    const withPix = addPayment(cart37(), { method: 'pix', amountCents: 2000 });
+    const withCash = receiveCash(receiveCash(withPix, 500), 5000);
+    expect(withCash.payments).toEqual([
+      { method: 'pix', amountCents: 2000, receivedCents: null, changeCents: null },
+      { method: 'cash', amountCents: 1700, receivedCents: 5000, changeCents: 3300 },
+    ]);
+    expect(remainingBeforeCash(withCash)).toBe(1700);
+    expect(remainingBeforeCash(cart37())).toBe(3700);
+  });
+
+  it('refuses cash when the cards already cover the sale, and invalid amounts', () => {
+    const paid = addPayment(cart37(), { method: 'debit' });
+    expect(() => receiveCash(paid, 1000)).toThrow(AlreadyPaidError);
+    expect(() => receiveCash(cart37(), 0)).toThrow(InvalidPaymentError);
   });
 });
 

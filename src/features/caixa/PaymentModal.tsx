@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import { applyKeypadKey } from '../../components/keypad';
 import { Modal } from '../../components/Modal';
@@ -11,7 +11,9 @@ import {
   canFinalize,
   cashSuggestions,
   previewCash,
+  receiveCash,
   remaining,
+  remainingBeforeCash,
   removePayment,
   totalChange,
 } from '../../domain/payment';
@@ -40,7 +42,10 @@ export function PaymentModal({ cart, busy, onChange, onFinalize, onClose }: Paym
   /** Which amount field is showing: cash received, or a split card/Pix amount. */
   const [entry, setEntry] = useState<PaymentMethod | null>(null);
   const [text, setText] = useState('');
-  const [split, setSplit] = useState(false);
+  // A sale reopened with part of it already paid (Esc, reload) is a split payment.
+  const [split, setSplit] = useState(() => cart.payments.length > 0 && remaining(cart) > 0);
+  /** The amount in the field was filled in by the system and not touched yet. */
+  const [prefilled, setPrefilled] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -51,17 +56,22 @@ export function PaymentModal({ cart, busy, onChange, onFinalize, onClose }: Paym
   }, [entry]);
 
   const parsed = parseBRLDetailed(text);
+  // Cash is entered once: a new amount replaces the cash already in the list.
+  const cashDue = remainingBeforeCash(cart);
   const cashPreview =
     entry === 'cash' && left > 0 && parsed.ok && parsed.cents > 0
-      ? previewCash(left, parsed.cents)
+      ? previewCash(cashDue, parsed.cents)
       : null;
   const willFinalize = ready || (cashPreview !== null && cashPreview.missingCents === 0);
   const lastPayment = cart.payments.at(-1);
+  const nonCash = cart.payments.filter((payment) => payment.method !== 'cash');
   const paidWithCash = cart.payments.some((payment) => payment.method === 'cash');
+  const cashAlready = cart.payments.find((payment) => payment.method === 'cash');
 
   function closeEntry() {
     setEntry(null);
     setText('');
+    setPrefilled(false);
     setError(null);
   }
 
@@ -82,6 +92,7 @@ export function PaymentModal({ cart, busy, onChange, onFinalize, onClose }: Paym
       if (method === 'cash' || split) {
         setEntry(method);
         setText(method === 'cash' ? '' : formatDecimal(remaining(next)));
+        setPrefilled(method !== 'cash');
       } else {
         closeEntry();
       }
@@ -98,7 +109,7 @@ export function PaymentModal({ cart, busy, onChange, onFinalize, onClose }: Paym
         parsed.reason === 'too_large'
           ? 'O valor máximo é R$ 9.999,99.'
           : entry === 'cash'
-            ? 'Digite quanto a cliente entregou.'
+            ? 'Digite quanto o cliente entregou.'
             : 'Digite o valor.',
       );
       return null;
@@ -111,10 +122,17 @@ export function PaymentModal({ cart, busy, onChange, onFinalize, onClose }: Paym
       setError(`O valor não pode passar de ${formatBRL(left)}, que é o que falta pagar.`);
       return null;
     }
+    if (entry === 'cash' && !split && parsed.cents < cashDue) {
+      // Most likely a typing slip ("10" for "100"): never turn it into a part payment silently.
+      setError(
+        `Falta ${formatBRL(cashDue - parsed.cents)}. Corrija o valor ou, se o resto for pago de outra forma, use “Dividir pagamento”.`,
+      );
+      return null;
+    }
     try {
       const next = onChange((current) =>
         entry === 'cash'
-          ? addPayment(current, { method: 'cash', receivedCents: parsed.cents })
+          ? receiveCash(current, parsed.cents)
           : addPayment(current, { method: entry, amountCents: parsed.cents }),
       );
       closeEntry();
@@ -137,7 +155,7 @@ export function PaymentModal({ cart, busy, onChange, onFinalize, onClose }: Paym
     if (ready) onFinalize(cart);
   }
 
-  function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+  function onKeyDown(event: KeyboardEvent) {
     if (event.key !== 'Enter') return;
     const target = event.target;
     // Enter on ordinary buttons (Voltar, remove, keypad) keeps its normal meaning.
@@ -238,15 +256,21 @@ export function PaymentModal({ cart, busy, onChange, onFinalize, onClose }: Paym
               value={text}
               onChange={(next) => {
                 setText(next);
+                setPrefilled(false);
                 setError(null);
               }}
+              hint={
+                entry === 'cash' && cashAlready
+                  ? `Este valor substitui os ${formatBRL(cashAlready.receivedCents ?? cashAlready.amountCents)} em dinheiro já lançados.`
+                  : undefined
+              }
               error={error}
               size="lg"
               disabled={busy}
             />
             {entry === 'cash' && (
               <div className="grid grid-cols-5 gap-1.5" role="group" aria-label="Valores rápidos">
-                {cashSuggestions(left).map((cents) => (
+                {cashSuggestions(cashDue).map((cents) => (
                   <button
                     key={cents}
                     type="button"
@@ -254,9 +278,7 @@ export function PaymentModal({ cart, busy, onChange, onFinalize, onClose }: Paym
                     onMouseDown={(event) => event.preventDefault()}
                     onClick={() => {
                       setError(null);
-                      onChange((current) =>
-                        addPayment(current, { method: 'cash', receivedCents: cents }),
-                      );
+                      onChange((current) => receiveCash(current, cents));
                       closeEntry();
                     }}
                     className="money min-h-12 rounded-lg border border-slate-400 bg-white px-1 text-lg font-semibold hover:bg-slate-100"
@@ -266,18 +288,23 @@ export function PaymentModal({ cart, busy, onChange, onFinalize, onClose }: Paym
                 ))}
               </div>
             )}
-            <Button
-              disabled={busy || !parsed.ok || parsed.cents <= 0}
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => commitEntry()}
-            >
-              {entry === 'cash' ? 'Receber em dinheiro' : `Adicionar ${PAYMENT_LABEL[entry]}`}
-            </Button>
+            {/* Simple cash payment: FINALIZAR (or Enter) already does it in one step. */}
+            {(split || entry !== 'cash') && (
+              <Button
+                disabled={busy || !parsed.ok || parsed.cents <= 0}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => commitEntry()}
+              >
+                {entry === 'cash' ? 'Receber em dinheiro' : `Adicionar ${PAYMENT_LABEL[entry]}`}
+              </Button>
+            )}
           </div>
           <NumericKeypad
             disabled={busy}
             onKey={(key) => {
-              setText((current) => applyKeypadKey(current, key));
+              // The first tap replaces an amount the system filled in (it is shown selected).
+              setText((current) => applyKeypadKey(prefilled ? '' : current, key));
+              setPrefilled(false);
               setError(null);
             }}
           />
@@ -327,12 +354,20 @@ export function PaymentModal({ cart, busy, onChange, onFinalize, onClose }: Paym
               </li>
             ))}
           </ul>
-          {lastPayment && lastPayment.method !== 'cash' && (
-            <p className="mt-1.5 text-lg">
-              {lastPayment.method === 'pix'
-                ? `Confira o Pix de ${formatBRL(lastPayment.amountCents)} no celular.`
-                : `Passe ${formatBRL(lastPayment.amountCents)} na maquininha (${PAYMENT_LABEL[lastPayment.method].toLowerCase()}).`}
-            </p>
+          {nonCash.length > 0 && (
+            <ul
+              aria-label="Antes de finalizar"
+              className="mt-2 space-y-0.5 rounded-lg border-2 border-primary bg-blue-50 px-4 py-1.5 text-xl font-bold text-blue-950"
+            >
+              {nonCash.map((payment, index) => (
+                <li key={index} className="flex items-baseline gap-2">
+                  <span aria-hidden="true">➜</span>
+                  {payment.method === 'pix'
+                    ? `Confira o Pix de ${formatBRL(payment.amountCents)} no celular.`
+                    : `Passe ${formatBRL(payment.amountCents)} na maquininha (${PAYMENT_LABEL[payment.method].toLowerCase()}).`}
+                </li>
+              ))}
+            </ul>
           )}
         </div>
       )}

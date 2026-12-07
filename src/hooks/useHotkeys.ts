@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { BURST_GAP_MS, isPartOfBurst } from '../lib/scanGuard';
+import { BURST_GAP_MS, SCAN_FIELD_ATTR, isPartOfBurst } from '../lib/scanGuard';
 
 export type HotkeyMap = Record<string, (event: KeyboardEvent) => void>;
 
@@ -9,6 +9,15 @@ function isTextEntry(target: EventTarget | null): boolean {
   if (target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement) return true;
   return (
     target instanceof HTMLInputElement && !['checkbox', 'radio', 'button'].includes(target.type)
+  );
+}
+
+/** The scan field only ever receives letters and digits, so "?" can keep working there. */
+function isSymbolInScanField(event: KeyboardEvent): boolean {
+  return (
+    event.target instanceof HTMLElement &&
+    event.target.hasAttribute(SCAN_FIELD_ATTR) &&
+    !/^[a-z0-9 ]$/i.test(event.key)
   );
 }
 
@@ -44,7 +53,8 @@ export function useHotkeys(map: HotkeyMap, enabled = true): void {
         handler(event);
         return;
       }
-      if (isTextEntry(event.target) || isPartOfBurst()) return;
+      if (isPartOfBurst()) return;
+      if (isTextEntry(event.target) && !isSymbolInScanField(event)) return;
       event.preventDefault();
       pending = window.setTimeout(() => {
         pending = undefined;

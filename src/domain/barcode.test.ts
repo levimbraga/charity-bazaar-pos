@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { formatTierCode, isTierCode, nextTierCode, normalizeScan } from './barcode';
+import {
+  formatTierCode,
+  isTierCode,
+  nextTierCode,
+  normalizeScan,
+  tierCodeFromScan,
+} from './barcode';
 import { InvalidTierError } from './errors';
 import {
   defaultTierLabel,
@@ -43,6 +49,28 @@ describe('isTierCode', () => {
     '',
   ])('%j is not', (code) => {
     expect(isTierCode(code)).toBe(false);
+  });
+});
+
+// UX review finding: a key pressed by accident before the scan gave "Etiqueta não reconhecida: 5BZ003".
+describe('tierCodeFromScan', () => {
+  it('returns the code of a clean scan', () => {
+    expect(tierCodeFromScan('BZ003')).toBe('BZ003');
+  });
+
+  it('forgives a stray key or two before the label', () => {
+    expect(tierCodeFromScan('5BZ003')).toBe('BZ003');
+    expect(tierCodeFromScan('?BZ010')).toBe('BZ010');
+    expect(tierCodeFromScan('12 BZ010')).toBe('BZ010');
+  });
+
+  it('refuses anything else, so the operator reads the label again', () => {
+    expect(tierCodeFromScan('BZ0033')).toBeNull(); // typed one digit too many
+    expect(tierCodeFromScan('BZ001BZ003')).toBeNull(); // two scans glued: guessing would drop a piece
+    expect(tierCodeFromScan('ABCDBZ003')).toBeNull(); // too much before it
+    expect(tierCodeFromScan('7891234567895')).toBeNull();
+    expect(tierCodeFromScan('BZ03')).toBeNull();
+    expect(tierCodeFromScan('')).toBeNull();
   });
 });
 

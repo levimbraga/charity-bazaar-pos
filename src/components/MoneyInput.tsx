@@ -56,6 +56,8 @@ export function MoneyInput({
           placeholder="0,00"
           value={value}
           disabled={disabled}
+          // The one field of the screen: typing must work at once.
+          autoFocus={autoFocus}
           data-autofocus={autoFocus ? '' : undefined}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy || undefined}

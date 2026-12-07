@@ -116,6 +116,12 @@ function CloseForm({ session }: { session: CashSession }) {
             hint={`O sistema espera ${formatBRL(summary.expectedCashCents)} em dinheiro.`}
             size="lg"
             autoFocus
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                event.preventDefault();
+                askToClose();
+              }
+            }}
           />
           <div aria-live="polite" className="min-h-[5.5rem]">
             {difference !== null && <DifferenceMessage differenceCents={difference} />}
@@ -152,7 +158,7 @@ function CloseForm({ session }: { session: CashSession }) {
           onConfirm={() => void close()}
           onCancel={() => setConfirming(false)}
         >
-          <p>Depois de fechado, não dá para vender nem cancelar vendas desta sessão.</p>
+          <p>Depois de fechado, não dá para vender nem cancelar vendas deste caixa.</p>
           {difference !== null && difference !== 0 && (
             <p className="mt-2 font-semibold">
               {difference > 0 ? 'Sobrou' : 'Faltou'}{' '}

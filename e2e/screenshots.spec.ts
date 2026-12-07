@@ -65,6 +65,11 @@ for (const size of SIZES) {
       await page.keyboard.press('2');
       await expect(page.getByText(/na maquininha/)).toBeVisible();
       await shot(page, '10-pagamento-debito');
+      // A label read while the window is open: nothing changes, a message explains.
+      await page.waitForTimeout(300);
+      await scan(page, 'BZ003');
+      await expect(page.getByText('Feche esta janela antes de ler etiquetas.')).toBeVisible();
+      await shot(page, '40-leitura-com-janela-aberta');
       await page.keyboard.press('Escape');
       await page.keyboard.press('F8');
       await shot(page, '11-limpar-venda');
@@ -189,7 +194,7 @@ for (const size of SIZES) {
 
       const [download] = await Promise.all([
         page.waitForEvent('download'),
-        page.getByRole('button', { name: 'Fazer backup (arquivo .json)' }).click(),
+        page.getByRole('button', { name: 'Fazer backup agora' }).click(),
       ]);
       const backupPath = testInfo.outputPath(download.suggestedFilename());
       await download.saveAs(backupPath);

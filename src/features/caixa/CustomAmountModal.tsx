@@ -1,4 +1,4 @@
-import { useId, useState, type KeyboardEvent } from 'react';
+import { useId, useState } from 'react';
 import { Button } from '../../components/Button';
 import { applyKeypadKey } from '../../components/keypad';
 import { Modal } from '../../components/Modal';
@@ -37,7 +37,7 @@ export function CustomAmountModal({
     onAdd(parsed.cents, description);
   }
 
-  function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+  function onKeyDown(event: KeyboardEvent) {
     if (event.key === 'Enter' && event.target instanceof HTMLInputElement) {
       event.preventDefault();
       submit();

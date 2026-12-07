@@ -3,6 +3,7 @@ import { useCart } from '../../app/cartContext';
 import { RESTORED_FLAG } from '../../app/restoredFlag';
 import { Button } from '../../components/Button';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
+import { Modal } from '../../components/Modal';
 import { useToast } from '../../components/toastContext';
 import { parseBackup } from '../../domain/backup';
 import { isDayKey } from '../../domain/dates';
@@ -111,7 +112,7 @@ export function BackupSection() {
         </p>
         <div className="mt-3 flex flex-wrap gap-3">
           <Button variant="primary" size="lg" disabled={busy} onClick={() => void backupNow()}>
-            Fazer backup (arquivo .json)
+            Fazer backup agora
           </Button>
           <Button size="lg" disabled={busy} onClick={() => setAskRestore(true)}>
             Restaurar backup
@@ -132,7 +133,7 @@ export function BackupSection() {
       </div>
 
       <div className="rounded-lg border border-line bg-white p-4">
-        <h3 className="text-lg font-bold">Exportar vendas (CSV)</h3>
+        <h3 className="text-lg font-bold">Vendas em planilha (CSV)</h3>
         <p className="text-muted">
           Planilha para abrir no Excel: um arquivo com as vendas e outro com os itens.
         </p>
@@ -164,7 +165,7 @@ export function BackupSection() {
             />
           </div>
           <Button size="lg" disabled={busy || !periodOk} onClick={() => void exportCsv()}>
-            Exportar vendas (CSV)
+            Baixar vendas (CSV)
           </Button>
         </div>
         {!periodOk && (
@@ -176,14 +177,20 @@ export function BackupSection() {
 
       {askRestore &&
         (saleInProgress ? (
-          <ConfirmDialog
+          <Modal
             title="Há uma venda em andamento"
-            confirmLabel="Entendi"
-            onConfirm={() => setAskRestore(false)}
-            onCancel={() => setAskRestore(false)}
+            size="sm"
+            onClose={() => setAskRestore(false)}
+            footer={
+              <Button variant="primary" data-autofocus onClick={() => setAskRestore(false)}>
+                Entendi
+              </Button>
+            }
           >
-            <p>Termine ou limpe a venda em andamento antes de restaurar um backup.</p>
-          </ConfirmDialog>
+            <p className="text-lg">
+              Termine ou limpe a venda em andamento antes de restaurar um backup.
+            </p>
+          </Modal>
         ) : (
           <ConfirmDialog
             title="Restaurar um backup?"

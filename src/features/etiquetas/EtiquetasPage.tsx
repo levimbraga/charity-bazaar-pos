@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { Button } from '../../components/Button';
+import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { parseCount } from '../../components/count';
 import { CountField } from '../../components/CountField';
 import { setShowStoreNameOnLabels } from '../../db/repo/settingsRepo';
@@ -73,6 +74,9 @@ function Builder({
   const [cutLinesChoice, setCutLinesChoice] = useState<boolean | null>(saved?.cutLines ?? null);
   const [previewIndex, setPreviewIndex] = useState(0);
   const [queueError, setQueueError] = useState<string | null>(null);
+  // Rarely changed, so it starts folded: steps 1-3 and "Imprimir" fit on a 768 px screen.
+  const [sheetOptionsOpen, setSheetOptionsOpen] = useState((saved?.startAt ?? 1) !== 1);
+  const [confirmClear, setConfirmClear] = useState(false);
 
   const perSheet = template ? labelsPerSheet(template) : 1;
   const startAt = parseCount(startText, 1, perSheet) ?? 1;
@@ -282,7 +286,11 @@ function Builder({
                     Total: <strong>{labels(total)}</strong> em{' '}
                     <strong>{sheets(pages.length)}</strong>
                   </span>
-                  <button type="button" onClick={() => setQueue([])} className="text-link">
+                  <button
+                    type="button"
+                    onClick={() => (queue.length > 1 ? setConfirmClear(true) : setQueue([]))}
+                    className="text-link"
+                  >
                     Limpar fila
                   </button>
                 </p>
@@ -291,64 +299,82 @@ function Builder({
           </div>
 
           <div>
-            <h2 className="mb-1.5 text-lg font-bold">4. Folha</h2>
-            <div className="flex flex-wrap items-end gap-4">
-              <div className="min-w-0">
-                <label htmlFor={templateSelectId} className="mb-1 block font-semibold">
-                  Modelo da folha
-                </label>
-                <select
-                  id={templateSelectId}
-                  value={template.id}
-                  onChange={(event) => {
-                    setTemplateId(event.target.value);
-                    setCutLinesChoice(null);
-                    setStartText('1');
-                  }}
-                  className="min-h-12 max-w-full rounded-lg border-2 border-slate-400 px-2 text-lg"
-                >
-                  {templates.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.name}
-                    </option>
-                  ))}
-                </select>
+            <div className="flex items-center gap-x-3">
+              <h2 className="shrink-0 text-lg font-bold">4. Folha</h2>
+              <p className="min-w-0 truncate text-lg">
+                {template.name}
+                {startAt > 1 && ` · começa na etiqueta ${startAt}`}
+              </p>
+              <button
+                type="button"
+                aria-expanded={sheetOptionsOpen || problems.length > 0}
+                onClick={() => setSheetOptionsOpen((current) => !current)}
+                className="text-link shrink-0"
+              >
+                {sheetOptionsOpen || problems.length > 0 ? 'Esconder opções' : 'Mudar opções'}
+              </button>
+            </div>
+            {(sheetOptionsOpen || problems.length > 0) && (
+              <div className="mt-1.5">
+                <div className="flex flex-wrap items-end gap-4">
+                  <div className="min-w-0">
+                    <label htmlFor={templateSelectId} className="mb-1 block font-semibold">
+                      Modelo da folha
+                    </label>
+                    <select
+                      id={templateSelectId}
+                      value={template.id}
+                      onChange={(event) => {
+                        setTemplateId(event.target.value);
+                        setCutLinesChoice(null);
+                        setStartText('1');
+                      }}
+                      className="min-h-12 max-w-full rounded-lg border-2 border-slate-400 px-2 text-lg"
+                    >
+                      {templates.map((item) => (
+                        <option key={item.id} value={item.id}>
+                          {item.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <CountField
+                    label="Começar na etiqueta nº"
+                    value={startText}
+                    onChange={setStartText}
+                    min={1}
+                    max={perSheet}
+                    hint={`De 1 a ${perSheet}. Use para aproveitar uma folha já começada.`}
+                  />
+                </div>
+                <div className="mt-2 flex flex-wrap gap-x-6 gap-y-1">
+                  <label className="flex min-h-11 items-center gap-2">
+                    <input
+                      type="checkbox"
+                      className="size-6"
+                      checked={showStoreName}
+                      onChange={(event) => void setShowStoreNameOnLabels(event.target.checked)}
+                    />
+                    Mostrar “Bazar Casa Transitória” na etiqueta
+                  </label>
+                  <label className="flex min-h-11 items-center gap-2">
+                    <input
+                      type="checkbox"
+                      className="size-6"
+                      checked={cutLines}
+                      onChange={(event) => setCutLinesChoice(event.target.checked)}
+                    />
+                    Linhas para recortar (papel comum)
+                  </label>
+                </div>
+                <p className="mt-1 text-muted">
+                  Confira as medidas na embalagem da sua folha de etiquetas (ex.: Pimaco).{' '}
+                  <Link to="/config" className="text-link">
+                    Ajustar medidas em Configurações
+                  </Link>
+                </p>
               </div>
-              <CountField
-                label="Começar na etiqueta nº"
-                value={startText}
-                onChange={setStartText}
-                min={1}
-                max={perSheet}
-                hint={`De 1 a ${perSheet}. Use para aproveitar uma folha já começada.`}
-              />
-            </div>
-            <div className="mt-2 flex flex-wrap gap-x-6 gap-y-1">
-              <label className="flex min-h-11 items-center gap-2">
-                <input
-                  type="checkbox"
-                  className="size-5"
-                  checked={showStoreName}
-                  onChange={(event) => void setShowStoreNameOnLabels(event.target.checked)}
-                />
-                Mostrar “Bazar Casa Transitória” na etiqueta
-              </label>
-              <label className="flex min-h-11 items-center gap-2">
-                <input
-                  type="checkbox"
-                  className="size-5"
-                  checked={cutLines}
-                  onChange={(event) => setCutLinesChoice(event.target.checked)}
-                />
-                Linhas para recortar (papel comum)
-              </label>
-            </div>
-            <p className="mt-1 text-muted">
-              Confira as medidas na embalagem da sua folha de etiquetas (ex.: Pimaco).{' '}
-              <Link to="/config" className="text-link">
-                Ajustar medidas em Configurações
-              </Link>
-            </p>
+            )}
           </div>
 
           {problems.length > 0 && (
@@ -426,6 +452,21 @@ function Builder({
           </p>
         )}
       </aside>
+
+      {confirmClear && (
+        <ConfirmDialog
+          title="Limpar a fila de impressão?"
+          confirmLabel="Limpar fila"
+          danger
+          onCancel={() => setConfirmClear(false)}
+          onConfirm={() => {
+            setQueue([]);
+            setConfirmClear(false);
+          }}
+        >
+          As {labels(total)} da fila serão tiradas. Nada foi impresso ainda.
+        </ConfirmDialog>
+      )}
     </section>
   );
 }

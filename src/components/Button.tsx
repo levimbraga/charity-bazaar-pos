@@ -41,7 +41,7 @@ export function Button({
     >
       {children}
       {hotkey && (
-        <kbd className="rounded border border-current/40 px-1.5 text-[0.7em] font-normal opacity-80">
+        <kbd className="rounded border border-current/50 px-1.5 text-[max(0.7em,0.8125rem)] font-normal">
           {hotkey}
         </kbd>
       )}

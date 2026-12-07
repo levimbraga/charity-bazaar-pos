@@ -9,8 +9,10 @@ import {
 import type { Cents, ISODateTime, PriceTier, TierColorKey, UUID } from '../../domain/types';
 import { db, newId } from '../schema';
 
+/** From the cheapest to the dearest (ties: oldest first), so the buttons are easy to find. */
 export async function listTiers(): Promise<PriceTier[]> {
-  return db.priceTiers.orderBy('sortOrder').toArray();
+  const tiers = await db.priceTiers.orderBy('sortOrder').toArray();
+  return tiers.sort((a, b) => a.priceCents - b.priceCents);
 }
 
 export async function listActiveTiers(): Promise<PriceTier[]> {

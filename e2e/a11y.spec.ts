@@ -107,6 +107,9 @@ test('every control has a name and a comfortable size', async ({ page }) => {
   await page.getByRole('link', { name: 'Etiquetas' }).click();
   await expect(page.getByRole('heading', { name: 'Etiquetas', level: 1 })).toBeVisible();
   await check('etiquetas');
+  await page.getByRole('button', { name: 'Mudar opções' }).click();
+  await expect(page.getByLabel('Modelo da folha')).toBeVisible();
+  await check('etiquetas opções da folha');
 
   await page.getByRole('link', { name: 'Configurações', exact: true }).click();
   await expect(page.getByRole('group', { name: /Digite o PIN/ })).toBeFocused();

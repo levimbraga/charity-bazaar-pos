@@ -100,6 +100,7 @@ test('mixed queue is printed as A4 sheets with a barcode within spec', async ({ 
 
 test('"começar na etiqueta" leaves the first positions blank', async ({ page }) => {
   await page.goto('/etiquetas');
+  await page.getByRole('button', { name: 'Mudar opções' }).click();
   await page.getByRole('textbox', { name: 'Começar na etiqueta nº' }).fill('5');
   await page
     .getByRole('group', { name: 'Valor da etiqueta' })

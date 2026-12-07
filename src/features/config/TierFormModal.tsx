@@ -18,11 +18,14 @@ import { formatBRL, nowIso } from '../../lib/format';
 export function TierFormModal({
   tier,
   usedColors,
+  otherActiveTiers = [],
   onClose,
 }: {
   /** null = new tier. */
   tier: PriceTier | null;
   usedColors: readonly TierColorKey[];
+  /** The active tiers other than the one being edited: two with the same price are confusing. */
+  otherActiveTiers?: readonly PriceTier[];
   onClose: () => void;
 }) {
   const toast = useToast();
@@ -40,6 +43,9 @@ export function TierFormModal({
   const [busy, setBusy] = useState(false);
 
   const price = parseBRLDetailed(priceText);
+  const samePrice = price.ok
+    ? otherActiveTiers.find((other) => other.priceCents === price.cents)
+    : undefined;
 
   function validate(): number | null {
     if (!price.ok || price.cents <= 0) {
@@ -167,6 +173,16 @@ export function TierFormModal({
           error={error}
           autoFocus
         />
+        {samePrice && (
+          <p
+            role="status"
+            className="rounded-lg border-2 border-amber-600 bg-amber-50 px-3 py-2 font-semibold text-amber-950"
+          >
+            <span aria-hidden="true">⚠ </span>Já existe uma faixa ativa de{' '}
+            {formatBRL(samePrice.priceCents)} ({samePrice.code}). Com duas, o caixa fica com dois
+            botões de mesmo valor.
+          </p>
+        )}
         <div>
           <label htmlFor={labelId} className="mb-1 block font-semibold">
             Nome no botão (opcional)

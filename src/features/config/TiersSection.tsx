@@ -132,6 +132,9 @@ export function TiersSection({ tiers }: { tiers: PriceTier[] }) {
         <TierFormModal
           tier={editing === 'new' ? null : editing}
           usedColors={tiers.filter((tier) => tier.active).map((tier) => tier.colorKey)}
+          otherActiveTiers={tiers.filter(
+            (tier) => tier.active && (editing === 'new' || tier.id !== editing.id),
+          )}
           onClose={() => setEditing(null)}
         />
       )}

@@ -73,7 +73,7 @@ export function RestoreModal({
         <strong>{formatDateTime(summary.exportedAt)}</strong>.
       </p>
       <p className="mt-1 text-lg" data-testid="backup-summary">
-        Contém {plural(summary.sessions, 'sessão de caixa', 'sessões de caixa')},{' '}
+        Contém {plural(summary.sessions, 'abertura de caixa', 'aberturas de caixa')},{' '}
         {plural(summary.sales, 'venda', 'vendas')}, {plural(summary.tiers, 'faixa', 'faixas')} de
         preço e {plural(summary.templates, 'modelo', 'modelos')} de etiqueta.
       </p>

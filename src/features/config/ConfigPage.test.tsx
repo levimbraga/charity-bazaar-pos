@@ -133,7 +133,7 @@ describe('restore', () => {
     );
     const dialog = screen.getByRole('dialog', { name: 'Restaurar este backup?' });
     expect(plain(within(dialog).getByTestId('backup-summary').textContent)).toBe(
-      'Contém 1 sessão de caixa, 0 vendas, 7 faixas de preço e 2 modelos de etiqueta.',
+      'Contém 1 abertura de caixa, 0 vendas, 7 faixas de preço e 2 modelos de etiqueta.',
     );
     const confirm = within(dialog).getByRole('button', { name: 'Restaurar backup' });
     expect(confirm).toHaveProperty('disabled', true);
