@@ -1,0 +1,15 @@
+/** Saves a file generated in the browser (no network involved). */
+export function downloadTextFile(fileName: string, content: string, mimeType: string): void {
+  const url = URL.createObjectURL(new Blob([content], { type: mimeType }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  // Give the browser time to start the download before releasing the blob.
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+export const CSV_MIME = 'text/csv;charset=utf-8';
+export const JSON_MIME = 'application/json';

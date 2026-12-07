@@ -1,8 +1,16 @@
+import { useState } from 'react';
 import { NavLink, Outlet } from 'react-router';
+import { useAnyModalOpen } from '../components/modalStack';
+import { useCurrentSession } from '../hooks/useCurrentSession';
+import { useHotkeys } from '../hooks/useHotkeys';
+import { useOnline } from '../hooks/useOnline';
+import { formatTime } from '../lib/format';
+import { useCart } from './cartContext';
+import { HelpModal } from './HelpModal';
 import { usePwaUpdate } from './pwa';
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
-  `inline-flex min-h-12 items-center rounded-lg px-3 font-semibold ${
+  `inline-flex min-h-12 items-center rounded-lg px-3 font-semibold whitespace-nowrap ${
     isActive ? 'bg-white text-primary' : 'text-white hover:bg-white/15'
   }`;
 
@@ -10,13 +18,59 @@ export function LoadingScreen() {
   return <p className="p-8 text-center text-lg text-muted">Carregando…</p>;
 }
 
-export function Layout() {
-  usePwaUpdate();
+function UpdateNotice() {
+  const { needRefresh, update } = usePwaUpdate();
+  const { cart } = useCart();
+  if (!needRefresh) return null;
+  const saleInProgress = cart.lines.length > 0;
   return (
-    <div className="flex min-h-screen flex-col">
-      <header className="no-print flex items-center justify-between gap-4 bg-primary px-4 py-1 text-white">
-        <p className="font-semibold">Caixa fechado</p>
-        <nav aria-label="Principal" className="flex items-center gap-1">
+    <div className="no-print flex flex-wrap items-center justify-center gap-3 bg-amber-100 px-4 py-1.5 text-amber-950">
+      <span className="font-semibold">Nova versão disponível.</span>
+      <button
+        type="button"
+        onClick={() => void update()}
+        disabled={saleInProgress}
+        className="min-h-10 rounded-lg border border-amber-700 bg-white px-3 font-semibold disabled:bg-amber-50 disabled:text-amber-800/70"
+      >
+        Atualizar agora
+      </button>
+      {saleInProgress && <span>Termine a venda para atualizar.</span>}
+    </div>
+  );
+}
+
+export function Layout() {
+  const { loading, session } = useCurrentSession();
+  const online = useOnline();
+  const anyModalOpen = useAnyModalOpen();
+  const [helpOpen, setHelpOpen] = useState(false);
+
+  useHotkeys({ F1: () => setHelpOpen(true), '?': () => setHelpOpen(true) }, !anyModalOpen);
+
+  return (
+    <div className="flex h-screen min-h-0 flex-col print:h-auto">
+      <header className="no-print flex items-center justify-between gap-3 bg-primary px-3 py-1 text-white">
+        <div className="min-w-0 leading-tight">
+          {loading ? (
+            <p className="font-semibold">Caixa do Bazar</p>
+          ) : session ? (
+            <>
+              <p className="truncate font-semibold">
+                {session.registerName} · Operador: {session.operatorName}
+              </p>
+              <p className="truncate text-sm text-blue-100">
+                Aberto às {formatTime(session.openedAt)}
+                {!online && <span> · ● Funcionando sem internet</span>}
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="font-semibold">Caixa fechado</p>
+              {!online && <p className="text-sm text-blue-100">● Funcionando sem internet</p>}
+            </>
+          )}
+        </div>
+        <nav aria-label="Principal" className="flex shrink-0 items-center gap-0.5">
           <NavLink to="/" end className={linkClass}>
             Vender
           </NavLink>
@@ -30,13 +84,23 @@ export function Layout() {
             Fechar caixa
           </NavLink>
           <NavLink to="/config" className={linkClass}>
-            ⚙ Configurações
+            <span aria-hidden="true">⚙&nbsp;</span>Configurações
           </NavLink>
+          <button
+            type="button"
+            onClick={() => setHelpOpen(true)}
+            aria-label="Ajuda e atalhos"
+            className="ml-1 inline-flex size-12 items-center justify-center rounded-lg border border-white/50 text-xl font-bold hover:bg-white/15"
+          >
+            ?
+          </button>
         </nav>
       </header>
-      <main className="flex min-h-0 flex-1 flex-col">
+      <UpdateNotice />
+      <main className="flex min-h-0 flex-1 flex-col overflow-auto print:overflow-visible">
         <Outlet />
       </main>
+      {helpOpen && <HelpModal onClose={() => setHelpOpen(false)} />}
     </div>
   );
 }

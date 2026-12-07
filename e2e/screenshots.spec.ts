@@ -1,0 +1,76 @@
+// Generates the screenshots of every main screen and modal (pnpm screenshots).
+// They are versioned in docs/screenshots/ to be shown to the bazaar's coordinator.
+import { expect, test, type Page } from '@playwright/test';
+import { scan } from './helpers';
+
+const SIZES = [
+  { name: '1366x768', width: 1366, height: 768 },
+  { name: '1024x768', width: 1024, height: 768 },
+];
+
+for (const size of SIZES) {
+  test.describe(`screenshots ${size.name}`, () => {
+    test.use({ viewport: { width: size.width, height: size.height } });
+
+    const shot = (page: Page, name: string) =>
+      page.screenshot({ path: `docs/screenshots/${size.name}/${name}.png` });
+
+    test('caixa', async ({ page }) => {
+      await page.goto('/');
+      await expect(page.getByRole('heading', { name: 'O caixa está fechado' })).toBeVisible();
+      await shot(page, '01-caixa-fechado');
+
+      await page.getByRole('link', { name: 'Abrir caixa' }).click();
+      await page.getByLabel('Seu nome').fill('Maria');
+      await page.getByLabel(/fundo de troco/).fill('50');
+      await shot(page, '02-abrir-caixa');
+      await page.getByRole('button', { name: 'Abrir caixa' }).click();
+      await expect(page.getByText('Leia a primeira etiqueta para começar')).toBeVisible();
+      await shot(page, '03-venda-vazia');
+
+      await scan(page, 'BZ003');
+      await scan(page, 'BZ003');
+      await scan(page, 'BZ002');
+      await page.keyboard.press('F2');
+      await page.getByLabel('Valor da peça').fill('12');
+      await page.getByLabel('Descrição (opcional)').fill('Casaco');
+      await shot(page, '05-valor-avulso');
+      await page.keyboard.press('Enter');
+      await expect(page.getByText('4 peças')).toBeVisible();
+      await shot(page, '04-venda-em-andamento');
+
+      await scan(page, 'XYZ999');
+      await expect(page.getByText('Etiqueta não reconhecida: XYZ999')).toBeVisible();
+      await shot(page, '06-etiqueta-nao-reconhecida');
+
+      await page.keyboard.press('F4');
+      await expect(page.getByRole('dialog', { name: 'Pagamento' })).toBeVisible();
+      await shot(page, '07-pagamento');
+      await page.getByRole('button', { name: 'Dividir pagamento' }).click();
+      await page.getByRole('button', { name: /^Pix/ }).click();
+      await page.getByLabel('Pix — valor desta parte').fill('10');
+      await page.keyboard.press('Enter');
+      await page.getByRole('button', { name: /^Dinheiro/ }).click();
+      await page.getByLabel('Dinheiro — valor recebido').fill('50');
+      await expect(page.getByText('TROCO')).toBeVisible();
+      await shot(page, '08-pagamento-dividido-troco');
+      await page.keyboard.press('Enter');
+      await expect(page.getByText('Venda 1 registrada')).toBeVisible();
+      await shot(page, '09-venda-registrada');
+
+      await scan(page, 'BZ005');
+      await expect(page.getByText('1 peça')).toBeVisible();
+      await page.keyboard.press('F4');
+      await expect(page.getByRole('dialog', { name: 'Pagamento' })).toBeVisible();
+      await page.keyboard.press('2');
+      await expect(page.getByText(/na maquininha/)).toBeVisible();
+      await shot(page, '10-pagamento-debito');
+      await page.keyboard.press('Escape');
+      await page.keyboard.press('F8');
+      await shot(page, '11-limpar-venda');
+      await page.keyboard.press('Escape');
+      await page.getByRole('button', { name: 'Ajuda e atalhos' }).click();
+      await shot(page, '12-ajuda');
+    });
+  });
+}

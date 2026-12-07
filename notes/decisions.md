@@ -96,6 +96,24 @@ Dependências fora da lista da especificação, e por quê:
 - **`lastBackupAt` é gravado depois do download** (`markBackupDone`), por isso o arquivo de backup carrega a data
   do backup anterior. Não afeta nada.
 
+## Tela do caixa (M4)
+
+- **Enter no campo "valor recebido" registra o dinheiro e finaliza na mesma tecla** quando o valor cobre o que falta:
+  o troco já estava na tela enquanto a pessoa digitava. O troco continua visível no banner verde por até 60 s (ou até
+  a próxima venda começar), porque é depois do Enter que a operadora entrega o troco. "Desfazer" fica 10 s.
+- **Clicar numa forma de pagamento com a venda já paga troca a forma do último pagamento** (ex.: marcou Débito, a
+  cliente pediu Crédito) em vez de dar erro.
+- **Leitura com o foco num botão (sem janela aberta) vale como leitura normal**; o Enter do leitor não "clica" o
+  botão. Com janela aberta a leitura é recusada com o aviso "Feche esta janela antes de ler etiquetas." e nada muda.
+- **A proteção bloqueia qualquer rajada**, não só códigos `BZ###`: nenhum código de barras (inclusive EAN numérico de
+  produto) vira valor recebido. Rajada = teclas com menos de 35 ms entre si, 3+ caracteres, Enter/Tab em até 60 ms.
+- **Atalhos de uma tecla (1–4, ?) esperam 45 ms** antes de agir e são cancelados se outra tecla chegar: assim um
+  código que começa com "2" não escolhe Débito. Teclas de função (F2, F4, F8) agem na hora.
+- Campo de leitura com `inputMode="none"`: em tablet o teclado virtual não cobre a tela; leitor e teclado físico
+  continuam funcionando.
+- Janelas: título e rodapé (botões) fixos, só o miolo rola; cabem em 768 px de altura.
+- Botão de desistir das confirmações chama "Voltar" (e não "Cancelar"), para não confundir com cancelar venda.
+
 ## Como a sincronização deve entrar (não implementado)
 
 Preparação já feita: todo registro de negócio tem `id` (UUID gerado no cliente), `createdAt`, `updatedAt`

@@ -27,3 +27,20 @@
 - `simulation.test.ts`: 50 vendas aleatórias (seed fixa 20261215), todos os cenários de pagamento, 3 cancelamentos;
   o fechamento bate centavo a centavo com a contabilidade paralela do teste e a diferença é zero.
 - Total: 269 testes passando.
+
+## M4 — Caixa (concluído)
+
+- Tela de venda completa: campo de leitura sempre focado, lista de peças com − / + / remover, TOTAL gigante, botões
+  coloridos das faixas, valor avulso (F2), limpar (F8), pagar (F4), aviso de venda recuperada, banner
+  "Venda N registrada · Troco R$ X" com Desfazer por 10 s.
+- Janela de pagamento: Dinheiro/Débito/Crédito/Pix (teclas 1–4), sugestões de cédulas, teclado numérico na tela,
+  pagamento dividido, TROCO em destaque, Enter finaliza.
+- Proteção do leitor (`lib/scanGuard.ts` + `hooks/useScanner.ts` + `hooks/useHotkeys.ts`): rajada fora do campo de
+  leitura nunca vira valor digitado, o Enter do leitor é engolido e os atalhos de uma tecla esperam 45 ms.
+- Testes de componente (jsdom + fake-indexeddb, leitor simulado por rajada de teclas): `SaleScreen.test.tsx` (11),
+  `MoneyInput.test.tsx` (7), `keypad.test.ts` (9). Conferido por mutação: sem o scan guard, 3 testes falham.
+- Screenshots revisados em 1366×768 e 1024×768 (`docs/screenshots/`). Corrigido na revisão: janela de pagamento
+  cortada em 768 px de altura (agora só o miolo rola; título e botões sempre visíveis), botão PAGAR cortado em
+  1024 px, aviso de etiqueta inválida que ficava na tela depois da venda, e o troco que não aparecia no banner
+  quando a venda era finalizada direto pelo Enter no campo de dinheiro.
+- Total: 296 testes passando; typecheck, lint, build e e2e (smoke + offline) verdes.

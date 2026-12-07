@@ -40,6 +40,19 @@
     min-height: 100vh;
   }
 
+  /* Fields are always white so they never look disabled on the grey page. */
+  input,
+  textarea,
+  select {
+    background-color: #fff;
+  }
+
+  input:disabled,
+  textarea:disabled,
+  select:disabled {
+    background-color: #e2e8f0;
+  }
+
   button,
   [role='button'],
   a {
