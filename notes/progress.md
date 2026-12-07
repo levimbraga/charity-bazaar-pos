@@ -97,3 +97,34 @@
   conferidas", item do menu quebrando em duas linhas.
 - Total: 332 testes unitários/componentes + 14 e2e passando; typecheck, lint e build verdes. JS inicial: 155,6 kB
   gzip (Configurações é carregada à parte: 8,5 kB).
+
+## M8 — Offline, atualização e acabamento (concluído)
+
+- **Offline** (`e2e/offline.spec.ts`): depois de uma visita, sem internet: recarrega, abre o caixa, vende (dinheiro
+  com troco e cartão), recarrega no meio do dia, abre todas as telas (são arquivos separados), fecha o caixa e faz o
+  backup. O teste também confirma que nenhuma requisição sai para outro servidor.
+- **Atualização** (`Layout.test.tsx`): com peças no carrinho o botão "Atualizar agora" fica desativado e não chama a
+  atualização; com o carrinho vazio, chama.
+- **Acessibilidade** (`e2e/a11y.spec.ts`): varredura em 25 telas/modais — todo controle tem nome acessível e alvo de
+  clique ≥ 40 px; modal prende o foco, fecha com Esc e devolve o foco ao campo de leitura. Corrigido: links de texto
+  tinham só 24 px de altura (agora 44 px); campo de arquivo escondido deixou de aparecer para leitores de tela.
+- **Guia do operador** (`/guia`): lê `docs/guia-do-operador.md` (fonte única) e imprime em uma página A4
+  (`e2e/guia.spec.ts` confere e gera `docs/guia-do-operador.pdf`).
+- **Página não encontrada** com botão "Voltar para o caixa".
+- **Medições** (`e2e/desempenho.spec.ts`, build de produção, com 300 vendas já registradas no dia, máquina de
+  desenvolvimento):
+
+  | Medida                             | Orçamento | Medido   |
+  | ---------------------------------- | --------- | -------- |
+  | Leitura da etiqueta → item na tela | < 100 ms  | 8–15 ms  |
+  | Finalizar venda                    | < 200 ms  | ~19 ms   |
+  | Abrir o app (já em cache)          | < 2 s     | ~90 ms   |
+  | Abrir a lista com 301 vendas       | —         | ~240 ms  |
+  | JS inicial (gzip)                  | < 250 kB  | 155,7 kB |
+  | CSS (gzip)                         | —         | 6,9 kB   |
+  | Tudo o que fica em cache (30 arq.) | —         | 715 KiB  |
+
+  O computador do bazar deve ser mais lento; há folga de 5 a 10 vezes em todos os tempos.
+
+- Total: 339 testes unitários/componentes + 19 e2e + 8 roteiros de screenshots passando; typecheck, lint e build
+  verdes.

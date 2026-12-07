@@ -159,7 +159,7 @@ function Builder({
             {activeTiers.length === 0 ? (
               <p className="text-muted">
                 Nenhuma faixa de preço ativa.{' '}
-                <Link to="/config" className="font-semibold text-primary underline">
+                <Link to="/config" className="text-link">
                   Cadastre em Configurações
                 </Link>
                 .
@@ -282,11 +282,7 @@ function Builder({
                     Total: <strong>{labels(total)}</strong> em{' '}
                     <strong>{sheets(pages.length)}</strong>
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => setQueue([])}
-                    className="min-h-10 font-semibold text-primary underline"
-                  >
+                  <button type="button" onClick={() => setQueue([])} className="text-link">
                     Limpar fila
                   </button>
                 </p>
@@ -349,7 +345,7 @@ function Builder({
             </div>
             <p className="mt-1 text-muted">
               Confira as medidas na embalagem da sua folha de etiquetas (ex.: Pimaco).{' '}
-              <Link to="/config" className="font-semibold text-primary underline">
+              <Link to="/config" className="text-link">
                 Ajustar medidas em Configurações
               </Link>
             </p>

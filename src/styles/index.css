@@ -183,3 +183,15 @@
     display: none !important;
   }
 }
+
+/* Text links are click targets too: at least 44 px tall. */
+@layer components {
+  .text-link {
+    display: inline-flex;
+    min-height: 2.75rem;
+    align-items: center;
+    font-weight: 600;
+    color: var(--color-primary);
+    text-decoration: underline;
+  }
+}

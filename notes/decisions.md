@@ -171,6 +171,14 @@ Dependências fora da lista da especificação, e por quê:
 - **CSV por período:** duas datas (hoje por padrão); período sem vendas não baixa nada e avisa.
 - **Sobre:** a conferência de integridade roda sobre todas as vendas do computador, não só as do caixa aberto.
 
+## Acabamento (M8)
+
+- **Guia do operador com fonte única:** o texto mora em `docs/guia-do-operador.md`; a tela `/guia` lê esse arquivo
+  com um leitor mínimo de Markdown (títulos, listas e negrito). Assim o guia do repositório e o do aplicativo nunca
+  divergem. Um teste garante que o arquivo só usa o que o leitor entende e que cabe em uma página.
+- **Links de texto** têm pelo menos 44 px de altura (classe `text-link`), mesmo no meio de uma frase.
+- **Teste de desempenho** faz 300 vendas pela tela de verdade antes de medir (cerca de 50 s); fica na suíte e2e.
+
 ## Como a sincronização deve entrar (não implementado)
 
 Preparação já feita: todo registro de negócio tem `id` (UUID gerado no cliente), `createdAt`, `updatedAt`

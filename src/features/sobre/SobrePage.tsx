@@ -112,10 +112,10 @@ export default function SobrePage() {
       </div>
 
       <p className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-lg">
-        <Link to="/guia" className="font-semibold text-primary underline">
+        <Link to="/guia" className="text-link">
           Guia do operador (para imprimir)
         </Link>
-        <Link to="/config" className="font-semibold text-primary underline">
+        <Link to="/config" className="text-link">
           Configurações e backup
         </Link>
       </p>

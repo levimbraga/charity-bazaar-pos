@@ -54,7 +54,7 @@ export default function ImprimirEtiquetasPage() {
   if (!job || !template || !hasContent) {
     return (
       <EmptyState title="Nada para imprimir">
-        <Link to="/etiquetas" className="font-semibold text-primary underline">
+        <Link to="/etiquetas" className="text-link">
           Voltar para Etiquetas
         </Link>
       </EmptyState>

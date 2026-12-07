@@ -215,6 +215,19 @@ for (const size of SIZES) {
       await page.goto('/sobre');
       await expect(page.getByTestId('integrity-ok')).toBeVisible();
       await shot(page, '36-sobre');
+
+      await page.goto('/guia');
+      await expect(page.getByRole('heading', { name: 'Guia do operador', level: 1 })).toBeVisible();
+      await shot(page, '37-guia');
+      await page.emulateMedia({ media: 'print' });
+      await page.screenshot({
+        path: `docs/screenshots/${size.name}/38-guia-impressao.png`,
+        fullPage: true,
+      });
+      await page.emulateMedia({ media: 'screen' });
+      await page.goto('/pagina-que-nao-existe');
+      await expect(page.getByRole('heading', { name: 'Esta página não existe' })).toBeVisible();
+      await shot(page, '39-pagina-nao-encontrada');
     });
   });
 }

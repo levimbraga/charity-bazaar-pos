@@ -21,11 +21,11 @@ function ClosedRegister() {
     <EmptyState icon={<LockIcon />} title="O caixa já está fechado">
       <p>Não há caixa aberto para fechar.</p>
       <p className="mt-3 flex flex-wrap justify-center gap-x-6 gap-y-2">
-        <Link to="/abrir" className="font-semibold text-primary underline">
+        <Link to="/abrir" className="text-link">
           Abrir caixa
         </Link>
         {lastClosed && (
-          <Link to={`/resumo/${lastClosed.id}`} className="font-semibold text-primary underline">
+          <Link to={`/resumo/${lastClosed.id}`} className="text-link">
             Ver o resumo do último fechamento
           </Link>
         )}

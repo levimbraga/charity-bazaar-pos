@@ -21,10 +21,10 @@ export function HelpModal({ onClose }: { onClose: () => void }) {
       footer={
         <>
           <div className="flex gap-4">
-            <Link to="/guia" onClick={onClose} className="font-semibold text-primary underline">
+            <Link to="/guia" onClick={onClose} className="text-link">
               Guia do operador
             </Link>
-            <Link to="/sobre" onClick={onClose} className="font-semibold text-primary underline">
+            <Link to="/sobre" onClick={onClose} className="text-link">
               Sobre o sistema
             </Link>
           </div>

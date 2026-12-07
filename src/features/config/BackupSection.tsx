@@ -120,9 +120,7 @@ export function BackupSection() {
             ref={fileInput}
             type="file"
             accept=".json,application/json"
-            className="sr-only"
-            tabIndex={-1}
-            aria-label="Arquivo de backup"
+            hidden
             onChange={(event) => void onFileChosen(event)}
           />
         </div>

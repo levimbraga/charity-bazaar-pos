@@ -20,7 +20,7 @@ export default function ResumoPage() {
   if (view === null) {
     return (
       <EmptyState title="Resumo não encontrado">
-        <Link to="/vendas" className="font-semibold text-primary underline">
+        <Link to="/vendas" className="text-link">
           Ir para Vendas
         </Link>
       </EmptyState>
@@ -32,7 +32,7 @@ export default function ResumoPage() {
     return (
       <EmptyState title="Este caixa ainda está aberto">
         <p>O resumo fica pronto depois de fechar o caixa.</p>
-        <Link to="/fechar" className="mt-3 inline-block font-semibold text-primary underline">
+        <Link to="/fechar" className="text-link">
           Fechar caixa
         </Link>
       </EmptyState>
@@ -148,10 +148,10 @@ export default function ResumoPage() {
           Recomendado: faça o backup e guarde o arquivo num pen drive ou envie para o seu e-mail.
         </p>
         <p className="flex flex-col gap-2 pt-1">
-          <Link to="/abrir" className="font-semibold text-primary underline">
+          <Link to="/abrir" className="text-link">
             Abrir o caixa de novo
           </Link>
-          <Link to="/vendas" className="font-semibold text-primary underline">
+          <Link to="/vendas" className="text-link">
             Ver as vendas
           </Link>
         </p>

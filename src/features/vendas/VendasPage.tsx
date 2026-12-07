@@ -75,7 +75,7 @@ export default function VendasPage() {
         <h1 className="text-2xl font-bold">Vendas</h1>
         <EmptyState title="Nenhum caixa foi aberto ainda">
           <p>As vendas aparecem aqui depois que o caixa for aberto.</p>
-          <Link to="/abrir" className="mt-3 inline-block font-semibold text-primary underline">
+          <Link to="/abrir" className="text-link">
             Abrir caixa
           </Link>
         </EmptyState>
@@ -142,7 +142,7 @@ export default function VendasPage() {
             {!sessionOpen && (
               <>
                 {' '}
-                <Link to={`/resumo/${session.id}`} className="font-semibold text-primary underline">
+                <Link to={`/resumo/${session.id}`} className="text-link">
                   Ver resumo do fechamento
                 </Link>
               </>
