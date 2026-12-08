@@ -204,3 +204,30 @@
   senha grava no banco local e o login funciona.
 - Verificação: typecheck, lint, 602 testes (370 domínio + 109 API, sendo 53 no runtime do Workers com D1 local e
   56 no Node + 123 app), cobertura do domínio 98,8%, build e 24 e2e passando.
+
+## F2-M4 — Cliente sincronizado (concluído)
+
+- Banco local v2 (Dexie) com migração da fase 1 testada: nada é apagado; as tabelas antigas ficam guardadas e
+  entram na "cópia deste computador".
+- Pareamento (`/parear`): código de 6 números + nome do computador. Sem parear, o app só mostra essa tela, o
+  guia e o "Sobre".
+- Fila de envio (`outbox`) gravada na mesma transação da venda; motor de sincronização (`sync/engine.ts`) com
+  envio em ordem, espera de 15 s na venda (o "Desfazer" apaga de verdade), repetição com intervalo crescente,
+  lista de "registros que precisam de atenção" e bloqueio quando o computador é removido no painel.
+- Estado do caixa por computador: fechado → abrir (nome + fundo de troco) / entrar (só o nome) / dia já
+  fechado (ver resumo ou continuar vendendo, marcado como "após o fechamento") / dia esquecido aberto.
+- Telas novas ou refeitas: cabeçalho (computador, operador, "Trocar", sincronização), Vender (venda `A-1`,
+  F9 "Movimentar gaveta"), Vendas (filtro por dia e por computador, movimentos, cancelar venda de outro
+  computador), Fechar o dia (situação dos computadores, contagem cega; versão mínima, o passo a passo completo
+  é o F2-M5), Resumo do dia (consolidado e por computador), Sincronização, Configurações (faixas só para ver,
+  "Este computador", "Cópia e planilhas").
+- `packages/domain/src/v1/` apagada: o app usa só o domínio novo.
+- Testes: propriedade com semente fixa (3 terminais, 300 operações, rede hostil) contra o servidor de verdade
+  em `node:sqlite`; migração v1→v2; repositórios; motor de sincronização; telas. e2e agora roda contra o
+  Worker de verdade (`wrangler dev` na porta 8788 com um D1 só dos testes), incluindo
+  `tres-terminais.spec.ts`: três navegadores, vendas ao mesmo tempo, cancelamento vindo de outro computador,
+  sangria, um fechamento só, venda após o fechamento, e dois computadores abrindo o dia no mesmo instante.
+- Screenshots refeitos (49 por tamanho, 1366×768 e 1024×768) e conferidos; os da fase 1 saíram do repositório.
+- Achados ao olhar as telas e corrigidos: nome do operador cortado em 1024 px; "Caixa fechado" no cabeçalho
+  com o dia aberto em outro computador; botões pequenos no cabeçalho; aviso do PIN padrão que não sumia
+  sozinho; venda após o fechamento só aparecia marcada depois de chegar ao servidor.

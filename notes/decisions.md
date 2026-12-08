@@ -362,3 +362,37 @@ Versões: Hono 4.13.24, Wrangler 4.171.1 (workerd 1.20261203), `@cloudflare/vite
 - **pnpm:** `allowBuilds` libera os scripts de instalação do `esbuild` e do `workerd` (sem eles o Wrangler não
   roda). Uma entrada do `valibot` no lockfile precisou ser corrigida à mão (o pnpm gravou sem o peer do
   TypeScript e o link ficava quebrado).
+
+## Cliente sincronizado (F2-M4)
+
+- **Venda segura 15 s antes de subir (`SALE_HOLD_MS`); "Desfazer" vale 10 s.** Dentro da janela o desfazer apaga
+  a venda de verdade (ninguém mais a viu). Depois disso só existe cancelamento, que fica registrado. A fila é
+  estritamente em ordem: nada passa na frente de uma venda segurada.
+- **Número da venda aparece como `A-17`** (letra do computador + sequência do dia naquele computador). Dois
+  computadores nunca disputam o mesmo número e a voluntária sabe de onde veio a venda.
+- **Fechar o dia só com internet e só no servidor.** É o servidor que junta todos os computadores; o terminal
+  nunca fecha sozinho. Sem internet a tela explica e a venda continua funcionando. Contagem em branco só é
+  aceita para dia esquecido (anterior a hoje).
+- **Dia esquecido aberto:** a tela pede para fechar aquele dia antes. "Abrir o caixa de hoje mesmo assim" só
+  aparece quando o servidor não responde, para o bazar não ficar parado por causa de internet.
+- **Venda depois do fechamento:** o dia não reabre. Quem escolhe "Continuar vendendo hoje" vende no mesmo dia e
+  a venda entra marcada "Após o fechamento" — na hora, no próprio computador, e de novo pelo servidor ao receber.
+- **Faixas e PIN só para ver no terminal.** Quem muda é a responsável, no painel; chega a todos em até 10 s
+  (`SYNC_INTERVAL_MS`). Assim uma etiqueta vale o mesmo em todo computador.
+- **Lembrete semanal de backup removido; restauração removida do terminal.** A nuvem é a fonte da verdade e o
+  backup completo é do painel. Ficou "Fazer cópia deste computador" (arquivo .json, sem o segredo do terminal),
+  útil se um computador passou muito tempo sem internet.
+- **Operador:** o nome fica guardado por computador e por dia; "Trocar" no cabeçalho troca sem fechar nada. O
+  campo de nome vem preenchido com a última pessoa daquele computador.
+- **Cabeçalho em telas de 1024 px:** mostra "Caixa 1 · Maria" (a palavra "Operador:" só aparece a partir de
+  1280 px). O nome da pessoa vale mais que o rótulo.
+- **Menu "Fechar caixa" virou "Fechar o dia":** fecha para todos os computadores de uma vez; o nome novo evita a
+  ideia de que cada computador fecha o seu.
+- **e2e contra o Worker de verdade** em porta e pasta de dados próprias (`8788`, `.wrangler/e2e`): os testes
+  apagam o banco antes de cada caso e nunca tocam no banco do `pnpm dev`. A senha do admin usada nos testes é
+  sorteada a cada teste; não existe senha em arquivo.
+- **Cabeçalhos de segurança dos arquivos estáticos** em `apps/web/public/_headers` (`nosniff`, `Referrer-Policy`,
+  `X-Frame-Options: DENY`, `Permissions-Policy`; `no-cache` para `index.html` e `sw.js`).
+- **Sem aviso em tempo real entre computadores:** cada um pergunta ao servidor a cada 10 s (e na hora, ao
+  vender, ao voltar a internet e ao voltar para a aba). Mais simples e suficiente para três caixas; WebSocket ou
+  Durable Object ficariam fora do plano gratuito simples.
