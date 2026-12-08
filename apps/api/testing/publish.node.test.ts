@@ -1,0 +1,96 @@
+// The scripts used by who publishes: they must refuse to start half-configured,
+// and the check of a published address must notice what is wrong.
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { databaseId, parseTarget } from '../scripts/publish.mjs';
+import { parseAddress, smoke } from '../scripts/smoke.mjs';
+
+const config = readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8');
+const ID = '3f2b8c1e-5a6d-4c7b-9e0f-1a2b3c4d5e6f';
+
+describe('publish script', () => {
+  it('only knows the two published environments', () => {
+    expect(parseTarget(['staging'])).toBe('staging');
+    expect(parseTarget(['production'])).toBe('production');
+    for (const wrong of [[], ['local'], ['staging', 'production']]) {
+      expect(() => parseTarget(wrong)).toThrow('pnpm deploy:staging');
+    }
+  });
+
+  it('reads the database id of the right environment and refuses an empty one', () => {
+    const fill = (name: string, id: string) =>
+      config.replace(
+        new RegExp(`("database_name": "${name}",\\s*"database_id": ")[^"]*`),
+        `$1${id}`,
+      );
+    const staging = fill('caixa-bazar-staging', ID);
+    expect(databaseId(staging, 'staging')).toBe(ID);
+    expect(databaseId(fill('caixa-bazar', ID), 'production')).toBe(ID);
+    expect(() => databaseId(fill('caixa-bazar', 'PREENCHER'), 'production')).toThrow(
+      'Falta o número do banco',
+    );
+    expect(() =>
+      databaseId(fill('caixa-bazar', '00000000-0000-0000-0000-000000000000'), 'production'),
+    ).toThrow('Falta o número do banco');
+  });
+
+  it('the published environments never have the test helpers', () => {
+    const published = config.slice(config.indexOf('"env"'));
+    expect(published.match(/"ALLOW_TEST_RESET": "[^"]*"/g)).toEqual([
+      '"ALLOW_TEST_RESET": "0"',
+      '"ALLOW_TEST_RESET": "0"',
+    ]);
+  });
+});
+
+describe('smoke check', () => {
+  const page = () =>
+    new Response('<meta http-equiv="Content-Security-Policy"><div id="root"></div>', {
+      headers: { 'X-Frame-Options': 'DENY' },
+    });
+  const json = (body: unknown, status = 200) => Response.json(body, { status });
+  const good = (path: string): Response => {
+    if (path === '/api/health') {
+      return json({ ok: true, environment: 'staging', serverTime: new Date().toISOString() });
+    }
+    if (path === '/api/test/reset') return json({ error: 'not_found' }, 404);
+    if (path.startsWith('/api/')) return json({ error: 'unauthorized' }, 401);
+    return page();
+  };
+  const problems = async (answer: (path: string) => Response) => {
+    const request = ((url: string) =>
+      Promise.resolve(answer(new URL(url).pathname))) as typeof fetch;
+    const results = await smoke('https://caixa.example', request);
+    return results.filter((result) => result.problem).map((result) => result.problem);
+  };
+
+  it('accepts only a https address (or this computer)', () => {
+    expect(parseAddress('http://localhost:8788/x')).toEqual({
+      origin: 'http://localhost:8788',
+      local: true,
+    });
+    expect(() => parseAddress('http://caixa.example')).toThrow('https');
+    expect(() => parseAddress(undefined)).toThrow('pnpm smoke');
+  });
+
+  it('finds nothing wrong in a healthy address', async () => {
+    expect(await problems(good)).toEqual([]);
+  });
+
+  it('notices test helpers, an open panel, a missing password and lack of processing time', async () => {
+    const but = (path: string, response: () => Response) =>
+      problems((asked) => (asked === path ? response() : good(asked)));
+    expect(await but('/api/test/reset', () => json({ ok: true }))).toEqual([
+      'respondeu 200, esperado 404',
+    ]);
+    expect(await but('/api/admin/settings', () => json({}))).toEqual([
+      'respondeu 200, esperado 401',
+    ]);
+    expect(
+      await but('/api/admin/login', () => json({ error: 'admin_not_configured' }, 503)),
+    ).toEqual([expect.stringContaining('falta definir a senha')]);
+    expect(
+      await but('/api/admin/login', () => new Response('error code: 1102', { status: 503 })),
+    ).toEqual([expect.stringContaining('1102')]);
+  });
+});
