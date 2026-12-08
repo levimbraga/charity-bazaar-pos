@@ -319,7 +319,7 @@ Versões: Hono 4.13.24, Wrangler 4.171.1 (workerd 1.20261203), `@cloudflare/vite
   (100), e o tempo de CPU é curto.
 - **Um número de sequência por lote** (`meta.seq`): todas as linhas gravadas num push levam o mesmo número. O
   pull pagina sem partir um lote ao meio (para antes do número da primeira linha que ficou de fora). Um lote tem
-  no máximo 50 linhas e a página tem 500.
+  no máximo 20 linhas e a página tem 50 (eram 50 e 500; ver "Staging").
 - **Tardia decidida dentro do SQL** (`closed_at IS NOT NULL` na hora de gravar), não com o que foi lido antes:
   assim não existe janela entre "li que o dia estava aberto" e "gravei a venda".
 - **Resumo do dia fechado fica guardado** (`cash_days.closing_summary`) para o relatório do mês não reler todas as
@@ -544,8 +544,7 @@ Versões: Hono 4.13.24, Wrangler 4.171.1 (workerd 1.20261203), `@cloudflare/vite
 
 - **Escolha: 10.000.** Um servidor com metade da velocidade ainda cabe. A diferença de segurança para 20.000 é pequena.
 - **Primeira entrada com o servidor frio:** 11,7 a 13,1 ms no perfilador, com blocos de uns 5 ms em chamadas ao banco e à
-  rede locais. Não dá para separar aqui quanto disso contaria na nuvem. A Cloudflare tolera excesso raro. **Conferir no
-  staging** (o `pnpm smoke` avisa do 1102).
+  rede locais. Não dá para separar aqui quanto disso contaria na nuvem. Medido e corrigido depois (ver "Staging").
 - **Trocar a senha são dois pedidos** (entrar com a atual, gravar a nova): nenhum pedido faz dois cálculos. A senha nova só é
   aceita até 1 minuto depois de digitar a atual.
 - **O que compensa o cálculo mais leve:** 5 erros por endereço e 15 na conta, por hora (eram 5 e 50 a cada 15 minutos). Cabem
@@ -555,7 +554,7 @@ Versões: Hono 4.13.24, Wrangler 4.171.1 (workerd 1.20261203), `@cloudflare/vite
 - **Custo aceito:** alguém de fora pode travar a entrada no painel por até 1 hora com 15 senhas erradas. Quem já entrou
   continua, as vendas não param, e `pnpm admin:set-password` destrava na hora.
 - **O que o cálculo leve não cobre:** se alguém copiar o banco inteiro, adivinhar uma senha fraca fica uns 10 vezes mais
-  barato. Por isso o mínimo de 10 caracteres e a sugestão de usar uma frase.
+  barato. Por isso o mínimo de 14 caracteres (eram 10) e a sugestão de usar uma frase.
 
 ## Vendas ainda não enviadas (F2-M10)
 
@@ -637,4 +636,87 @@ não corta em 10 ms, e o computador daqui não é o da Cloudflare: os números s
   mediana de 6,8 ms e máximo de 15,1 ms; o dia recalculado fica guardado.
 - **O envio de 250 KB não é um caso real** (200 linhas por venda). Se o servidor recusar, o caixa reenvia a metade, até uma
   venda por vez, e nada sai da fila sem confirmação.
-- **Falta conferir no staging**, com o limite de verdade (`notes/open-questions.md`).
+- **Conferido depois no staging**, com o limite de verdade: ver a próxima seção. Estes tamanhos mudaram.
+
+## Staging no ar (F2-M11, 08/12/2026)
+
+Conta da Cloudflare com o e-mail do bazar. O nome no endereço é `<your-account>`. Banco `caixa-bazar-staging`. A produção não
+foi criada.
+
+**Resumo do dia guardado**
+
+- **O banco soma, o servidor só aplica as regras.** As contas do dia (`GROUP BY`) voltam em poucas linhas, com 3 ou com 300
+  vendas. As regras do fechamento continuam em um lugar só, `summaryFromTotals` no domínio; `summarizeDay` (navegador) também
+  passa por ela, e um teste compara os dois caminhos.
+- **Fica em `cash_days.closing_summary`**, gravado ao fechar. O mês só lê os guardados. Dia sem resumo é recalculado **em lotes de
+  5 dias por pedido** e guardado; enquanto falta algum, a resposta é `{ preparing: n }` e o painel pede de novo. Os lotes são
+  de dias, não de vendas: com o banco somando, o número de vendas de um dia quase não pesa.
+- **Dia esquecido aberto também guarda o resumo.** O dia de hoje aberto, nunca.
+- **Venda atrasada:** o envio apaga o resumo do dia na mesma transação e, se o dia está fechado, refaz em seguida. Se refazer falhar,
+  o envio vale do mesmo jeito e o mês refaz depois. Ela continua em destaque como "após o fechamento".
+
+**Tamanho dos pedidos**
+
+- **Leitura: 50 linhas por página** (eram 100). Vale para a primeira carga; se cair no meio, continua de onde parou.
+- **Envio: até 20 registros** (eram 50). Com 50, 2 de 15 envios medidos passaram de 10 ms (até 13).
+- **O primeiro envio de cada rodada leva 3**, depois vão os de 20. Um servidor parado é mais lento no primeiro pedido.
+
+**Senha do painel**
+
+- **Mínimo de 14 caracteres**, na inicial e na troca, com a dica de usar uma frase. A frase do exemplo aparece na tela, então não
+  serve como senha; a tela diz para inventar outra.
+- **O texto é normalizado (NFC)** antes da conta: "ó" pode vir como uma ou duas letras, conforme o aparelho.
+- **A inicial é um segredo do Wrangler** (`ADMIN_PASSWORD_HASH`, só o resumo), enviado pela entrada padrão, fora da linha de
+  comando. A senha trocada no painel fica no banco e vale mais que o segredo. Rodar o comando de novo apaga a do banco, as
+  sessões e os erros contados.
+- **A senha nova demora a valer.** Em 2 de 12 trocas, a senha certa ainda era recusada mais de 20 segundos depois.
+
+**Servidor frio**
+
+O primeiro pedido depois de um tempo parado (ou de uma versão nova) passava do limite. O que mudou:
+
+- `warmUp.ts` prepara rotas, datas e validação **enquanto o programa carrega**, tempo que não entra nos 10 ms do pedido.
+- `/api/admin/me`, que o painel pede ao abrir, já faz a primeira ida ao banco, antes de a pessoa digitar a senha.
+- O login lê a senha guardada na mesma ida ao banco em que conta a tentativa (uma ida a menos).
+
+| Servidor frio (ms)               | Antes                           | Depois                        |
+| -------------------------------- | ------------------------------- | ----------------------------- |
+| Entrar, depois de abrir o painel | 6 a 24 (2 de 5 acima de 10)     | 4 a 9 (0 de 12)               |
+| Primeiro envio da fila           | 12 a 15, com 20 vendas (3 de 3) | 5 a 9, com 3 vendas (0 de 12) |
+| Segundo envio, 20 vendas         | não medido                      | 5 a 11 (2 de 12 acima de 10)  |
+
+Cada medida fria veio de uma versão nova do programa, criada pela troca da senha. A coluna "antes" do envio já tinha a mudança
+do `/me` e do login, que não afeta o envio. As três mudanças do login entraram em etapas, e as amostras são poucas.
+
+**Processamento medido na Cloudflare** (`cpuTime` do `wrangler tail`), na versão final, plano gratuito, cerca de 1.000 vendas:
+
+| Pedido                           | Medidos | Mediana | p95 | Maior |
+| -------------------------------- | ------- | ------- | --- | ----- |
+| Abrir o painel                   | 1       | 2       | 2   | 2     |
+| Entrar no painel, 1ª vez         | 1       | 6       | 6   | 6     |
+| Entrar no painel                 | 30      | 3       | 7   | 7     |
+| Criar código                     | 4       | 1       | 2   | 2     |
+| Parear                           | 4       | 3       | 5   | 5     |
+| Primeira carga, 1ª página        | 3       | 4       | 6   | 6     |
+| Primeira carga, outras páginas   | 75      | 2       | 4   | 8     |
+| Abrir o dia                      | 3       | 3       | 3   | 3     |
+| Enviar 1 venda                   | 30      | 2       | 3   | 3     |
+| Enviar um dia de 3 vendas        | 36      | 2       | 4   | 5     |
+| Enviar 20 vendas (o máximo)      | 45      | 3       | 6   | 9     |
+| Perguntar se há novidade         | 15      | 1       | 2   | 2     |
+| Prévia do fechamento, 300 vendas | 15      | 2       | 6   | 6     |
+| Fechar o dia, 300 vendas         | 3       | 4       | 5   | 5     |
+| Fechar o dia, 3 vendas           | 36      | 3       | 5   | 6     |
+| Venda após o fechamento          | 8       | 4       | 6   | 6     |
+| Painel: hoje, 300 vendas         | 15      | 4       | 7   | 7     |
+| Painel: uma página de vendas     | 15      | 2       | 3   | 3     |
+| Mês: recalcular até 5 dias       | 9       | 4       | 6   | 6     |
+| Relatório do mês                 | 40      | 3       | 5   | 6     |
+
+- **388 pedidos, nenhum acima de 10 ms, nenhum erro.** O erro 1102 não apareceu em nenhuma medição, nem nos pedidos que
+  passaram do limite: a Cloudflare tolera excesso ocasional.
+- **Se um envio passar e for cortado**, nada se perde: o caixa manda a metade de novo e só tira da fila o que foi confirmado.
+- **O `wrangler tail` mostra cerca de um pedido por segundo e perde os outros.** Por isso `pnpm measure:staging` espera 1,2 s
+  entre pedidos e mostra quantos enviou e quantos viu.
+- **`.dev.vars` é obrigatório no computador de quem desenvolve:** sem ele, o `wrangler dev` carrega o `.env` (onde está o token da
+  Cloudflare) para dentro do programa local.

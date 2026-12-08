@@ -32,7 +32,7 @@ tela Sincronização (não travam o resto). Tudo é _upsert por id_: reenviar n�
 
 **Pull** — `GET /api/sync/pull?since=<server_seq>`: faixas de preço, configurações, dias de caixa recentes e as
 vendas e movimentos **de todos os terminais** nesses dias (para o resumo do dia e para cancelar venda de outro
-caixa). Até 100 linhas por resposta, com `hasMore`. A resposta traz a hora do servidor; o terminal guarda a
+caixa). Até 50 linhas por resposta, com `hasMore`. A resposta traz a hora do servidor; o terminal guarda a
 diferença e passa a usar a hora corrigida.
 
 **Gatilhos.** Push logo depois de cada operação; ciclo push+pull a cada 10 s quando online; ao voltar a conexão e

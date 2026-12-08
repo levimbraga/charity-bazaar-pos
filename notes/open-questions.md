@@ -5,7 +5,7 @@
 1. As três operadoras usam a **mesma maquininha** ou cada uma tem a sua? (O fechamento aceita mais de uma.)
 2. Pode mandar uma foto da planilha mensal que a diretoria usa, para ajustar o relatório?
 3. O Pix cai num celular ou numa conta que alguém confere no fim do dia? Como é cobrado (cartaz, QR da maquininha)?
-4. Qual e-mail do bazar vai ser o dono das contas (Cloudflare, GitHub)?
+4. O GitHub também vai ficar com o e-mail do bazar? (A conta da Cloudflare já está.)
 5. Qual é o equipamento de cada caixa: computador, sistema, Chrome, leitor e internet?
 6. Como a tag vai presa na peça e quem coloca?
 7. Existem descontos, promoções ou vendas especiais (colaboradores, famílias atendidas)? Hoje não há desconto.
@@ -42,8 +42,8 @@
 
 ### A conferir no staging
 
-- **Erro 1102** (processamento do plano gratuito): entrar no painel com o servidor frio e abrir um dia com 300 vendas. As
-  medições daqui estão em `notes/decisions.md`.
+- **Erro 1102** (processamento do plano gratuito): não apareceu nas medições (`notes/decisions.md`, "Staging"). O que ainda pode
+  passar um pouco de 10 ms é o segundo envio de uma fila grande com o servidor frio. Ficar de olho no ensaio.
 - **Três computadores de verdade** na mesma internet do bazar, um deles desligado no meio de uma venda.
 
 ### Achados da revisão da Fase 2 que ficaram sem correção (de propósito)
@@ -52,8 +52,8 @@
   limite de vendas por computador: um limite também barraria um dia bom. Solução: retirar na hora, pelo celular.
 - **Qualquer pessoa na internet pode gastar a cota diária de pedidos** do plano gratuito. Os caixas continuam vendendo e
   enviam no dia seguinte. Se acontecer: domínio próprio com as regras de bloqueio da Cloudflare.
-- **`pnpm admin:set-password` passa o resumo da senha (não a senha) na linha de comando.** Outro usuário do mesmo computador
-  poderia ver. Rode num computador de confiança.
+- **`pnpm admin:set-password` sem `--env`** (só o banco local) passa o resumo da senha na linha de comando. No staging e na
+  produção ele vai pela entrada padrão.
 - **Valores originais do fechamento:** quando chega uma venda atrasada, o resumo mostra os totais novos. Os do momento do
   fechamento ficam só no histórico interno do servidor.
 - **Venda feita com a data do computador errada** fica na lista de problemas daquele computador. Não há botão para mudar a data

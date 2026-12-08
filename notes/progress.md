@@ -348,3 +348,17 @@
   corrida no próprio teste; depois da correção, 120 de 120.
 - **Não foi feito:** conta da Cloudflare, banco na nuvem e publicação. Aguardam o aviso de que a conta do bazar está pronta.
 - Verificação: typecheck, lint, 699 testes (1 pulado), build, 39 testes de ponta a ponta e 12 roteiros de capturas passando.
+
+## F2-M11 — Staging no ar e processamento medido na Cloudflare (concluído; produção não publicada)
+
+- **Conta do bazar** em uso pelo token em `apps/api/.env` (fora do Git). `.dev.vars` local criado e documentado.
+- **Staging:** <https://<your-worker>.workers.dev>, com banco, migrations e as cinco faixas oficiais.
+- **Antes de publicar:** resumo do dia guardado e somado pelo banco, primeira carga em páginas de 50, senha de 14 caracteres.
+- **Corrigido por causa das medições:** envio de 50 para 20 registros, primeiro envio pequeno, preparo do código ao carregar e
+  login com uma ida a menos ao banco. Números em `notes/decisions.md`.
+- **Conferido no endereço do staging, na versão final:** `pnpm smoke` (9 itens) e, pelo navegador, painel, login, parear, abrir o dia,
+  venda, sincronização, venda no painel e Excel do mês.
+- Verificação: typecheck, lint, 716 testes (1 pulado) e 39 de ponta a ponta. Numa das rodadas, "a sale in progress survives a
+  reload" falhou ao abrir o caixa, com a medição rodando no mesmo computador. Não se repetiu em 55 repetições do mesmo
+  teste nem na suíte completa seguinte; a causa não foi encontrada.
+- **Falta:** ensaio com os três computadores do bazar e autorização para a produção.

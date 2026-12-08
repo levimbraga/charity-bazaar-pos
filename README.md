@@ -42,10 +42,14 @@ Todas as telas estão em [`docs/screenshots/`](docs/screenshots/): o caixa em 13
 Precisa de [Node.js](https://nodejs.org) 22 ou mais novo e do [pnpm](https://pnpm.io). Tudo roda neste computador, sem
 conta na nuvem.
 
-Na primeira vez, instale, crie o banco local e escolha uma senha para o painel (10 caracteres ou mais):
+Na primeira vez, instale, crie o banco local e escolha uma senha para o painel (14 caracteres ou mais):
 
 ```bash
 pnpm i
+```
+
+```bash
+cp apps/api/.dev.vars.example apps/api/.dev.vars
 ```
 
 ```bash
@@ -55,6 +59,10 @@ pnpm --filter @caixa/api db:migrate:local
 ```bash
 pnpm admin:set-password
 ```
+
+**Não pule o `.dev.vars`.** Ele guarda as variáveis do servidor local. Sem ele, o `wrangler dev` pega o `apps/api/.env`, onde
+fica o token da Cloudflare (seção 6), e o leva para dentro do programa local. Com ele, o `.env` fica de fora. Nenhum dos dois
+vai para o Git.
 
 Depois, monte o aplicativo e ligue o servidor:
 
@@ -128,8 +136,9 @@ conferir no próprio computador, veja "Como rodar" (seção 3).
 ## 6. Publicar (passo a passo para leigos)
 
 O sistema fica em um serviço da Cloudflare: o aplicativo, o servidor e o banco de dados juntos, em um endereço só. O
-plano gratuito basta para o bazar (as contas estão em [`notes/decisions.md`](notes/decisions.md)). **Nada foi publicado
-ainda: não há conta, endereço nem banco na nuvem.**
+plano gratuito basta para o bazar (as contas estão em [`notes/decisions.md`](notes/decisions.md)). Hoje só o
+**staging** está no ar, para testes: <https://<your-worker>.workers.dev> (painel em `/admin`). A
+produção ainda não existe.
 
 São dois ambientes separados, cada um com o seu banco:
 
@@ -148,23 +157,38 @@ Faça tudo primeiro no staging. Precisa de um computador com [Node.js](https://n
    coordenação.
 4. No menu _Workers & Pages_, escolha o nome da conta que vai aparecer no endereço (por exemplo `<your-account>`).
 
-### Passo 2. Entrar na conta pelo computador
+### Passo 2. Guardar o token da conta neste computador
+
+O token é uma chave que deixa este computador publicar na conta do bazar, sem a senha da conta.
+
+1. Na Cloudflare, com o e-mail do bazar, abra _My Profile → API Tokens → Create Token_ e use o modelo
+   **Edit Cloudflare Workers**. Acrescente a permissão _Account → D1 → Edit_. Em _Account Resources_, escolha só a conta do bazar.
+2. Copie o token (ele aparece uma vez só) e o _Account ID_ (está em _Workers & Pages_, à direita).
+3. Crie o arquivo `apps/api/.env`, com estas duas linhas e os seus valores depois do `=`:
+
+   ```
+   CLOUDFLARE_API_TOKEN=
+   CLOUDFLARE_ACCOUNT_ID=
+   ```
+
+**Esse arquivo é como a chave da casa.** Ele não vai para o Git. Não mande por mensagem nem cole o token em comando, conversa
+ou captura de tela. Todos os comandos daqui para baixo leem o arquivo sozinhos. Instale o programa e confira de quem é a conta:
 
 ```bash
 pnpm i
 ```
 
 ```bash
-pnpm cloudflare:login
-```
-
-O navegador abre e pergunta se pode autorizar. Confira se a conta é **a do bazar** antes de aceitar. Se este computador já
-estava em outra conta, saia dela antes, com `pnpm --filter @caixa/api exec wrangler logout`, e entre no navegador com o
-e-mail do bazar. Para ver qual conta está em uso:
-
-```bash
 pnpm --filter @caixa/api exec wrangler whoami
 ```
+
+Tem que aparecer **o e-mail do bazar**. Apareceu outro? Pare e confira o arquivo.
+
+**Trocar o token** (uma vez por ano, ou quando alguém que o conhecia sair): em _My Profile → API Tokens_, abra o menu do token
+e escolha _Roll_. Copie o valor novo para o `apps/api/.env`. O valor antigo para de funcionar na hora.
+
+**Revogar o token** (computador perdido ou token visto por alguém): no mesmo menu, escolha _Delete_, **na hora**, e depois crie
+outro. O sistema publicado continua funcionando: o token só serve para publicar e mexer na conta.
 
 ### Passo 3. Criar o banco de dados (uma vez por ambiente)
 
@@ -192,8 +216,14 @@ testes, monta o aplicativo, cria as tabelas e as cinco faixas de preço oficiais
 pnpm admin:set-password --env staging
 ```
 
-Digite a senha duas vezes (ela não aparece na tela). Use pelo menos 10 letras ou números; uma frase curta é boa. A senha
-não fica escrita em nenhum arquivo. **Esqueceu a senha?** Rode o mesmo comando de novo. Enquanto ninguém fizer este
+Digite a senha duas vezes (ela não aparece na tela). São pelo menos 14 caracteres: use uma frase, por exemplo
+'bazar casa transitória 2027'. Invente a sua, não use o exemplo. A senha não fica escrita em nenhum arquivo: a Cloudflare guarda
+só um resumo embaralhado dela, como segredo do programa. A responsável pode trocá-la no painel, em _Configurações_.
+
+A senha nova pode levar cerca de um minuto para valer. Até lá, o painel pode dizer que ela está errada: espere antes de
+tentar de novo, porque cada erro conta.
+
+**Esqueceu a senha?** Rode o mesmo comando de novo; ele vale mais que a senha trocada no painel. Enquanto ninguém fizer este
 passo, o painel não deixa ninguém entrar.
 
 ### Passo 6. Conferir
@@ -204,6 +234,10 @@ pnpm smoke https://<your-worker>.workers.dev
 
 Troque pelo endereço que apareceu no passo 4. Tem que terminar com "Tudo certo". Se aparecer "o plano gratuito não teve
 processamento para a senha (1102)", repita; se continuar, veja "Problemas" abaixo.
+
+**Medir o processamento** (opcional, só no staging, uns 10 minutos): `pnpm measure:staging <endereço>` mostra quantos
+milissegundos cada tipo de pedido gasta. O plano gratuito dá 10 por pedido. Ele pede a senha do painel, **cria cerca de
+1.000 vendas de teste e fecha dias, inclusive o de hoje**: não rode no meio de um ensaio.
 
 ### Passo 7. Ligar os computadores do caixa
 
@@ -227,11 +261,14 @@ No endereço de teste (staging), com o leitor e uma etiqueta de cada valor:
 
 ### Passo 8. Publicar de verdade
 
-Testou no staging com os três computadores? Repita os passos 3 a 7 para o ambiente **production**:
+Só depois do ensaio acima e com a autorização de quem responde pelo sistema. O token é o mesmo do staging. Crie o banco:
 
 ```bash
 pnpm --filter @caixa/api exec wrangler d1 create caixa-bazar
 ```
+
+Cole o número em [`apps/api/wrangler.jsonc`](apps/api/wrangler.jsonc), no lugar de `PREENCHER-COM-O-ID-DO-BANCO-DE-PRODUCAO`.
+Depois publique, defina uma senha **diferente** da do staging e confira com `pnpm smoke` e o endereço novo:
 
 ```bash
 pnpm deploy:production
@@ -241,8 +278,8 @@ pnpm deploy:production
 pnpm admin:set-password --env production
 ```
 
-O `deploy:production` pede para digitar `PUBLICAR`. O banco começa sem nenhuma venda: o que foi testado no staging não
-vai junto.
+Por fim, ligue os computadores no endereço novo (passo 7) e troque o PIN. O `deploy:production` pede para digitar
+`PUBLICAR`. O banco começa sem nenhuma venda: o que foi testado no staging não vai junto.
 
 ### Publicar uma versão nova depois
 
@@ -257,13 +294,13 @@ pnpm --filter @caixa/api exec wrangler rollback --env production
 
 ### Problemas
 
-- **"Ninguém entrou na conta":** repita o passo 2.
+- **"Sem acesso à conta" ou "Authentication error":** o token falta, venceu ou foi revogado. Repita o passo 2.
 - **"Falta o número do banco de dados":** repita o passo 3 e confira se o número foi colado no ambiente certo.
 - **"Muitas tentativas com a senha errada":** depois de 5 erros no mesmo lugar, ou 15 no total, o painel espera até 1
   hora. Para destravar na hora, rode de novo o comando do passo 5. As vendas não param.
-- **Erro 1102 ao entrar no painel:** o plano gratuito dá pouco processamento por pedido. A conta da senha foi ajustada para
-  caber nele (medição em [`notes/decisions.md`](notes/decisions.md)), mas só o uso na nuvem confirma. Tente de novo; se
-  aparecer com frequência, avise quem cuida do programa. As vendas não são afetadas.
+- **Erro 1102 ao entrar no painel:** o plano gratuito dá pouco processamento por pedido. Não apareceu nas medições no
+  staging ([`notes/decisions.md`](notes/decisions.md)). Se aparecer, tente de novo; se for frequente, avise quem cuida do
+  programa. As vendas não são afetadas.
 - **A Cloudflare fora do ar ou limite do dia atingido:** os caixas continuam vendendo e enviam depois.
 
 ## 7. Instalar no computador do caixa
@@ -536,7 +573,7 @@ O desenho completo está em [`PLAN-FASE2.md`](PLAN-FASE2.md), e os motivos, em [
 - **Impressão depende do navegador**: precisa imprimir em escala 100%; cada impressora tem margens um pouco diferentes (por
   isso existe a folha de teste e o ajuste fino).
 - Testado no Chromium (Chrome/Edge). Firefox e Safari não foram testados no caixa e não instalam o aplicativo do mesmo jeito.
-- **Ainda não foi publicado** nem testado com o leitor, a impressora e os computadores de verdade do bazar, nem com uma tag
+- **Só o staging foi publicado.** O sistema ainda não foi testado com o leitor, a impressora e os computadores de verdade do bazar, nem com uma tag
   impressa pela gráfica. Veja [`notes/open-questions.md`](notes/open-questions.md).
 
 ## 15. Licença
