@@ -249,3 +249,32 @@
 - Screenshots refeitos (56 por tamanho) e conferidos. Achados corrigidos: resumo impresso ocupava duas folhas
   e cortava a tabela por computador; aviso "Pronto: este computador…" aparecia por cima de algumas capturas.
 - Verificação: typecheck, lint, 561 testes (292 domínio + 109 API + 160 app), build e 29 e2e passando.
+
+## F2-M6 — Painel da responsável, relatório do mês e exportações (concluído)
+
+- `/admin`: um aplicativo à parte (carregado só nesse endereço, fora do banco local e do bloqueio de aba
+  única), que funciona no celular (390×844) e no computador. Entrar com senha (mensagens de senha errada,
+  tentativas restantes, espera de 15 minutos, entrada vencida), sair, trocar a senha.
+- **Hoje:** dia aberto/fechado, total até agora, por forma de pagamento, vendas e peças, por computador,
+  situação de cada computador; atualiza sozinho a cada 30 s; aviso de dia esquecido aberto.
+- **Mês:** seletor de mês, quatro números (total, média por dia aberto, melhor dia, mês anterior com a
+  comparação), tabela dia a dia no computador e cartões no celular, linha de total. Exporta Excel (.xlsx), CSV
+  e imprime em uma folha A4 deitada.
+- **Dias:** lista do mês e detalhe do dia (totais, conferência do fechamento, por computador, vendas, sangrias
+  e reforços). Dia esquecido aberto pode ser fechado pelo painel, com tudo opcional menos o nome.
+- **Faixas de preço:** criar, editar, ativar/desativar, com os avisos da fase 1 e o novo "As tags da gráfica
+  desta faixa mostram R$ …". **Computadores:** código de 6 números, mudar o nome, desligar/ligar de novo.
+  **Configurações:** PIN dos computadores e senha do painel. **Cópia de segurança:** cópia completa em JSON.
+- Planilha: modelo puro em `packages/domain/src/monthWorkbook.ts` (fórmulas `SUM`, valores como número, segunda
+  aba por forma de pagamento) e escritor próprio de .xlsx em `apps/web/src/admin/export/xlsx.ts` sobre `fflate`.
+- Testes: `monthWorkbook.test.ts` (7), `xlsx.test.ts` (13, lê o arquivo de volta), `adminText.test.ts` (9),
+  `admin.test.tsx` (6, telas contra o servidor de verdade: senha errada e bloqueio, entrada vencida, aviso de
+  mudança de valor, fechar dia esquecido), `admin.spec.ts` (3 e2e em 390×844: roteiro completo com um caixa
+  vendendo em outra janela, XLSX e CSV baixados e lidos de volta, alvos de toque ≥ 44 px, nada rola para o lado,
+  bloqueio após 5 senhas erradas, mês em uma folha A4 deitada).
+- Screenshots do painel em `docs/screenshots/painel-390x844/` e `painel-1366x768/` (19 telas cada, mais o PDF
+  do mês) e conferidos. Achados corrigidos: "Dezembro De 2026" e "Segunda-Feira" com maiúsculas a mais;
+  botões de exportar ficavam depois de uma lista longa no celular; dia da semana quebrava linha na tabela;
+  título "Mês" sobrava na impressão; atalhos em texto corrido pequenos demais para o dedo.
+- Segurança achada no teste: a cópia completa levava o PIN embaralhado dos computadores (4 números se
+  adivinham em instantes a partir do embaralhado). O servidor não manda mais o PIN na cópia.

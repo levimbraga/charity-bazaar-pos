@@ -206,6 +206,38 @@ estiver em backup se perde.
 - O PIN das Configurações (inicial: 1234) **só evita mudanças sem querer**. Não é proteção de segurança: quem usa o
   computador consegue ver e alterar os dados.
 
+### Painel da responsável: cópia completa e planilha do mês
+
+No painel (`/admin`, com a senha):
+
+- **Mês → Baixar Excel (.xlsx) / Baixar CSV / Imprimir ou salvar em PDF:** o relatório do mês, dia a dia. A
+  planilha do Excel tem os valores como números, a linha de total com fórmulas `SUM` e uma segunda aba com o
+  resumo por forma de pagamento. As colunas ficam em `packages/domain/src/reportLayout.ts` (um arquivo só, para
+  ajustar quando a diretoria mostrar a planilha que já usa).
+- **Mais → Cópia de segurança → Baixar cópia completa:** um arquivo `copia-completa-bazar-….json` com faixas,
+  computadores, todos os dias, vendas, peças, pagamentos, sangrias e reforços. Não leva senha, PIN nem as
+  chaves dos computadores. Vale baixar uma vez por mês e guardar fora do computador.
+
+### Recuperar dados
+
+As vendas ficam no banco de dados da nuvem (Cloudflare D1), que guarda sozinho o histórico: dá para voltar o
+banco a **qualquer minuto dos últimos 7 dias** no plano gratuito (30 dias no plano pago). Não precisa ligar
+nada; chama-se Time Travel. Quem faz é a pessoa que instalou o sistema, no computador que tem o Wrangler:
+
+```bash
+# 1. Anote o ponto atual (serve para desfazer a volta, se for preciso)
+pnpm --filter @caixa/api exec wrangler d1 time-travel info caixa-bazar --env production
+
+# 2. Volte o banco para um instante (horário em UTC: Brasília + 3 horas)
+pnpm --filter @caixa/api exec wrangler d1 time-travel restore caixa-bazar --env production --timestamp=2026-12-15T17:30:00Z
+```
+
+**Voltar o banco troca tudo o que está lá pelo que havia naquele instante.** O que foi vendido depois some do
+banco da nuvem; por isso, antes, baixe a cópia completa pelo painel. Os computadores do caixa continuam com as
+vendas deles guardadas e mandam de novo o que o servidor não tiver. O comando mostra o ponto anterior
+("previous bookmark"): `time-travel restore … --bookmark=<esse código>` desfaz a volta. Para algo mais antigo
+que 7 dias, só a cópia completa baixada pelo painel.
+
 ## 11. Estrutura do código e onde mora cada regra
 
 ```

@@ -422,3 +422,52 @@ Versões: Hono 4.13.24, Wrangler 4.171.1 (workerd 1.20261203), `@cloudflare/vite
 - **Resumo impresso em uma folha:** na impressão as três conferências ficam lado a lado e a tabela por
   computador usa letra menor. Com muitos tardios pode passar para a segunda folha; não se corta nada.
 - **Linha "Dia aberto por … às …" no cabeçalho** só a partir de 1280 px; em 1024 px fica "Aberto às 08:02".
+
+## Painel, relatório do mês e exportações (F2-M6)
+
+- **Excel (.xlsx) com escritor próprio sobre `fflate` 0.8.2.** Avaliadas pela documentação e pelo histórico de
+  versões: SheetJS (a versão do npm está parada e a atual só sai do site deles; a edição gratuita não grava
+  estilo de célula), ExcelJS (cerca de 1 MB, feita para Node, sem versão nova há anos), write-excel-file (leve,
+  mas teve sete versões em três dias, uma delas gerando arquivo corrompido, trazia 38 pacotes e não grava o
+  valor já calculado das fórmulas; instalar exigia abrir exceção na proteção `minimumReleaseAge`). Um .xlsx é
+  um zip com meia dúzia de XML; o que o relatório precisa (título, cabeçalho, número com formato de moeda,
+  data, fórmula `SUM`, duas abas, largura de coluna, congelar cabeçalho, A4 deitado) coube em ~300 linhas
+  testadas. `fflate` é só o zip: sem dependências, 8 kB, estável desde 2023. Carregado sob demanda (só quando
+  a pessoa toca em "Baixar Excel").
+- **Fórmulas com o valor já calculado dentro** (`<f>SUM(E5:E9)</f><v>120.00</v>`) e `fullCalcOnLoad`: o Excel
+  recalcula ao abrir; visualizadores que não calculam (celular, pré-visualização do e-mail) mostram o número
+  certo em vez de zero. Conferido abrindo no LibreOffice (recalcula, imprime deitado em uma folha).
+- **Dinheiro na planilha: centavos inteiros viram texto decimal por aritmética inteira** (`12345` → `123.45`),
+  nunca divisão em ponto flutuante.
+- **O modelo da planilha é do domínio (puro); gravar o arquivo é do app.** Trocar colunas mexe só em
+  `reportLayout.ts`; trocar de biblioteca mexe só em `xlsx.ts`.
+- **Teste do .xlsx roda em ambiente Node** (não jsdom): no jsdom um `Uint8Array` do teste não é
+  `instanceof Uint8Array` para a `fflate` e o zip sai errado. O `DOMParser` vem de um `JSDOM` criado à mão.
+- **O painel é outro aplicativo dentro do mesmo site.** `main.tsx` olha o endereço: `/admin` carrega o painel
+  (pedaço separado do código), sem abrir o banco local, sem motor de sincronização e sem o bloqueio de aba
+  única. Assim funciona no celular de quem nunca vendeu e ao lado da aba do caixa. Só funciona com internet, e
+  diz isso com clareza.
+- **Sessão por cookie; o painel não guarda nada no aparelho.** Resposta 401 em qualquer tela volta para a
+  senha com "A sua entrada no painel venceu".
+- **Celular primeiro:** barra de seções embaixo (Hoje, Mês, Dias, Faixas, Mais), ao alcance do polegar; do
+  tablet para cima vira menu no alto com todas as seções. Tabela larga não cabe em 390 px: no celular o mês e o
+  "por computador" viram cartões; a tabela aparece no computador e na impressão.
+- **Na tabela do mês, a tela mostra "quarta"; a planilha, o CSV e a impressão mostram "quarta-feira".**
+- **Exportar fica logo abaixo dos números do mês**, antes da lista de dias: num mês cheio, no celular, a
+  pessoa não precisa rolar tudo para baixar a planilha.
+- **Pelo painel só se fecha dia esquecido** (anterior a hoje). O dia de hoje se fecha no caixa, com a contagem
+  da gaveta; o painel explica isso em vez de oferecer o botão. No dia esquecido tudo é opcional menos o nome:
+  em branco entra como "não foi conferido". "Conferir" mostra as diferenças antes de "Fechar o dia", e a
+  confirmação nomeia os computadores que não estão em dia.
+- **Mudar valor de faixa:** o aviso oferece "Criar faixa nova" (recomendado, botão principal) e "Mudar mesmo
+  assim" (vermelho). O texto cita as etiquetas impressas e as tags da gráfica com o valor antigo.
+- **PIN dos computadores no painel:** digitado duas vezes; aviso enquanto ainda for o de fábrica. Chega aos
+  computadores na sincronização seguinte.
+- **Cópia completa montada no navegador:** o índice (faixas, computadores, dias) e depois um pedido por dia, com
+  progresso na tela. Evita uma resposta gigante do servidor e reaproveita a rota do detalhe do dia. O arquivo
+  não leva senha, chaves dos computadores nem o PIN.
+- **Recuperação:** D1 Time Travel (7 dias no plano gratuito), passo a passo no README, "Recuperar dados".
+- **`node:sqlite` pedido em tempo de execução** (`process.getBuiltinModule`) no banco de teste: os testes de
+  tela rodam em navegador simulado, cujo empacotador recusa seguir um `import` de `node:sqlite`.
+- **Alvo de toque mínimo de 44 px no painel** (40 px no caixa, usado com mouse). Atalhos em texto corrido
+  viraram linhas próprias com altura de botão.
