@@ -5,8 +5,7 @@ import { brl, openRegister, scan, total, waitForDraftPayments } from './helpers'
 
 /** A reader set to wait between characters (a common factory setting on cheap models). */
 async function slowScan(page: Page, code: string, gapMs = 45): Promise<void> {
-  await page.keyboard.type(code, { delay: gapMs });
-  await page.waitForTimeout(gapMs);
+  await page.keyboard.type(code, { delay: gapMs }); // also waits after the last character
   await page.keyboard.press('Enter');
 }
 
@@ -41,6 +40,9 @@ test('a slow reader never becomes money received and never finalizes a sale', as
     await expect(received).toHaveValue('');
     await page.waitForTimeout(350);
   }
+  // The barcode of some product, read by a reader that waits 55 ms between the digits.
+  await slowScan(page, '7891234567895', 55);
+  await expect(received).toHaveValue('');
   await expect(page.getByText('Feche esta janela antes de ler etiquetas.')).toBeVisible();
   await waitForDraftPayments(page, 0);
 

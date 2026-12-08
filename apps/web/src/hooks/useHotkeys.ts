@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { BURST_GAP_MS, SCAN_FIELD_ATTR, isPartOfBurst } from '../lib/scanGuard';
+import { SCAN_GAP_MS, SCAN_FIELD_ATTR, isPartOfBurst } from '../lib/scanGuard';
 
 export type HotkeyMap = Record<string, (event: KeyboardEvent) => void>;
 
@@ -22,7 +22,7 @@ function isSymbolInScanField(event: KeyboardEvent): boolean {
 }
 
 /** How long a single-character shortcut waits to be sure no scanner burst follows it. */
-export const HOTKEY_DELAY_MS = BURST_GAP_MS + 10;
+export const HOTKEY_DELAY_MS = SCAN_GAP_MS + 10;
 
 /**
  * Global keyboard shortcuts. Keys are `KeyboardEvent.key` values ('F4', '?', '1').

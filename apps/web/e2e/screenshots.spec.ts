@@ -318,6 +318,9 @@ for (const size of SIZES) {
       await shot(page, '50-config-modelo-edicao');
       await sections.getByRole('button', { name: 'Cópia e planilhas' }).click();
       await expect(page.getByTestId('last-backup')).toHaveText('Nunca');
+      await expect(page.getByTestId('cloud-state')).toContainText('guardados na nuvem', {
+        timeout: 30_000,
+      });
       await shot(page, '51-config-copia-e-planilhas');
 
       await page.goto('/sobre');

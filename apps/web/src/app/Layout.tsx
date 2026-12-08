@@ -11,6 +11,8 @@ import { useRegister } from '../hooks/useRegister';
 import { useSyncInfo } from '../hooks/useSync';
 import { nowMs } from '../lib/clock';
 import { formatTime } from '../lib/format';
+import { isCloudActive } from '../features/backup/cloudText';
+import { useBackupStatus } from '../hooks/useBackupStatus';
 import { setFallbackScanHandler } from '../lib/scanGuard';
 import { useCart } from './cartContext';
 import { HelpModal } from './HelpModal';
@@ -66,6 +68,7 @@ function UpdateNotice() {
 /** What needs somebody's attention, said in one line each, above every screen. */
 function RegisterNotices({ register }: { register: RegisterSnapshot }) {
   const info = useSyncInfo();
+  const backup = useBackupStatus();
   const { pathname } = useLocation();
   const { state } = register;
   const forgotten = 'forgotten' in state ? state.forgotten : [];
@@ -112,6 +115,20 @@ function RegisterNotices({ register }: { register: RegisterSnapshot }) {
             O caixa de hoje já foi fechado. As vendas feitas agora entram marcadas como “após o
             fechamento”.
           </span>
+        </Notice>
+      )}
+      {backup?.overdue && info && !isCloudActive(info, nowMs()) && (
+        <Notice tone="warn">
+          <span className="font-semibold">
+            Faz mais de uma semana que os dados deste computador não vão para a nuvem nem são
+            copiados.
+          </span>
+          <Link
+            to="/config#copia"
+            className="inline-flex min-h-10 items-center font-semibold underline"
+          >
+            Fazer uma cópia
+          </Link>
         </Notice>
       )}
       {longWithoutSync && (

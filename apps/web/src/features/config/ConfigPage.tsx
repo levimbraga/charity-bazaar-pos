@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useLocation } from 'react-router';
 import { PinPad } from '../../components/PinPad';
 import { verifyPin } from '../../db/repo/settingsRepo';
 import { useAppSettings } from '../../hooks/useAppSettings';
@@ -71,7 +72,10 @@ export default function ConfigPage() {
   const settings = useAppSettings();
   const register = useRegister();
   const [unlocked, setUnlocked] = useState(false);
-  const [section, setSection] = useState<SectionKey>('tiers');
+  const { hash, key: visit } = useLocation();
+  // "/config#copia" (the reminder to make a copy) opens that section, even from this screen.
+  const [chosen, setChosen] = useState<{ section: SectionKey; visit: string } | null>(null);
+  const section = chosen?.visit === visit ? chosen.section : hash === '#copia' ? 'backup' : 'tiers';
   // Watched: the person in charge can change the PIN in the panel at any moment.
   const defaultPin = useIsDefaultPin();
   if (!tiers || !templates || !settings || !register || defaultPin === undefined) return null;
@@ -89,7 +93,7 @@ export default function ConfigPage() {
             key={key}
             type="button"
             aria-current={section === key ? 'page' : undefined}
-            onClick={() => setSection(key)}
+            onClick={() => setChosen({ section: key, visit })}
             className={`min-h-12 rounded-lg px-3 text-left text-lg font-semibold ${
               section === key ? 'bg-primary text-white' : 'hover:bg-slate-100'
             }`}

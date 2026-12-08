@@ -3,13 +3,18 @@ import { Button } from '../../components/Button';
 import { useToast } from '../../components/toastContext';
 import { isDayKey } from '@caixa/domain/dates';
 import { useBackupStatus } from '../../hooks/useBackupStatus';
+import { useSyncInfo } from '../../hooks/useSync';
+import { nowMs } from '../../lib/clock';
 import { errorMessage } from '../../lib/errorMessages';
 import { formatDateTime, localDayKey, nowIso } from '../../lib/format';
+import { cloudText } from '../backup/cloudText';
 import { downloadBackup, downloadPeriodCsv } from '../backup/exportActions';
 
 export function BackupSection() {
   const toast = useToast();
   const status = useBackupStatus();
+  const sync = useSyncInfo();
+  const cloud = sync && cloudText(sync, nowMs());
   const fromId = useId();
   const toId = useId();
   const [today] = useState(() => localDayKey(nowIso()));
@@ -62,6 +67,15 @@ export function BackupSection() {
       </h2>
 
       <div className="rounded-lg border border-line bg-white p-4">
+        {cloud && (
+          <p
+            data-testid="cloud-state"
+            className={`mb-2 text-lg font-semibold ${cloud.safe ? 'text-success-strong' : 'text-amber-900'}`}
+          >
+            {cloud.safe && <span aria-hidden="true">✓ </span>}
+            {cloud.text}
+          </p>
+        )}
         <p className="text-lg">
           Última cópia feita aqui:{' '}
           <strong data-testid="last-backup">
@@ -73,9 +87,9 @@ export function BackupSection() {
           </strong>
         </p>
         <p className="mt-2 text-muted">
-          As vendas ficam guardadas na nuvem do bazar, e a responsável tem o backup completo no
-          painel. Este botão faz uma <strong>cópia extra do que está neste computador</strong>, para
-          guardar num pen drive: útil se ele ficou muito tempo sem internet.
+          A responsável tem a cópia completa no painel. Este botão faz uma{' '}
+          <strong>cópia extra do que está neste computador</strong>, para guardar num pen drive:
+          útil se ele ficou muito tempo sem internet.
         </p>
         <div className="mt-3 flex flex-wrap gap-3">
           <Button variant="primary" size="lg" disabled={busy} onClick={() => void backupNow()}>

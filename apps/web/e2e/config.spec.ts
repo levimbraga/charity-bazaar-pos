@@ -3,7 +3,17 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from './fixtures';
 import { server } from './fixtures';
-import { brl, goToSale, openRegister, pair, quickSale, scan, total } from './helpers';
+import {
+  brl,
+  goToSale,
+  openRegister,
+  pair,
+  quickSale,
+  scan,
+  total,
+  waitForServiceWorker,
+  waitForSync,
+} from './helpers';
 
 async function openConfig(page: Page, pin = '1234'): Promise<void> {
   await page.getByRole('link', { name: 'Configurações', exact: true }).click();
@@ -120,6 +130,10 @@ test('the extra copy of this computer has the sales and never the secret of the 
   await openConfig(page);
   await section(page, 'Cópia e planilhas').click();
   await expect(page.getByTestId('last-backup')).toHaveText('Nunca');
+  await expect(page.getByTestId('cloud-state')).toContainText(
+    /Os dados estão guardados na nuvem \(última sincronização: .+\)\./,
+    { timeout: 30_000 },
+  );
 
   const [download] = await Promise.all([
     page.waitForEvent('download'),
@@ -179,12 +193,12 @@ test('CSV by period opens right in Excel pt-BR: BOM, semicolons, decimal comma',
   expect(downloads).toHaveLength(2);
 });
 
-test('there is no backup nag any more; "Este computador" and Sobre show the health', async ({
+test('no reminder while the cloud works; "Este computador" and Sobre show the health', async ({
   page,
 }) => {
   await openRegister(page);
   await quickSale(page, ['BZ002'], 'Pix');
-  await expect(page.getByText(/backup/i)).toHaveCount(0);
+  await expect(page.getByText(/backup|Fazer uma cópia/i)).toHaveCount(0);
 
   await openConfig(page);
   await section(page, 'Este computador').click();
@@ -196,4 +210,47 @@ test('there is no backup nag any more; "Este computador" and Sobre show the heal
   await expect(page.getByRole('heading', { name: 'Sobre o Caixa do Bazar' })).toBeVisible();
   await expect(page.getByTestId('integrity-ok')).toContainText('1 venda');
   await expect(page.getByRole('row', { name: /Versão/ })).toContainText(/\d+\.\d+\.\d+/);
+});
+
+test('a computer that has been a long time without the cloud is asked for a copy', async ({
+  page,
+  context,
+}) => {
+  await openRegister(page);
+  await waitForSync(page);
+  await waitForServiceWorker(page);
+  await expect
+    .poll(() => page.evaluate(async () => (await caches.keys()).length))
+    .toBeGreaterThan(0);
+  await context.setOffline(true);
+  // As if the last synchronisation and the last copy had been ten days ago.
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        const old = new Date(Date.now() - 10 * 86_400_000).toISOString();
+        const open = indexedDB.open('caixa-bazar');
+        open.onerror = () => reject(new Error('could not open the database'));
+        open.onsuccess = () => {
+          const change = open.result.transaction('settings', 'readwrite');
+          change.objectStore('settings').put({ key: 'lastSyncAt', value: old });
+          change.objectStore('settings').put({ key: 'lastBackupAt', value: old });
+          change.oncomplete = () => {
+            open.result.close();
+            resolve();
+          };
+        };
+      }),
+  );
+  await page.reload();
+  const notice = page.getByText(/Faz mais de uma semana que os dados deste computador/);
+  await expect(notice).toBeVisible();
+  await page.getByRole('link', { name: 'Fazer uma cópia' }).click();
+  await expect(page.getByRole('group', { name: /Digite o PIN/ })).toBeFocused();
+  await page.keyboard.type('1234'); // and the right section is already open
+  await expect(page.getByTestId('cloud-state')).toContainText('não estão indo para a nuvem');
+  await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Fazer cópia deste computador' }).click(),
+  ]);
+  await expect(notice).toBeHidden();
 });

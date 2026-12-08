@@ -1,3 +1,5 @@
+import { TIER_CODE_DIGITS, TIER_CODE_PREFIX, isTierCode } from '@caixa/domain/barcode';
+
 /**
  * Global barcode-burst detector (spec 9.2.6).
  *
@@ -8,28 +10,36 @@
  * swallowed (so it cannot finalize a sale or press a button) and the current
  * handler is told about it.
  *
- * Broader than the spec on purpose: ANY burst is blocked, not only the ones
- * that look like a tier code, so no barcode can ever become "amount received".
- * And a bazaar label is blocked even when it arrives slowly (see SLOW_SCAN_GAP_MS).
+ * What counts as a scan, from the surest sign to the weakest:
+ * 1. a bazaar label (`isTierCode`), even when it arrives slowly (SLOW_SCAN_GAP_MS);
+ * 2. any keys at the speed of a fast reader (FAST_GAP_MS);
+ * 3. a long code at the speed of a slow reader (SCAN_GAP_MS).
+ * So no barcode, of the bazaar or of a product, can become "amount received".
  */
 
-/** Keys closer together than this belong to a scanner burst. */
-export const BURST_GAP_MS = 35;
+/** Slow readers leave up to about 60 ms between keys (on average, over the whole code). */
+export const SCAN_GAP_MS = 65;
+/** One key may come later than that when the computer is busy; after this pause it is another text. */
+export const MAX_PAUSE_MS = 100;
 /** The Enter/Tab suffix may lag a little behind the last character. */
-export const BURST_END_GAP_MS = 60;
-/** Shortest burst treated as a scan. People do not type 3 keys + Enter at < 35 ms each. */
-export const MIN_BURST_LENGTH = 3;
+export const SCAN_END_GAP_MS = 90;
+/** Nobody types at this speed, so even a short sequence is a scan. */
+export const FAST_GAP_MS = 35;
+export const MIN_FAST_LENGTH = 3;
+/**
+ * A hurried person can press a few keys 60 ms apart ("100" + Enter), so at that
+ * speed only what is longer than any amount ("9999,99") is a scan. Product codes
+ * have 8 to 14 digits.
+ */
+export const MIN_SLOW_LENGTH = 8;
 /** Scanners set to CR+LF send Enter twice; the second one is swallowed for this long after a burst. */
 export const BURST_SUFFIX_MS = 150;
 /**
- * Slow scanners (an inter-character delay of 40-50 ms is a common setting) do
- * not look like a burst. Their keys are judged by content instead: a bazaar
- * label (BZ + 3 digits) followed by Enter/Tab is a scan at any speed up to this
- * gap, because nobody types that into an amount or a description.
+ * A bazaar label (BZ + 3 digits) followed by Enter/Tab is a scan at any speed up
+ * to this gap, because nobody types that into an amount or a description.
  */
 export const SLOW_SCAN_GAP_MS = 300;
-const LABEL_CODE = /^BZ\d{3}$/i;
-const LABEL_CODE_LENGTH = 5;
+const LABEL_CODE_LENGTH = TIER_CODE_PREFIX.length + TIER_CODE_DIGITS;
 /** "B", "BZ", "BZ0", "BZ00": what comes before the last digit of a label. */
 const LABEL_CODE_START = /BZ\d{0,2}$/i;
 
@@ -40,6 +50,9 @@ export type BlockedScanHandler = (text: string) => void;
 type TextField = HTMLInputElement | HTMLTextAreaElement;
 
 let chars = '';
+let firstKeyAt = Number.NEGATIVE_INFINITY;
+/** The longest pause inside `chars`. */
+let slowestGap = 0;
 let lastKeyAt = Number.NEGATIVE_INFINITY;
 let currentKeyInBurst = false;
 let swallowSuffixUntil = Number.NEGATIVE_INFINITY;
@@ -71,6 +84,7 @@ export function setNativeValue(field: TextField, value: string): void {
 
 function reset(): void {
   chars = '';
+  slowestGap = 0;
   snapshot = null;
 }
 
@@ -88,7 +102,7 @@ function slowLabelScan(now: number): RecentKey[] | null {
   const keys = recent.slice(-LABEL_CODE_LENGTH);
   const last = keys.at(-1);
   if (keys.length < LABEL_CODE_LENGTH || !last || now - last.at > SLOW_SCAN_GAP_MS) return null;
-  if (!LABEL_CODE.test(keys.map((entry) => entry.key).join(''))) return null;
+  if (!isTierCode(keys.map((entry) => entry.key.toUpperCase()).join(''))) return null;
   for (let index = 1; index < keys.length; index++) {
     const previous = keys[index - 1];
     const current = keys[index];
@@ -101,7 +115,7 @@ function onKeyDown(event: KeyboardEvent): void {
   const now = keyTime(event);
   const gap = now - lastKeyAt;
   // This key continues a fast sequence that is already under way.
-  currentKeyInBurst = chars !== '' && gap <= BURST_GAP_MS;
+  currentKeyInBurst = chars !== '' && gap <= SCAN_GAP_MS;
   currentKeyInLabel = false;
   // Only an Enter/Tab that comes straight behind the scan is the reader's second suffix key.
   if (event.key !== 'Enter' && event.key !== 'Tab') swallowSuffixUntil = Number.NEGATIVE_INFINITY;
@@ -116,10 +130,13 @@ function onKeyDown(event: KeyboardEvent): void {
   if (event.key.length === 1) {
     const active = document.activeElement;
     const before = isTextField(active) ? { field: active, value: active.value } : null;
-    if (chars === '' || gap > BURST_GAP_MS) {
+    if (chars === '' || gap > MAX_PAUSE_MS) {
       // First key of a possible burst: remember the field as it is *before* this key.
-      chars = '';
+      reset();
+      firstKeyAt = now;
       snapshot = before;
+    } else {
+      slowestGap = Math.max(slowestGap, gap);
     }
     chars += event.key;
     lastKeyAt = now;
@@ -145,7 +162,10 @@ function onKeyDown(event: KeyboardEvent): void {
     }
     let text = chars;
     let taken = snapshot;
-    let isScan = text.length >= MIN_BURST_LENGTH && gap <= BURST_END_GAP_MS;
+    const averageGap = (lastKeyAt - firstKeyAt) / (text.length - 1);
+    const fast = text.length >= MIN_FAST_LENGTH && slowestGap <= FAST_GAP_MS;
+    const slow = text.length >= MIN_SLOW_LENGTH && averageGap <= SCAN_GAP_MS;
+    let isScan = (fast || slow) && gap <= SCAN_END_GAP_MS;
     if (!isScan) {
       const label = slowLabelScan(now);
       if (label) {
