@@ -44,6 +44,11 @@ export async function pendingCount(): Promise<number> {
   return db.outbox.count();
 }
 
+/** When the operation that has been waiting the longest was recorded, or null when nothing waits. */
+export async function oldestPendingAt(): Promise<ISODateTime | null> {
+  return (await db.outbox.orderBy('seq').first())?.createdAt ?? null;
+}
+
 /**
  * The next operations to send, oldest first: at most `maxOps` and never past
  * one that is still being held (a cancellation must not overtake its sale).

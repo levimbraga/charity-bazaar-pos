@@ -168,3 +168,33 @@ export async function confirmClosing(page: Page): Promise<void> {
     .click();
   await expect(page.getByRole('heading', { name: /^Resumo do dia/, level: 1 })).toBeVisible();
 }
+
+/** As if what waits to be sent had been recorded this long ago. Reload the page to see it. */
+export async function ageOutbox(page: Page, minutes: number): Promise<void> {
+  await page.evaluate(
+    (ms) =>
+      new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open('caixa-bazar');
+        open.onerror = () => reject(new Error('no database'));
+        open.onsuccess = () => {
+          const transaction = open.result.transaction('outbox', 'readwrite');
+          const cursor = transaction.objectStore('outbox').openCursor();
+          cursor.onsuccess = () => {
+            const at = cursor.result;
+            if (!at) return;
+            const entry = at.value as { createdAt: string };
+            at.update({
+              ...entry,
+              createdAt: new Date(Date.parse(entry.createdAt) - ms).toISOString(),
+            });
+            at.continue();
+          };
+          transaction.oncomplete = () => {
+            open.result.close();
+            resolve();
+          };
+        };
+      }),
+    minutes * 60_000,
+  );
+}

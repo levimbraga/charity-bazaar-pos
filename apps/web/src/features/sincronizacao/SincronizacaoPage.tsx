@@ -2,8 +2,10 @@ import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { syncSummary } from '../../app/syncSummary';
 import { Button } from '../../components/Button';
+import { StorageProtection } from '../../components/StorageProtection';
 import { useToast } from '../../components/toastContext';
 import { retryProblem } from '../../db/repo/outboxRepo';
+import { useNow } from '../../hooks/useNow';
 import { useOnline } from '../../hooks/useOnline';
 import { useRegister } from '../../hooks/useRegister';
 import { useSyncInfo, useSyncStatus } from '../../hooks/useSync';
@@ -27,6 +29,7 @@ const TONE_BOX = {
   busy: 'border-primary bg-blue-50 text-blue-950',
   offline: 'border-amber-600 bg-amber-50 text-amber-950',
   problem: 'border-danger bg-red-50 text-danger',
+  late: 'border-danger bg-red-50 text-danger',
 } as const;
 
 /** What this computer still has to send, when it last talked to the server, and what went wrong. */
@@ -35,11 +38,12 @@ export default function SincronizacaoPage() {
   const info = useSyncInfo();
   const register = useRegister();
   const online = useOnline();
+  const now = useNow();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
 
   if (!info || !register) return null;
-  const summary = syncSummary(status, info, online);
+  const summary = syncSummary(status, info, online, now);
   const terminal = register.identity?.terminal ?? null;
 
   async function syncNow() {
@@ -76,6 +80,7 @@ export default function SincronizacaoPage() {
         className={`rounded-lg border-2 px-4 py-3 text-2xl font-bold ${TONE_BOX[summary.tone]}`}
       >
         {summary.text}
+        {summary.since}
       </div>
 
       <p className="text-lg text-slate-700">
@@ -106,6 +111,9 @@ export default function SincronizacaoPage() {
             </Row>
             <Row label="Última sincronização">
               {info.lastSyncAt ? formatDateTime(info.lastSyncAt) : 'Ainda não houve'}
+            </Row>
+            <Row label="Armazenamento protegido">
+              <StorageProtection />
             </Row>
             {status.lastError && (
               <Row label="Detalhe técnico">

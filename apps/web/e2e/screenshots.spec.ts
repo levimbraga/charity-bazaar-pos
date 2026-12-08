@@ -1,7 +1,16 @@
 // Generates the screenshots of every main screen and modal (pnpm screenshots).
 // They are versioned in docs/screenshots/ to be shown to the bazaar's coordinator.
 import { expect, server, test, type Page } from './fixtures';
-import { joinRegister, openRegister, pair, quickSale, scan, waitForSync } from './helpers';
+import {
+  ageOutbox,
+  goToSale,
+  joinRegister,
+  openRegister,
+  pair,
+  quickSale,
+  scan,
+  waitForSync,
+} from './helpers';
 import { dayIdOf, dayKey, seedBusyMonth } from './seed';
 
 const SIZES = [
@@ -244,6 +253,19 @@ for (const size of SIZES) {
       await otherContext.setOffline(true);
       await expect(other.getByTestId('sync-indicator')).toContainText('Funcionando sem internet');
       await shot(other, '41-sem-internet');
+
+      // Five minutes later the counter stands out.
+      await goToSale(other);
+      await quickSale(other, ['BZ002', 'BZ003'], 'Pix');
+      await quickSale(other, ['BZ001'], 'Débito');
+      await ageOutbox(other, 12);
+      await other.reload();
+      await expect(other.getByTestId('late-notice')).toBeVisible();
+      await scan(other, 'BZ004');
+      await shot(other, '41b-vendas-sem-enviar');
+      await other.getByTestId('sync-indicator').click();
+      await expect(other.getByTestId('storage-protection')).toBeVisible();
+      await shot(other, '41c-sincronizacao-atrasada');
       await otherContext.setOffline(false);
       await otherContext.close();
     });
@@ -308,6 +330,7 @@ for (const size of SIZES) {
 
       const sections = page.getByRole('navigation', { name: 'Seções das configurações' });
       await sections.getByRole('button', { name: 'Este computador' }).click();
+      await expect(page.getByTestId('storage-protection')).toBeVisible();
       await shot(page, '48-config-este-computador');
       await sections.getByRole('button', { name: 'Modelos de etiqueta' }).click();
       await shot(page, '49-config-modelos');

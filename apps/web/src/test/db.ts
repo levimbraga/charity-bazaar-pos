@@ -103,3 +103,14 @@ export async function resetSellingDb(
   await resetPairedDb(terminal);
   return openDay({ operatorName: 'Maria', openingFloatCents: 0 }, now);
 }
+
+/** As if everything had been sent. */
+export async function emptyOutbox(): Promise<void> {
+  await db.outbox.clear();
+}
+
+/** As if what waits to be sent had been waiting for this long. */
+export async function ageOutbox(minutes: number): Promise<void> {
+  const createdAt = new Date(Date.now() - minutes * 60_000).toISOString();
+  await db.outbox.toCollection().modify({ createdAt });
+}

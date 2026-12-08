@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router';
 import { Button } from '../../components/Button';
 import { useToast } from '../../components/toastContext';
 import { PAIRING_CODE_PATTERN, pairTerminal } from '../../db/repo/pairingRepo';
+import { protectStorage } from '../../db/storageProtection';
 import { TERMINAL_NAME_MAX, TERMINAL_NAME_MIN } from '@caixa/domain/cashDay';
 import { useRegister } from '../../hooks/useRegister';
 import { ApiError, NetworkError } from '../../sync/api';
@@ -63,6 +64,7 @@ export default function PairingPage() {
         durationMs: 8000,
       });
       void syncEngine.request();
+      void protectStorage();
       await navigate('/');
     } catch (error) {
       console.error('Pairing failed', error);

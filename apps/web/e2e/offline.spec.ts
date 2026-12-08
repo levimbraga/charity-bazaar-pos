@@ -6,6 +6,8 @@ import {
   brl,
   closingToReview,
   confirmClosing,
+  goToSale,
+  openRegister,
   pair,
   quickSale,
   scan,
@@ -110,4 +112,33 @@ test('opens and sells with no internet; closing waits for the internet to come b
   // Nobody can go on selling as if the day were still open.
   await page.getByRole('link', { name: 'Vender' }).click();
   await expect(page.getByRole('heading', { name: 'O caixa de hoje já foi fechado' })).toBeVisible();
+});
+
+test('closing the window with records to send asks first; the storage answer is on screen', async ({
+  page,
+  context,
+}) => {
+  await pair(page);
+  await openRegister(page);
+  await waitForSync(page);
+  await page.getByTestId('sync-indicator').click();
+  await expect(page.getByTestId('storage-protection')).toHaveText(/^(Sim|Não):/);
+  await goToSale(page);
+
+  await context.setOffline(true);
+  await quickSale(page, ['BZ001'], 'Pix');
+  await expect(page.getByTestId('sync-indicator')).toContainText('1 a enviar');
+
+  const question = page.waitForEvent('dialog');
+  void page.close({ runBeforeUnload: true });
+  const dialog = await question;
+  expect(dialog.type()).toBe('beforeunload');
+  await dialog.dismiss();
+  await expect(page.getByText(/Falta enviar 1 registro\. Espere aparecer/)).toBeVisible();
+
+  // Sent: the window closes without a question.
+  await context.setOffline(false);
+  await waitForSync(page);
+  await page.close({ runBeforeUnload: true });
+  await expect.poll(() => page.isClosed()).toBe(true);
 });

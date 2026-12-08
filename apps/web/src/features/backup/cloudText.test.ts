@@ -5,6 +5,7 @@ import { cloudText, isCloudActive } from './cloudText';
 const now = Date.parse('2026-12-15T16:00:00.000Z');
 const info = (changes: Partial<SyncInfo> = {}): SyncInfo => ({
   pending: 0,
+  pendingSince: null,
   problems: [],
   lastSyncAt: '2026-12-15T15:59:00.000Z',
   blocked: null,

@@ -4,12 +4,12 @@ import { useAnyModalOpen } from '../components/modalStack';
 import { useToast } from '../components/toastContext';
 import type { RegisterSnapshot } from '../db/repo/terminalRepo';
 import { dayKeyOfCashDay, formatDayKey } from '@caixa/domain/dates';
-import { SYNC_WARNING_AFTER_MS } from '@caixa/domain/sync';
 import PairingPage from '../features/pareamento/PairingPage';
 import { useHotkeys } from '../hooks/useHotkeys';
+import { useLeaveWarning } from '../hooks/useLeaveWarning';
+import { useNow } from '../hooks/useNow';
 import { useRegister } from '../hooks/useRegister';
 import { useSyncInfo } from '../hooks/useSync';
-import { nowMs } from '../lib/clock';
 import { formatTime } from '../lib/format';
 import { isCloudActive } from '../features/backup/cloudText';
 import { useBackupStatus } from '../hooks/useBackupStatus';
@@ -19,6 +19,7 @@ import { HelpModal } from './HelpModal';
 import { OperatorModal } from './OperatorModal';
 import { usePwaUpdate } from './pwa';
 import { SyncIndicator } from './SyncIndicator';
+import { lateMinutes, waitingText } from './syncSummary';
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
   `inline-flex min-h-12 items-center rounded-lg px-3 font-semibold whitespace-nowrap ${
@@ -73,13 +74,9 @@ function RegisterNotices({ register }: { register: RegisterSnapshot }) {
   const { state } = register;
   const forgotten = 'forgotten' in state ? state.forgotten : [];
   const lateSelling = state.kind === 'selling' && state.operator.late;
-  const lastSyncAt = info?.lastSyncAt ?? null;
-  const longWithoutSync =
-    info !== undefined &&
-    info.pending > 0 &&
-    !info.blocked &&
-    lastSyncAt !== null &&
-    nowMs() - Date.parse(lastSyncAt) > SYNC_WARNING_AFTER_MS;
+  const now = useNow();
+  useLeaveWarning(info?.pending ?? 0);
+  const late = info && !info.blocked ? lateMinutes(info, now) : null;
 
   return (
     <>
@@ -117,7 +114,7 @@ function RegisterNotices({ register }: { register: RegisterSnapshot }) {
           </span>
         </Notice>
       )}
-      {backup?.overdue && info && !isCloudActive(info, nowMs()) && (
+      {backup?.overdue && info && !isCloudActive(info, now) && (
         <Notice tone="warn">
           <span className="font-semibold">
             Faz mais de uma semana que os dados deste computador não vão para a nuvem nem são
@@ -131,10 +128,12 @@ function RegisterNotices({ register }: { register: RegisterSnapshot }) {
           </Link>
         </Notice>
       )}
-      {longWithoutSync && (
+      {late !== null && info && (
         <Notice tone="warn">
-          <span className="font-semibold">
-            Faz tempo que este computador não consegue enviar as vendas. Elas estão guardadas aqui.
+          <span className="font-semibold" data-testid="late-notice">
+            {info.pending} a enviar há {waitingText(late)},{' '}
+            {info.pending === 1 ? 'guardado' : 'guardados'} só aqui. Não limpe os dados do
+            navegador.
           </span>
           <Link
             to="/sincronizacao"

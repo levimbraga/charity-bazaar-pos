@@ -11,7 +11,7 @@ import { SETTING_KEYS, setSetting } from '../db/repo/settingsRepo';
 import { listTiers } from '../db/repo/tiersRepo';
 import { addTier, emptyCart } from '@caixa/domain/cart';
 import { nowIso } from '../lib/format';
-import { at, resetDb, resetSellingDb } from '../test/db';
+import { ageOutbox, at, emptyOutbox, resetDb, resetSellingDb } from '../test/db';
 import { CartProvider } from './CartProvider';
 import { useCart } from './cartContext';
 import { Layout } from './Layout';
@@ -106,8 +106,46 @@ describe('who is at the register', () => {
     expect(await screen.findByText(/foi desligado do bazar/)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Ligar de novo com um código' })).toBeTruthy();
     expect((await screen.findByTestId('sync-indicator')).textContent).toContain(
-      'Computador desligado do bazar',
+      'Desligado do bazar · 1 a enviar',
     );
+  });
+});
+
+describe('records that were not sent yet', () => {
+  const leave = () => {
+    const event = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+
+  it('asks before the window closes and explains to whoever stays', async () => {
+    pwa.needRefresh = false;
+    renderLayout();
+    await screen.findByText(/1 a enviar/);
+    await waitFor(() => expect(leave()).toBe(true));
+    expect(
+      (await screen.findAllByText(/Falta enviar 1 registro\. Espere aparecer/)).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it('does not ask when everything was sent', async () => {
+    pwa.needRefresh = false;
+    await emptyOutbox();
+    renderLayout();
+    await screen.findByText('✓ Sincronizado');
+    expect(leave()).toBe(false);
+  });
+
+  it('warns in the bar after five minutes without sending', async () => {
+    pwa.needRefresh = false;
+    await ageOutbox(6);
+    renderLayout();
+    expect((await screen.findByTestId('late-notice')).textContent).toContain(
+      '1 a enviar há 6 min, guardado só aqui. Não limpe os dados do navegador.',
+    );
+    const indicator = screen.getByTestId('sync-indicator');
+    expect(indicator.dataset.sync).toBe('late');
+    expect(indicator.textContent).toBe('⚠ 1 a enviar há 6 min');
   });
 });
 

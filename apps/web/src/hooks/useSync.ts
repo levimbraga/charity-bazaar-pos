@@ -1,6 +1,11 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useSyncExternalStore } from 'react';
-import { listProblems, pendingCount, type SyncProblem } from '../db/repo/outboxRepo';
+import {
+  listProblems,
+  oldestPendingAt,
+  pendingCount,
+  type SyncProblem,
+} from '../db/repo/outboxRepo';
 import { SETTING_KEYS, getSetting } from '../db/repo/settingsRepo';
 import type { ISODateTime } from '@caixa/domain/types';
 import { syncEngine, type SyncStatus } from '../sync/engine';
@@ -14,6 +19,8 @@ export function useSyncStatus(): SyncStatus {
 export interface SyncInfo {
   /** Operations recorded here that the server has not confirmed yet. */
   pending: number;
+  /** Since when the oldest of them has been waiting. */
+  pendingSince: ISODateTime | null;
   /** Operations the server refused, or that could not be sent after several tries. */
   problems: SyncProblem[];
   lastSyncAt: ISODateTime | null;
@@ -24,12 +31,13 @@ export interface SyncInfo {
 /** Undefined until the first read. */
 export function useSyncInfo(): SyncInfo | undefined {
   return useLiveQuery(async () => {
-    const [pending, problems, lastSyncAt, blocked] = await Promise.all([
+    const [pending, pendingSince, problems, lastSyncAt, blocked] = await Promise.all([
       pendingCount(),
+      oldestPendingAt(),
       listProblems(),
       getSetting<ISODateTime | null>(SETTING_KEYS.lastSyncAt, null),
       getSetting<SyncBlock | null>(SETTING_KEYS.syncBlocked, null),
     ]);
-    return { pending, problems, lastSyncAt, blocked };
+    return { pending, pendingSince, problems, lastSyncAt, blocked };
   }, []);
 }

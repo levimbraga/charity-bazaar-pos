@@ -1,5 +1,6 @@
 import { Link } from 'react-router';
 import { Button } from '../../components/Button';
+import { StorageProtection } from '../../components/StorageProtection';
 import { setSoundEnabled, type AppSettings } from '../../db/repo/settingsRepo';
 import type { Terminal } from '@caixa/domain/types';
 import { beepError, beepSaleDone, beepSuccess, setAudioEnabled } from '../../lib/audio';
@@ -39,6 +40,11 @@ export function ComputerSection({
             Ver a sincronização
           </Link>
         </p>
+      </div>
+
+      <div className="rounded-lg border border-line bg-white p-4 text-lg">
+        <h3 className="font-semibold">Armazenamento protegido</h3>
+        <StorageProtection />
       </div>
 
       <div>

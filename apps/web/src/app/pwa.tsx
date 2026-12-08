@@ -1,4 +1,5 @@
 import { useRegisterSW } from 'virtual:pwa-register/react';
+import { leaveOnPurpose } from '../lib/leaving';
 
 /**
  * Service worker registration with registerType 'prompt': a new version only
@@ -13,5 +14,11 @@ export function usePwaUpdate() {
       console.error('Service worker registration failed', error);
     },
   });
-  return { needRefresh, update: () => updateServiceWorker(true) };
+  return {
+    needRefresh,
+    update: () => {
+      leaveOnPurpose();
+      return updateServiceWorker(true);
+    },
+  };
 }

@@ -1,8 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
+import { StorageProtection } from '../../components/StorageProtection';
 import { checkAllSalesIntegrity } from '../../db/repo/salesRepo';
 import type { IntegrityIssue } from '@caixa/domain/closing';
-import { useAppSettings } from '../../hooks/useAppSettings';
 import { useBackupStatus } from '../../hooks/useBackupStatus';
 import { formatDateTime } from '../../lib/format';
 import { getStorageUsage, type StorageUsage } from '../../lib/storage';
@@ -23,10 +23,8 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 }
 
 export default function SobrePage() {
-  const settings = useAppSettings();
   const backup = useBackupStatus();
   const [usage, setUsage] = useState<StorageUsage | null | undefined>(undefined);
-  const [persisted, setPersisted] = useState<boolean | null>(null);
   const [integrity, setIntegrity] = useState<{ sales: number; issues: IntegrityIssue[] } | null>(
     null,
   );
@@ -35,16 +33,11 @@ export default function SobrePage() {
     let alive = true;
     void getStorageUsage().then((value) => alive && setUsage(value));
     void checkAllSalesIntegrity().then((value) => alive && setIntegrity(value));
-    void (navigator.storage?.persisted?.() ?? Promise.resolve(null)).then(
-      (value) => alive && setPersisted(value),
-      () => undefined,
-    );
     return () => {
       alive = false;
     };
   }, []);
 
-  const granted = persisted ?? settings?.storagePersisted ?? null;
   const problemSales = [
     ...new Set((integrity?.issues ?? []).map((issue) => issue.saleNumber)),
   ].filter((number) => number > 0);
@@ -63,18 +56,7 @@ export default function SobrePage() {
             <Row label="Versão">{__APP_VERSION__}</Row>
             <Row label="Data desta versão">{formatDateTime(__BUILD_DATE__)}</Row>
             <Row label="Armazenamento protegido">
-              {granted === true ? (
-                <span className="font-semibold text-success-strong">
-                  Sim — o navegador não apaga os dados sozinho.
-                </span>
-              ) : granted === false ? (
-                <span className="font-semibold text-amber-800">
-                  Não — instale o aplicativo (ícone “Instalar” na barra de endereço), para o
-                  navegador não apagar vendas que ainda não foram enviadas.
-                </span>
-              ) : (
-                'Não foi possível verificar neste navegador.'
-              )}
+              <StorageProtection />
             </Row>
             <Row label="Espaço usado">
               {usage === undefined
