@@ -1,0 +1,21 @@
+{
+  "name": "@caixa/domain",
+  "private": true,
+  "version": "0.2.0",
+  "description": "Regras puras do caixa, compartilhadas pelo aplicativo e pela API",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@vitest/coverage-v8": "^5.1.2",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
+  }
+}

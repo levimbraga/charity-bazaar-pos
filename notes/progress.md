@@ -152,3 +152,18 @@
 - **Total: 380 testes unitários/componentes + 24 e2e + 8 roteiros de screenshots passando**; typecheck, lint e
   build verdes. JS inicial 156 kB gzip; 30 arquivos em cache (723 KiB). Medições do M8 repetidas com gravação
   `strict`: sem mudança perceptível.
+
+---
+
+# Fase 2
+
+## F2-M1 — Workspace (concluído)
+
+- `docs/referencia/tag-atual.pdf`: cópia da tag atual (em Downloads o arquivo se chama `arquivo-original.pdf`).
+- Workspace pnpm: `apps/web` (o PWA da fase 1, sem mudança de comportamento), `packages/domain` (as regras puras,
+  agora importadas como `@caixa/domain/...`) e `apps/api` (por enquanto só o esqueleto).
+- Os construtores de teste (`factories.ts`) foram para `packages/domain/src/test/`, porque os testes do domínio e
+  os do banco usam os mesmos.
+- ESLint, Prettier e a verificação de caracteres invisíveis ficam na raiz e cobrem os três pacotes.
+- Verificação: typecheck, lint, 380 testes (257 no domínio + 123 no app), build e 24 e2e passando. Cobertura do
+  domínio: 98,9% de linhas.

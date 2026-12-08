@@ -7,7 +7,15 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
 export default defineConfig(
-  globalIgnores(['dist', 'dev-dist', 'coverage', 'playwright-report', 'test-results']),
+  globalIgnores([
+    '**/dist',
+    '**/dev-dist',
+    '**/coverage',
+    '**/playwright-report',
+    '**/test-results',
+    '**/.wrangler',
+    '**/worker-configuration.d.ts',
+  ]),
   {
     files: ['**/*.{ts,tsx}'],
     extends: [
@@ -27,7 +35,7 @@ export default defineConfig(
     },
   },
   {
-    files: ['src/**/*.tsx'],
+    files: ['apps/web/src/**/*.tsx'],
     plugins: { 'react-refresh': reactRefresh.plugin },
     rules: {
       'react-refresh/only-export-components': ['error', { allowConstantExport: true }],
@@ -35,7 +43,12 @@ export default defineConfig(
   },
   {
     // UI must never touch Dexie directly: only through src/db/repo/* (spec 7.3).
-    files: ['src/features/**', 'src/components/**', 'src/hooks/**', 'src/app/**'],
+    files: [
+      'apps/web/src/features/**',
+      'apps/web/src/components/**',
+      'apps/web/src/hooks/**',
+      'apps/web/src/app/**',
+    ],
     rules: {
       'no-restricted-imports': [
         'error',
@@ -50,8 +63,8 @@ export default defineConfig(
   },
   {
     // The domain is pure: no browser, no database, no UI (spec 7.1).
-    files: ['src/domain/**'],
-    ignores: ['src/domain/**/*.test.ts'],
+    files: ['packages/domain/src/**'],
+    ignores: ['packages/domain/src/**/*.test.ts'],
     rules: {
       'no-restricted-imports': [
         'error',
@@ -59,6 +72,8 @@ export default defineConfig(
           patterns: [
             {
               group: [
+                '@caixa/web/*',
+                '@caixa/api/*',
                 '**/db/*',
                 '**/lib/*',
                 '**/app/*',
@@ -66,25 +81,25 @@ export default defineConfig(
                 '**/components/*',
                 '**/hooks/*',
               ],
-              message: 'src/domain must not depend on the database, the browser or the UI.',
+              message: 'packages/domain must not depend on the database, the browser or the UI.',
             },
           ],
           paths: [
-            { name: 'dexie', message: 'src/domain must stay pure.' },
-            { name: 'react', message: 'src/domain must stay pure.' },
+            { name: 'dexie', message: 'packages/domain must stay pure.' },
+            { name: 'react', message: 'packages/domain must stay pure.' },
           ],
         },
       ],
       'no-restricted-globals': [
         'error',
         ...['window', 'document', 'navigator', 'localStorage', 'sessionStorage', 'indexedDB'].map(
-          (name) => ({ name, message: 'src/domain must not use browser globals.' }),
+          (name) => ({ name, message: 'packages/domain must not use browser globals.' }),
         ),
       ],
     },
   },
   {
-    files: ['scripts/**/*.mjs', '*.config.{js,ts}', 'e2e/**/*.ts'],
+    files: ['**/scripts/**/*.mjs', '**/*.config.{js,ts}', 'apps/web/e2e/**/*.ts'],
     extends: [js.configs.recommended],
     languageOptions: { globals: { ...globals.node, ...globals.browser } },
   },

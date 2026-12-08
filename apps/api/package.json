@@ -1,0 +1,8 @@
+{
+  "name": "@caixa/api",
+  "private": true,
+  "version": "0.2.0",
+  "description": "API do caixa do bazar (Cloudflare Worker + D1)",
+  "license": "MIT",
+  "type": "module"
+}

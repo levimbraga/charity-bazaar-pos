@@ -8,3 +8,5 @@ test-results
 .DS_Store
 .vscode
 .idea
+.wrangler
+.dev.vars
