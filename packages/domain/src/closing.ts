@@ -112,13 +112,13 @@ function check(expectedCents: number, informedCents: Cents | null): ClosingCheck
 /**
  * Consolidated totals of a cash day, for all terminals and per terminal.
  * Only records of this day are considered; cancelled sales stay out of every
- * money total. The counted amounts never change what is expected (blind count):
+ * money total. The number of pieces comes from `sale.itemCount`, so the items
+ * are not needed (the server does not have to read them). The counted amounts never change what is expected (blind count):
  * they only produce the differences.
  */
 export function summarizeDay(
   day: CashDay,
   sales: readonly Sale[],
-  items: readonly SaleItem[],
   payments: readonly Payment[],
   movements: readonly CashMovement[],
   counts: ClosingCounts = day,
@@ -143,6 +143,7 @@ export function summarizeDay(
       completed.set(sale.id, terminal);
       for (const totals of [total, terminal]) {
         totals.salesCount += 1;
+        totals.itemsCount += sale.itemCount;
         totals.grossCents = sumCents([totals.grossCents, sale.totalCents]);
       }
       if (sale.lateAfterClose) {
@@ -168,13 +169,6 @@ export function summarizeDay(
       ]);
       totals.changeGivenCents = sumCents([totals.changeGivenCents, payment.changeCents ?? 0]);
     }
-  }
-
-  for (const item of items) {
-    const terminal = completed.get(item.saleId);
-    if (!terminal) continue;
-    total.itemsCount += item.qty;
-    terminal.itemsCount += item.qty;
   }
 
   for (const movement of movements) {

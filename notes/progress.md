@@ -184,3 +184,23 @@
   nelas até o F2-M4, para cada marco terminar com a verificação completa verde. Será apagada no F2-M4.
 - Verificação: typecheck, lint, 493 testes (370 no domínio, contando os 79 da cópia v1, + 123 no app), build e
   24 e2e passando.
+
+## F2-M3 — API + D1 (concluído)
+
+- `apps/api`: um Worker (Hono) com banco D1. `migrations/0001_init.sql` (tabelas) e
+  `0002_official_price_tiers.sql` (as cinco faixas oficiais, BZ001–BZ005).
+- Rotas: `POST /api/pair` (código de 6 dígitos → token do terminal), `POST /api/sync/push`,
+  `GET /api/sync/pull`, `POST /api/sync/bye`, `GET /api/days/:id/status`, `POST /api/days/:id/preview`,
+  `POST /api/days/:id/close`; painel em `/api/admin/*` (entrar, sair, trocar senha, códigos de pareamento,
+  computadores, faixas, configurações, hoje, mês, dia, backup, registro de auditoria); `GET /api/health`.
+- Segurança: token do terminal e sessão do admin guardados só como hash; senha do admin em PBKDF2 (100 mil
+  iterações), definida por `pnpm --filter @caixa/api admin:set-password`; cookie `__Host-`, `HttpOnly`, `Secure`,
+  `SameSite=Strict`; conferência de origem; limite de tentativas de senha e de código; `audit_log`.
+- `testing/sqliteD1.ts`: o mesmo servidor rodando no Node sobre `node:sqlite` (para o teste de propriedade dos
+  terminais no F2-M4). As mesmas suítes rodam nos dois ambientes.
+- Ajustes no domínio: `summarizeDay` não precisa mais das peças (usa `sale.itemCount`); a configuração só vem no
+  pull quando mudou (`PullResponse.config`); o PIN voltou a ter 4 dígitos, como na fase 1.
+- Conferido com o `wrangler dev` de verdade: o app abre em qualquer rota, a API responde em `/api/*`, o script de
+  senha grava no banco local e o login funciona.
+- Verificação: typecheck, lint, 602 testes (370 domínio + 109 API, sendo 53 no runtime do Workers com D1 local e
+  56 no Node + 123 app), cobertura do domínio 98,8%, build e 24 e2e passando.

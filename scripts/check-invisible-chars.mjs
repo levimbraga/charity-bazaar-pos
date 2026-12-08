@@ -5,7 +5,17 @@ import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const fix = process.argv.includes('--fix');
-const roots = ['apps/web/src', 'apps/web/e2e', 'apps/web/scripts', 'apps/api/src', 'packages/domain/src', 'scripts'];
+const roots = [
+  'apps/web/src',
+  'apps/web/e2e',
+  'apps/web/scripts',
+  'apps/api/src',
+  'apps/api/test',
+  'apps/api/testing',
+  'apps/api/scripts',
+  'packages/domain/src',
+  'scripts',
+];
 let found = 0;
 
 function isInvisible(code) {

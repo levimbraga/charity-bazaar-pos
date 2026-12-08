@@ -35,6 +35,8 @@ export const SYNC_BACKOFF_MAX_MS = 5 * 60_000;
 export const SYNC_WARNING_AFTER_MS = 15 * 60_000;
 /** Pull covers days opened this many days back (and any day still open). */
 export const PULL_RECENT_DAYS = 3;
+/** Fixed application salt of the settings PIN (same as phase 1, so the hash is portable). */
+export const PIN_SALT = 'caixa-bazar:pin:v1:';
 
 // ---- Wire shapes ---------------------------------------------------------------
 
@@ -154,9 +156,11 @@ export interface ServerCashDay extends CashDay {
 
 /** Settings managed in the admin panel that every terminal receives. */
 export interface SharedSettings {
-  /** SHA-256 of salt + PIN, as in phase 1. The PIN only prevents accidental changes. */
+  /**
+   * SHA-256 (hex) of PIN_SALT + PIN, as in phase 1; '' while nobody chose one
+   * (the terminal then uses its default). The PIN only prevents accidental changes.
+   */
   pinHash: string;
-  pinSalt: string;
   contacts: TagContacts;
   tagWidthMm: number;
   tagHeightMm: number;
@@ -168,17 +172,23 @@ export interface TagContacts {
   instagram: string;
 }
 
-export interface PullResponse {
-  serverTime: ISODateTime;
-  /** Pass it as `since` next time. */
-  cursor: number;
-  hasMore: boolean;
+/** What changes rarely. Sent only when something in it changed since the cursor. */
+export interface PullConfig {
   /** This terminal (so a rename reaches it). */
   terminal: Terminal;
   terminals: Terminal[];
   /** Always the full list: it is small and it is the official one. */
   tiers: PriceTier[];
   settings: SharedSettings;
+}
+
+export interface PullResponse {
+  serverTime: ISODateTime;
+  /** Pass it as `since` next time. */
+  cursor: number;
+  hasMore: boolean;
+  /** null = nothing changed in tiers, terminals or settings since the cursor. */
+  config: PullConfig | null;
   days: ServerCashDay[];
   sales: SaleBundle[];
   movements: CashMovement[];

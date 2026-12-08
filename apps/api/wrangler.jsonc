@@ -1,0 +1,57 @@
+// Caixa do Bazar: one Worker serves the app (static files of apps/web/dist)
+// and the API under /api/*, on the same origin.
+//
+// The top level is the LOCAL environment (wrangler dev, e2e tests).
+// `--env staging` and `--env production` are the published ones; their
+// database ids are filled in by the person who publishes (README, "Publicar").
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "caixa-bazar-local",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "../web/dist",
+    "not_found_handling": "single-page-application",
+    // Only the API runs code; everything else is a static file (free and fast).
+    "run_worker_first": ["/api/*"],
+  },
+  "vars": {
+    "ENVIRONMENT": "local",
+    // Enables POST /api/test/reset and the x-test-now header. Never set outside local.
+    "ALLOW_TEST_RESET": "1",
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "caixa-bazar-local",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations",
+    },
+  ],
+  "env": {
+    "staging": {
+      "name": "caixa-bazar-staging",
+      "vars": { "ENVIRONMENT": "staging" },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "caixa-bazar-staging",
+          "database_id": "PREENCHER-COM-O-ID-DO-BANCO-DE-STAGING",
+          "migrations_dir": "migrations",
+        },
+      ],
+    },
+    "production": {
+      "name": "caixa-bazar",
+      "vars": { "ENVIRONMENT": "production" },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "caixa-bazar",
+          "database_id": "PREENCHER-COM-O-ID-DO-BANCO-DE-PRODUCAO",
+          "migrations_dir": "migrations",
+        },
+      ],
+    },
+  },
+}

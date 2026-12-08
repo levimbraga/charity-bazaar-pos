@@ -1,0 +1,576 @@
+// The admin panel (the coordinator's phone): everything here needs the session cookie.
+import { nextTierCode } from '@caixa/domain/barcode';
+import { validateTerminalName } from '@caixa/domain/cashDay';
+import type { DaySummary } from '@caixa/domain/closing';
+import { cashDayIdFor, isCashDayId, isMonthKey, previousMonth } from '@caixa/domain/dates';
+import { buildMonthReport, type MonthDayInput, type MonthReport } from '@caixa/domain/monthReport';
+import {
+  AdminLoginSchema,
+  ChangePasswordSchema,
+  SettingsUpdateSchema,
+  TerminalUpdateSchema,
+  TierCreateSchema,
+  TierUpdateSchema,
+} from '@caixa/domain/schemas';
+import {
+  PIN_SALT,
+  type SaleBundle,
+  type ServerCashDay,
+  type SharedSettings,
+  type TerminalStatus,
+} from '@caixa/domain/sync';
+import { defaultTierLabel, validateTierLabel } from '@caixa/domain/tiers';
+import type { CashMovement, ISODateTime, PriceTier, Terminal } from '@caixa/domain/types';
+import { Hono } from 'hono';
+import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
+import { ADMIN_SESSION_MS, adminCookieName, requireAdmin, sameOrigin } from '../auth';
+import { hashPassword, randomDigits, randomToken, sha256Hex, verifyPassword } from '../crypto';
+import { SEQ, auditStatement, bumpConfigSeq, bumpSeq, rowsOf, type D1Statement } from '../d1';
+import { isLocal, type AppEnv } from '../env';
+import { clientIp, fail, readBody } from '../http';
+import {
+  LOGIN_MAX_FAILS_PER_IP,
+  countAttemptsStatement,
+  isLimited,
+  recordAttemptStatement,
+  type AttemptCounts,
+} from '../limits';
+import {
+  SETTING_KEYS,
+  bundlesFrom,
+  configFrom,
+  configStatements,
+  daySummaries,
+  daysFrom,
+  openingsStatement,
+  participantsStatement,
+  recordStatements,
+  recordsFrom,
+  setSettingStatement,
+  statusesFrom,
+  type SettingRow,
+} from '../repo';
+import {
+  TERMINAL_COLUMNS,
+  dayFromRow,
+  movementFromRow,
+  statusFromRow,
+  terminalFromRow,
+  tierFromRow,
+  type DayRow,
+  type OpeningRow,
+  type TerminalRow,
+  type TierRow,
+} from '../rows';
+import { PAIRING_CODE_MS, pairingCodeHash } from './pair';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const later = (now: string, ms: number): string => new Date(Date.parse(now) + ms).toISOString();
+
+export interface DayWithSummary {
+  day: ServerCashDay;
+  summary: DaySummary;
+}
+
+export interface TodayResponse {
+  serverTime: ISODateTime;
+  todayId: string;
+  today: DayWithSummary | null;
+  /** Days before today that were left open. */
+  forgotten: DayWithSummary[];
+  terminals: (TerminalStatus & { active: boolean })[];
+}
+
+export interface MonthResponse {
+  serverTime: ISODateTime;
+  report: MonthReport;
+  days: DayWithSummary[];
+}
+
+export interface DayDetailResponse extends DayWithSummary {
+  serverTime: ISODateTime;
+  terminals: TerminalStatus[];
+  sales: SaleBundle[];
+  movements: CashMovement[];
+}
+
+export interface AdminTerminal extends Terminal, TerminalStatus {}
+
+export interface BackupIndexResponse {
+  app: 'caixa-bazar';
+  kind: 'server';
+  environment: string;
+  exportedAt: ISODateTime;
+  tiers: PriceTier[];
+  terminals: AdminTerminal[];
+  settings: SharedSettings;
+  /** Every cash day. The records of each one come from GET /api/admin/days/:id. */
+  days: ServerCashDay[];
+}
+
+export interface AuditEntry {
+  id: number;
+  at: ISODateTime;
+  actor: string;
+  action: string;
+  detail: unknown;
+}
+
+function adminTerminal(row: TerminalRow): AdminTerminal {
+  return { ...terminalFromRow(row), ...statusFromRow(row) };
+}
+
+export const admin = new Hono<AppEnv>();
+
+// ---- Session ---------------------------------------------------------------------
+
+admin.post('/login', async (c) => {
+  if (!sameOrigin(c)) return fail(c, 403, 'bad_origin');
+  const body = await readBody(c, AdminLoginSchema);
+  if (!body.ok) return body.response;
+  const db = c.env.DB;
+  const now = c.get('now');
+  const ip = clientIp(c);
+
+  const [attempts, setting] = await db.batch([
+    countAttemptsStatement(db, 'login', ip, now),
+    db.prepare('SELECT value FROM settings WHERE key = ?1').bind(SETTING_KEYS.adminPassword),
+  ]);
+  const counts = rowsOf<AttemptCounts>(attempts)[0] ?? { mine: 0, everyone: 0 };
+  if (isLimited('login', counts)) return fail(c, 429, 'too_many_attempts');
+  const stored = rowsOf<{ value: string }>(setting)[0]?.value;
+  // The password is created by `pnpm admin:set-password`, never by the app itself.
+  if (stored === undefined) return fail(c, 503, 'admin_not_configured');
+
+  if (!(await verifyPassword(body.value.password, stored))) {
+    await db.batch([
+      recordAttemptStatement(db, 'login', ip, now),
+      auditStatement(db, now, 'system', 'admin.login_failed', { ip }),
+    ]);
+    return fail(c, 401, 'wrong_password', {
+      attemptsLeft: Math.max(0, LOGIN_MAX_FAILS_PER_IP - counts.mine - 1),
+    });
+  }
+
+  const token = randomToken();
+  const expiresAt = later(now, ADMIN_SESSION_MS);
+  await db.batch([
+    db
+      .prepare(
+        'INSERT INTO admin_sessions (token_hash, created_at, expires_at) VALUES (?1, ?2, ?3)',
+      )
+      .bind(await sha256Hex(token), now, expiresAt),
+    db.prepare('DELETE FROM admin_sessions WHERE expires_at <= ?1').bind(now),
+    db
+      .prepare("DELETE FROM login_attempts WHERE (kind = 'login' AND ip = ?1) OR at < ?2")
+      .bind(ip, later(now, -DAY_MS)),
+    auditStatement(db, now, 'admin', 'admin.login', { ip }),
+  ]);
+  setCookie(c, adminCookieName(c.env), token, {
+    httpOnly: true,
+    // Always Secure when published; plain http only exists on localhost.
+    secure: !isLocal(c.env) || new URL(c.req.url).protocol === 'https:',
+    sameSite: 'Strict',
+    path: '/',
+    maxAge: ADMIN_SESSION_MS / 1000,
+  });
+  return c.json({ ok: true, expiresAt });
+});
+
+admin.use('*', requireAdmin);
+
+admin.get('/me', (c) => c.json({ ok: true, serverTime: c.get('now') }));
+
+admin.post('/logout', async (c) => {
+  const name = adminCookieName(c.env);
+  const token = getCookie(c, name);
+  if (token) {
+    await c.env.DB.prepare('DELETE FROM admin_sessions WHERE token_hash = ?1')
+      .bind(await sha256Hex(token))
+      .run();
+  }
+  deleteCookie(c, name, { path: '/', secure: !isLocal(c.env) });
+  return c.json({ ok: true });
+});
+
+admin.post('/password', async (c) => {
+  const body = await readBody(c, ChangePasswordSchema);
+  if (!body.ok) return body.response;
+  const db = c.env.DB;
+  const now = c.get('now');
+  const stored = await db
+    .prepare('SELECT value FROM settings WHERE key = ?1')
+    .bind(SETTING_KEYS.adminPassword)
+    .first<{ value: string }>();
+  if (!stored || !(await verifyPassword(body.value.currentPassword, stored.value))) {
+    await auditStatement(db, now, 'admin', 'admin.password_change_failed').run();
+    return fail(c, 401, 'wrong_password');
+  }
+  const current = getCookie(c, adminCookieName(c.env)) ?? '';
+  await db.batch([
+    setSettingStatement(
+      db,
+      SETTING_KEYS.adminPassword,
+      await hashPassword(body.value.newPassword),
+      now,
+    ),
+    // Whoever else was logged in has to enter the new password.
+    db.prepare('DELETE FROM admin_sessions WHERE token_hash <> ?1').bind(await sha256Hex(current)),
+    auditStatement(db, now, 'admin', 'admin.password_changed'),
+  ]);
+  return c.json({ ok: true });
+});
+
+// ---- Terminals ---------------------------------------------------------------------
+
+admin.post('/pairing-codes', async (c) => {
+  const db = c.env.DB;
+  const now = c.get('now');
+  const code = randomDigits(6);
+  const expiresAt = later(now, PAIRING_CODE_MS);
+  await db.batch([
+    db.prepare('DELETE FROM pairing_codes WHERE expires_at < ?1').bind(later(now, -DAY_MS)),
+    db
+      .prepare(
+        `INSERT INTO pairing_codes (code_hash, created_at, expires_at) VALUES (?1, ?2, ?3)
+         ON CONFLICT(code_hash) DO UPDATE SET created_at = excluded.created_at,
+           expires_at = excluded.expires_at, used_at = NULL, used_by_terminal_id = NULL`,
+      )
+      .bind(await pairingCodeHash(code), now, expiresAt),
+    auditStatement(db, now, 'admin', 'pairing_code.created', { expiresAt }),
+  ]);
+  return c.json({ code, expiresAt });
+});
+
+admin.get('/terminals', async (c) => {
+  const result = await c.env.DB.prepare(
+    `SELECT ${TERMINAL_COLUMNS} FROM terminals ORDER BY length(short_code), short_code`,
+  ).all<TerminalRow>();
+  return c.json({ terminals: result.results.map(adminTerminal), serverTime: c.get('now') });
+});
+
+admin.patch('/terminals/:id', async (c) => {
+  const body = await readBody(c, TerminalUpdateSchema);
+  if (!body.ok) return body.response;
+  const db = c.env.DB;
+  const now = c.get('now');
+  const id = c.req.param('id');
+  const row = await db
+    .prepare(`SELECT ${TERMINAL_COLUMNS} FROM terminals WHERE id = ?1`)
+    .bind(id)
+    .first<TerminalRow>();
+  if (!row) return fail(c, 404, 'unknown_terminal');
+  const name = body.value.name === undefined ? row.name : validateTerminalName(body.value.name);
+  const active = body.value.active ?? row.active === 1;
+  const [, updated] = await db.batch([
+    bumpSeq(db),
+    // Switching a terminal off revokes its token at once: authentication requires active = 1.
+    db
+      .prepare(
+        `UPDATE terminals SET name = ?1, active = ?2,
+                deactivated_at = CASE WHEN ?2 = 1 THEN NULL ELSE COALESCE(deactivated_at, ?3) END
+         WHERE id = ?4 RETURNING ${TERMINAL_COLUMNS}`,
+      )
+      .bind(name, active ? 1 : 0, now, id),
+    bumpConfigSeq(db),
+    auditStatement(db, now, 'admin', 'terminal.updated', {
+      terminalId: id,
+      shortCode: row.short_code,
+      name: { from: row.name, to: name },
+      active: { from: row.active === 1, to: active },
+    }),
+  ]);
+  return c.json({ terminal: adminTerminal(rowsOf<TerminalRow>(updated)[0] as TerminalRow) });
+});
+
+// ---- Price tiers --------------------------------------------------------------------
+
+admin.get('/tiers', async (c) => {
+  const result = await c.env.DB.prepare(
+    'SELECT * FROM price_tiers ORDER BY sort_order, code',
+  ).all<TierRow>();
+  return c.json({ tiers: result.results.map(tierFromRow) });
+});
+
+admin.post('/tiers', async (c) => {
+  const body = await readBody(c, TierCreateSchema);
+  if (!body.ok) return body.response;
+  const db = c.env.DB;
+  const now = c.get('now');
+  const existing = await db
+    .prepare('SELECT code, sort_order FROM price_tiers')
+    .all<{ code: string; sort_order: number }>();
+  // Rows are never deleted, so "highest + 1" never gives a code that was used before.
+  const code = nextTierCode(existing.results.map((row) => row.code));
+  const sortOrder = existing.results.reduce((max, row) => Math.max(max, row.sort_order), 0) + 1;
+  const label = validateTierLabel(body.value.label ?? '', body.value.priceCents);
+  const id = `tier-${code.toLowerCase()}`;
+  const [, inserted] = await db.batch([
+    bumpSeq(db),
+    // A code is unique in the table: two people creating at once cannot get the same one.
+    db
+      .prepare(
+        `INSERT INTO price_tiers (id, code, label, price_cents, color_key, active, sort_order,
+                                  is_example, created_at, updated_at, server_seq)
+         VALUES (?1, ?2, ?3, ?4, ?5, 1, ?6, 0, ?7, ?7, ${SEQ}) RETURNING *`,
+      )
+      .bind(id, code, label, body.value.priceCents, body.value.colorKey, sortOrder, now),
+    bumpConfigSeq(db),
+    auditStatement(db, now, 'admin', 'tier.created', {
+      code,
+      label,
+      priceCents: body.value.priceCents,
+      colorKey: body.value.colorKey,
+    }),
+  ]);
+  return c.json({ tier: tierFromRow(rowsOf<TierRow>(inserted)[0] as TierRow) }, 201);
+});
+
+admin.patch('/tiers/:id', async (c) => {
+  const body = await readBody(c, TierUpdateSchema);
+  if (!body.ok) return body.response;
+  const db = c.env.DB;
+  const now = c.get('now');
+  const id = c.req.param('id');
+  const row = await db.prepare('SELECT * FROM price_tiers WHERE id = ?1').bind(id).first<TierRow>();
+  if (!row) return fail(c, 404, 'unknown_tier');
+  const priceCents = body.value.priceCents ?? row.price_cents;
+  // A label that was just the price follows the price; a written one is kept.
+  const wasDefault = row.label === defaultTierLabel(row.price_cents);
+  const label = validateTierLabel(body.value.label ?? (wasDefault ? '' : row.label), priceCents);
+  const colorKey = body.value.colorKey ?? row.color_key;
+  const active = body.value.active ?? row.active === 1;
+  const [, updated] = await db.batch([
+    bumpSeq(db),
+    // The code never changes: printed tags keep working.
+    db
+      .prepare(
+        `UPDATE price_tiers SET label = ?1, price_cents = ?2, color_key = ?3, active = ?4,
+                is_example = 0, updated_at = ?5, server_seq = ${SEQ}
+         WHERE id = ?6 RETURNING *`,
+      )
+      .bind(label, priceCents, colorKey, active ? 1 : 0, now, id),
+    bumpConfigSeq(db),
+    auditStatement(db, now, 'admin', 'tier.updated', {
+      code: row.code,
+      label: { from: row.label, to: label },
+      priceCents: { from: row.price_cents, to: priceCents },
+      colorKey: { from: row.color_key, to: colorKey },
+      active: { from: row.active === 1, to: active },
+    }),
+  ]);
+  return c.json({ tier: tierFromRow(rowsOf<TierRow>(updated)[0] as TierRow) });
+});
+
+// ---- Settings ---------------------------------------------------------------------
+
+admin.get('/settings', async (c) => {
+  const config = configFrom(await c.env.DB.batch(configStatements(c.env.DB)));
+  return c.json({ settings: config.settings });
+});
+
+admin.put('/settings', async (c) => {
+  const body = await readBody(c, SettingsUpdateSchema);
+  if (!body.ok) return body.response;
+  const db = c.env.DB;
+  const now = c.get('now');
+  const changed: string[] = [];
+  const statements: D1Statement[] = [bumpSeq(db)];
+  if (body.value.pin !== undefined) {
+    statements.push(
+      setSettingStatement(
+        db,
+        SETTING_KEYS.pinHash,
+        await sha256Hex(PIN_SALT + body.value.pin),
+        now,
+      ),
+    );
+    changed.push('pin');
+  }
+  if (body.value.contacts !== undefined) {
+    statements.push(
+      setSettingStatement(db, SETTING_KEYS.contacts, JSON.stringify(body.value.contacts), now),
+    );
+    changed.push('contacts');
+  }
+  if (body.value.tagWidthMm !== undefined || body.value.tagHeightMm !== undefined) {
+    const current = configFrom(await db.batch(configStatements(db))).settings;
+    statements.push(
+      setSettingStatement(
+        db,
+        SETTING_KEYS.tagSize,
+        JSON.stringify({
+          widthMm: body.value.tagWidthMm ?? current.tagWidthMm,
+          heightMm: body.value.tagHeightMm ?? current.tagHeightMm,
+        }),
+        now,
+      ),
+    );
+    changed.push('tagSize');
+  }
+  if (changed.length > 0) {
+    // The PIN itself is never written to the log.
+    statements.push(
+      bumpConfigSeq(db),
+      auditStatement(db, now, 'admin', 'settings.updated', { changed }),
+    );
+    await db.batch(statements);
+  }
+  const config = configFrom(await db.batch(configStatements(db)));
+  return c.json({ settings: config.settings });
+});
+
+// ---- Reports ----------------------------------------------------------------------
+
+async function withSummaries(
+  c: { env: AppEnv['Bindings'] },
+  rows: readonly DayRow[],
+): Promise<DayWithSummary[]> {
+  if (rows.length === 0) return [];
+  const db = c.env.DB;
+  const openings = await openingsStatement(
+    db,
+    JSON.stringify(rows.map((row) => row.id)),
+  ).all<OpeningRow>();
+  const summaries = await daySummaries(db, rows);
+  return rows.map((row) => ({
+    day: dayFromRow(row, openings.results),
+    summary: summaries.get(row.id) as DaySummary,
+  }));
+}
+
+admin.get('/today', async (c) => {
+  const db = c.env.DB;
+  const now = c.get('now');
+  const todayId = cashDayIdFor(now);
+  const [dayRows, terminalRows] = await db.batch([
+    db
+      .prepare('SELECT * FROM cash_days WHERE id = ?1 OR closed_at IS NULL ORDER BY day_key')
+      .bind(todayId),
+    db.prepare(`SELECT ${TERMINAL_COLUMNS} FROM terminals ORDER BY length(short_code), short_code`),
+  ]);
+  const all = await withSummaries(c, rowsOf<DayRow>(dayRows));
+  const response: TodayResponse = {
+    serverTime: now,
+    todayId,
+    today: all.find((entry) => entry.day.id === todayId) ?? null,
+    forgotten: all.filter((entry) => entry.day.id < todayId),
+    terminals: rowsOf<TerminalRow>(terminalRows).map((row) => ({
+      ...statusFromRow(row),
+      active: row.active === 1,
+    })),
+  };
+  return c.json(response);
+});
+
+admin.get('/month', async (c) => {
+  const month = c.req.query('month') ?? '';
+  if (!isMonthKey(month)) return fail(c, 400, 'invalid', { detail: 'month' });
+  const previous = previousMonth(month);
+  const rows = await c.env.DB.prepare(
+    'SELECT * FROM cash_days WHERE day_key >= ?1 AND day_key <= ?2 ORDER BY day_key',
+  )
+    .bind(`${previous}-01`, `${month}-31`)
+    .all<DayRow>();
+  const all = await withSummaries(c, rows.results);
+  const inMonth = (entry: DayWithSummary, key: string): boolean =>
+    entry.day.id.includes(`-${key}-`);
+  const days: MonthDayInput[] = all.filter((entry) => inMonth(entry, month));
+  const before = all.filter((entry) => inMonth(entry, previous));
+  const response: MonthResponse = {
+    serverTime: c.get('now'),
+    report: buildMonthReport(
+      month,
+      days,
+      before.length === 0
+        ? null
+        : before.reduce((total, entry) => total + entry.summary.grossCents, 0),
+    ),
+    days: all.filter((entry) => inMonth(entry, month)),
+  };
+  return c.json(response);
+});
+
+/** Everything of one day: the day screen of the panel and one piece of a full backup. */
+admin.get('/days/:id', async (c) => {
+  const id = c.req.param('id');
+  if (!isCashDayId(id)) return fail(c, 400, 'invalid', { detail: 'day id' });
+  const db = c.env.DB;
+  const row = await db.prepare('SELECT * FROM cash_days WHERE id = ?1').bind(id).first<DayRow>();
+  if (!row) return fail(c, 404, 'unknown_day');
+  const ids = JSON.stringify([id]);
+  const results = await db.batch([
+    openingsStatement(db, ids),
+    participantsStatement(db, row),
+    ...recordStatements(db, ids, true),
+  ]);
+  const records = recordsFrom(results, 2);
+  const response: DayDetailResponse = {
+    serverTime: c.get('now'),
+    day: dayFromRow(row, rowsOf<OpeningRow>(results[0])),
+    summary: (await daySummaries(db, [row])).get(id) as DaySummary,
+    terminals: statusesFrom(results[1]),
+    sales: bundlesFrom(records),
+    movements: records.movements.map(movementFromRow),
+  };
+  return c.json(response);
+});
+
+// ---- Backup and audit -----------------------------------------------------------------
+
+/**
+ * The index of a full copy. Secrets stay on the server: no token hashes, no
+ * password hash, no sessions. The panel then fetches each day and saves one file.
+ */
+admin.get('/backup', async (c) => {
+  const db = c.env.DB;
+  const results = await db.batch([
+    ...configStatements(db),
+    db.prepare('SELECT * FROM cash_days ORDER BY day_key'),
+    db.prepare(
+      `SELECT o.cash_day_id, o.terminal_id, t.short_code AS terminal_code, o.opened_by,
+              o.opened_at, o.opening_float_cents
+       FROM cash_day_openings o JOIN terminals t ON t.id = o.terminal_id
+       ORDER BY o.received_at, o.op_id`,
+    ),
+  ]);
+  const config = configFrom(results);
+  const response: BackupIndexResponse = {
+    app: 'caixa-bazar',
+    kind: 'server',
+    environment: c.env.ENVIRONMENT,
+    exportedAt: c.get('now'),
+    tiers: config.tiers,
+    terminals: config.terminalRows.map(adminTerminal),
+    settings: config.settings,
+    days: daysFrom(rowsOf<DayRow>(results[3]), rowsOf<OpeningRow>(results[4])),
+  };
+  await auditStatement(db, c.get('now'), 'admin', 'backup.exported').run();
+  return c.json(response);
+});
+
+admin.get('/audit', async (c) => {
+  const before = Number(c.req.query('before') ?? String(Number.MAX_SAFE_INTEGER));
+  const limit = Math.min(200, Math.max(1, Number(c.req.query('limit') ?? '100') || 100));
+  if (!Number.isInteger(before)) return fail(c, 400, 'invalid', { detail: 'before' });
+  const result = await c.env.DB.prepare(
+    'SELECT id, at, actor, action, detail FROM audit_log WHERE id < ?1 ORDER BY id DESC LIMIT ?2',
+  )
+    .bind(before, limit)
+    .all<{ id: number; at: string; actor: string; action: string; detail: string }>();
+  const entries: AuditEntry[] = result.results.map((row) => {
+    let detail: unknown = row.detail;
+    try {
+      detail = JSON.parse(row.detail);
+    } catch {
+      // keep the text
+    }
+    return { ...row, detail };
+  });
+  return c.json({
+    entries,
+    nextBefore: entries.length === limit ? (entries[entries.length - 1] as AuditEntry).id : null,
+  });
+});
+
+export type { SettingRow };

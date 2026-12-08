@@ -2,7 +2,31 @@
   "name": "@caixa/api",
   "private": true,
   "version": "0.2.0",
-  "description": "API do caixa do bazar (Cloudflare Worker + D1)",
+  "description": "API do caixa do bazar (Cloudflare Worker + D1) que também serve o aplicativo",
   "license": "MIT",
-  "type": "module"
+  "type": "module",
+  "exports": {
+    "./*": "./src/*.ts",
+    "./testing/*": "./testing/*.ts"
+  },
+  "scripts": {
+    "dev": "wrangler dev --port 8787",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json",
+    "db:migrate:local": "wrangler d1 migrations apply DB --local",
+    "admin:set-password": "node scripts/set-admin-password.mjs"
+  },
+  "dependencies": {
+    "@caixa/domain": "workspace:*",
+    "hono": "^4.13.24",
+    "valibot": "^1.6.0"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.10.4",
+    "@cloudflare/workers-types": "^5.20261207.1",
+    "@types/node": "^22.20.7",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.171.1"
+  }
 }

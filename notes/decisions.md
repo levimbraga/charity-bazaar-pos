@@ -269,15 +269,15 @@ Desenho sugerido para quando houver nuvem:
 
 ## Limites conferidos na documentação (dez/2026)
 
-| Item                                         | Valor                                                    |
-| -------------------------------------------- | -------------------------------------------------------- |
-| D1 gratuito — linhas lidas                   | 5 milhões/dia                                            |
-| D1 gratuito — linhas gravadas                | 100 mil/dia                                              |
-| D1 gratuito — armazenamento                  | 5 GB no total, 500 MB por banco, 10 bancos               |
-| D1 gratuito — o que acontece ao estourar     | as consultas falham até 00:00 UTC; os dados ficam        |
-| D1 Time Travel                               | 7 dias no plano gratuito (30 no pago)                    |
-| `run_worker_first` com lista de rotas        | Wrangler ≥ 4.20                                          |
-| Testes no runtime do Workers                 | `@cloudflare/vitest-plugin` 1.10 (aceita Vitest 4.1 e 5) |
+| Item                                     | Valor                                                    |
+| ---------------------------------------- | -------------------------------------------------------- |
+| D1 gratuito — linhas lidas               | 5 milhões/dia                                            |
+| D1 gratuito — linhas gravadas            | 100 mil/dia                                              |
+| D1 gratuito — armazenamento              | 5 GB no total, 500 MB por banco, 10 bancos               |
+| D1 gratuito — o que acontece ao estourar | as consultas falham até 00:00 UTC; os dados ficam        |
+| D1 Time Travel                           | 7 dias no plano gratuito (30 no pago)                    |
+| `run_worker_first` com lista de rotas    | Wrangler ≥ 4.20                                          |
+| Testes no runtime do Workers             | `@cloudflare/vitest-plugin` 1.10 (aceita Vitest 4.1 e 5) |
 
 Orçamento estimado de gravações num dia cheio (300 vendas, 3 terminais, 8 h): ~4,5 mil linhas de vendas (venda +
 peças + pagamentos + índices) e ~9 mil de "estou vivo" dos terminais (um por ciclo de 10 s). Total ~15 mil, 15%
@@ -307,3 +307,58 @@ linhas (30% do limite). Se o servidor recusar por limite, o caixa continua vende
   existir de propósito (a regra mudou: a nuvem é a fonte).
 - **Testes da fase 1 alterados de propósito no domínio:** `closing.test.ts` (resumo por sessão → por dia),
   `sales.test.ts` e `csv.test.ts` (venda com terminal/operador; número `A-3`; coluna "Após o fechamento").
+
+## API e banco central (F2-M3)
+
+Versões: Hono 4.13.24, Wrangler 4.171.1 (workerd 1.20261203), `@cloudflare/vitest-plugin` 1.10.4,
+`@cloudflare/workers-types` 5.20261207, valibot 1.6.0. `compatibility_date` 2026-11-01.
+
+- **Poucas idas ao banco, de tamanho fixo.** Um push faz 3 chamadas ao D1 qualquer que seja o lote (autenticar,
+  ler o que as operações citam, gravar numa transação). As linhas entram por `json_each`, então são ~10 comandos
+  para 1 ou para 50 vendas. Motivo: o plano gratuito limita consultas por execução e parâmetros por comando
+  (100), e o tempo de CPU é curto.
+- **Um número de sequência por lote** (`meta.seq`): todas as linhas gravadas num push levam o mesmo número. O
+  pull pagina sem partir um lote ao meio (para antes do número da primeira linha que ficou de fora). Um lote tem
+  no máximo 50 linhas e a página tem 500.
+- **Tardia decidida dentro do SQL** (`closed_at IS NOT NULL` na hora de gravar), não com o que foi lido antes:
+  assim não existe janela entre "li que o dia estava aberto" e "gravei a venda".
+- **Resumo do dia fechado fica guardado** (`cash_days.closing_summary`) para o relatório do mês não reler todas as
+  vendas a cada abertura do painel. Qualquer registro tardio apaga esse resumo e ele é refeito na próxima
+  leitura, com a mesma função do domínio. Um teste compara o guardado com o recalculado.
+- **Quem participa do dia** (para a tela de fechamento): os terminais ativos que abriram o dia ou que tiveram
+  contato com o servidor depois da abertura. Terminal desativado não entra (não consegue mais enviar).
+- **Fechar sem contar a gaveta só vale para dia anterior a hoje** (dia esquecido aberto). O servidor recusa para
+  o dia corrente (`count_required`).
+- **Amanhã é tolerado na abertura** (relógio adiantado perto da meia-noite); depois disso é `future_day`.
+- **Conflito de id:** mesma venda reenviada pelo mesmo terminal = `ok`; mesmo id com conteúdo diferente, ou
+  vindo de outro terminal = `conflict`, e o servidor fica com o que tinha.
+- **Cancelamento:** qualquer terminal pareado cancela venda de qualquer caixa; vale o primeiro, os seguintes
+  respondem `ok` sem mudar nada. Todo cancelamento vai para o `audit_log`.
+- **Senha do admin:** PBKDF2-SHA256 com 100.000 iterações, que é o teto do Cloudflare (acima disso o Worker
+  publicado recusa com `NotSupportedError`; o runtime local não recusa — conferido). O hash fica em `settings`
+  e nunca sai do servidor (nem no backup). É criado por script (`admin:set-password`, senha digitada ou por
+  stdin, sem aparecer em arquivo) e pode ser trocado no painel; trocar derruba as outras sessões.
+  **Risco anotado para o deploy:** no plano gratuito cada execução tem ~10 ms de CPU e o PBKDF2 gasta mais que
+  isso; o login é raro e costuma passar, mas precisa ser medido no staging (se falhar com erro 1102, as opções
+  são o plano pago de US$ 5 ou menos iterações).
+- **Cookie do admin:** `__Host-caixa_admin` (o prefixo obriga `Secure`, `Path=/` e nenhum `Domain`), `HttpOnly`,
+  `SameSite=Strict`, 12 h. No ambiente local o nome é `caixa_admin` e sem `Secure`, porque o `wrangler dev` é
+  http. Toda requisição do painel que altera algo exige `Origin` igual ao do próprio site (fora do local).
+- **Limites de tentativa (janela de 15 min):** senha — 5 erradas por endereço, 50 no total; código de
+  pareamento — 10 por endereço, 30 no total, e ao atingir o total os códigos ainda válidos são cancelados. Login
+  certo zera os erros daquele endereço. O limite total existe para frear ataque vindo de muitos endereços; o
+  custo é que um atacante pode travar o login da coordenadora por 15 min (aceito: senha de 10+ caracteres).
+- **PIN de configurações:** definido no painel, guardado como SHA-256 com o mesmo sal da fase 1 e enviado aos
+  terminais. Enquanto ninguém definir, cada terminal usa o padrão. (O PIN só evita mexer sem querer.)
+- **Backup pelo painel em partes:** `/api/admin/backup` traz o índice (faixas, computadores, configurações e
+  todos os dias) e o painel busca cada dia em `/api/admin/days/:id` para montar um arquivo só. Motivo: ler anos
+  de vendas numa única execução estouraria CPU e memória do plano gratuito.
+- **Ajudas de teste só no ambiente local:** `POST /api/test/reset` e o cabeçalho `x-test-now` (o e2e usa data
+  fixa) só existem com `ENVIRONMENT=local` **e** `ALLOW_TEST_RESET=1`. Nos ambientes publicados a rota responde
+  404 (teste automatizado).
+- **O código do servidor não usa os tipos globais do D1:** `src/d1.ts` declara a parte da interface que
+  usamos. Assim o mesmo código roda no D1 e no `node:sqlite` dos testes, e o `apps/web` consegue importá-lo no
+  teste de propriedade sem carregar tipos do Workers.
+- **pnpm:** `allowBuilds` libera os scripts de instalação do `esbuild` e do `workerd` (sem eles o Wrangler não
+  roda). Uma entrada do `valibot` no lockfile precisou ser corrigida à mão (o pnpm gravou sem o peer do
+  TypeScript e o link ficava quebrado).

@@ -1,6 +1,7 @@
-// Placeholder: the Worker (API + static assets) arrives in milestone 3.
-export default {
-  fetch(): Response {
-    return new Response('caixa-bazar api', { status: 200 });
-  },
-};
+// Entry point of the Worker. Static files (the app itself) are served by
+// Cloudflare before this code runs; only /api/* gets here (wrangler.jsonc).
+import { createApp } from './app';
+
+const app = createApp();
+
+export default { fetch: app.fetch };

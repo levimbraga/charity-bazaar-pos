@@ -99,6 +99,23 @@ export default defineConfig(
     },
   },
   {
+    // The Worker has no Node and no browser UI: only Web APIs, Hono and the domain.
+    files: ['apps/api/src/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['node:*', '@caixa/web/*', '**/testing/*', '**/test/*'],
+              message: 'apps/api/src runs on Cloudflare Workers: no Node modules, no test code.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: ['**/scripts/**/*.mjs', '**/*.config.{js,ts}', 'apps/web/e2e/**/*.ts'],
     extends: [js.configs.recommended],
     languageOptions: { globals: { ...globals.node, ...globals.browser } },

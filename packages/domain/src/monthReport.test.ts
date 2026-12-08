@@ -3,7 +3,7 @@ import { summarizeDay } from './closing';
 import { CSV_BOM } from './csv';
 import { buildMonthCsv, buildMonthReport, dayNotes, type MonthDayInput } from './monthReport';
 import { MONTH_REPORT_COLUMNS, MONTH_REPORT_LAYOUT, monthReportCell } from './reportLayout';
-import { T0, makeDay, makeItem, makeMovement, makePayment, makeSale } from './test/factories';
+import { T0, makeDay, makeMovement, makePayment, makeSale } from './test/factories';
 import type { CashDay, CashMovement, Payment, Sale } from './types';
 
 let n = 0;
@@ -17,7 +17,6 @@ function entry(
   const day = makeDay({ id: dayId, closedAt: T0, countedCashCents: null, ...dayOverrides });
   const sales: Sale[] = [];
   const payments: Payment[] = [];
-  const items = [];
   for (const s of spec) {
     const id = `s${++n}`;
     const total = (s.cash ?? 0) + (s.debit ?? 0) + (s.credit ?? 0) + (s.pix ?? 0);
@@ -30,14 +29,13 @@ function entry(
         ...saleOverrides,
       }),
     );
-    items.push(makeItem({ saleId: id, priceCents: total, qty: s.qty ?? 1 }));
     if (s.cash)
       payments.push(makePayment(id, 'cash', s.cash, { receivedCents: s.cash, changeCents: 0 }));
     if (s.debit) payments.push(makePayment(id, 'debit', s.debit));
     if (s.credit) payments.push(makePayment(id, 'credit', s.credit));
     if (s.pix) payments.push(makePayment(id, 'pix', s.pix));
   }
-  return { day, summary: summarizeDay(day, sales, items, payments, movements) };
+  return { day, summary: summarizeDay(day, sales, payments, movements) };
 }
 
 describe('buildMonthReport', () => {

@@ -38,7 +38,6 @@ function summarize(
   return summarizeDay(
     day,
     entries.map((e) => e.sale),
-    entries.flatMap((e) => e.items),
     entries.flatMap((e) => e.payments),
     movements,
     { countedCashCents: counted, cardMachineTotals: [], pixCheckedCents: null },
@@ -250,9 +249,8 @@ describe('summarizeDay', () => {
       sale('b', 2500, 1, [makePayment('b', 'credit', 2500)]),
     ];
     const sales = entries.map((e) => e.sale);
-    const items = entries.flatMap((e) => e.items);
     const payments = entries.flatMap((e) => e.payments);
-    const one = summarizeDay(day, sales, items, payments, [], {
+    const one = summarizeDay(day, sales, payments, [], {
       countedCashCents: null,
       cardMachineTotals: [{ label: 'Maquininha 1', totalCents: 3500 }],
       pixCheckedCents: null,
@@ -263,7 +261,7 @@ describe('summarizeDay', () => {
       differenceCents: 0,
       level: 'ok',
     });
-    const two = summarizeDay(day, sales, items, payments, [], {
+    const two = summarizeDay(day, sales, payments, [], {
       countedCashCents: null,
       cardMachineTotals: [
         { label: 'Azul', totalCents: 2000 },
@@ -283,7 +281,6 @@ describe('summarizeDay', () => {
     const checked = summarizeDay(
       day,
       entries.map((e) => e.sale),
-      entries.flatMap((e) => e.items),
       entries.flatMap((e) => e.payments),
       [],
       { countedCashCents: null, cardMachineTotals: [], pixCheckedCents: 1000 },
@@ -328,7 +325,7 @@ describe('summarizeDay', () => {
       cardMachineTotals: [{ label: 'Maquininha 1', totalCents: 0 }],
       pixCheckedCents: 0,
     });
-    const s = summarizeDay(closed, [], [], [], []);
+    const s = summarizeDay(closed, [], [], []);
     expect(s.cash).toMatchObject({ informedCents: 1200, differenceCents: 200, level: 'small' });
     expect(s.card).toMatchObject({ informedCents: 0, differenceCents: 0, level: 'ok' });
     expect(s.pix).toMatchObject({ informedCents: 0, differenceCents: 0, level: 'ok' });

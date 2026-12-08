@@ -1,0 +1,672 @@
+// The admin panel: session, limits, tiers, terminals, settings, reports, backup.
+import { PIN_SALT } from '@caixa/domain/sync';
+import { beforeEach, describe, expect, it } from 'vitest';
+import {
+  PBKDF2_ITERATIONS,
+  hashPassword,
+  randomDigits,
+  randomToken,
+  sha256Hex,
+  verifyPassword,
+} from '../src/crypto';
+import type { D1Like } from '../src/d1';
+import {
+  ADMIN_PASSWORD,
+  CLOSING,
+  DAY,
+  T0,
+  cookieFrom,
+  makeApi,
+  movementOp,
+  openOp,
+  saleOp,
+  type Api,
+} from './harness';
+
+const MINUTE = 60_000;
+const STAGING = { ENVIRONMENT: 'staging', ALLOW_TEST_RESET: undefined };
+const ORIGIN = { Origin: 'https://caixa.test' };
+
+export function adminSuite(getDb: () => D1Like): void {
+  let api: Api;
+  beforeEach(async () => {
+    api = makeApi(getDb());
+    await api.reset();
+  });
+
+  describe('passwords and tokens', () => {
+    it('hashes with PBKDF2 and a random salt, and verifies', async () => {
+      const first = await hashPassword('uma senha comprida');
+      const second = await hashPassword('uma senha comprida');
+      expect(first).toMatch(
+        new RegExp(`^pbkdf2-sha256\\$${PBKDF2_ITERATIONS}\\$[\\w-]{22}\\$[\\w-]{43}$`),
+      );
+      expect(first).not.toBe(second);
+      expect(await verifyPassword('uma senha comprida', first)).toBe(true);
+      expect(await verifyPassword('uma senha comprids', first)).toBe(false);
+      expect(await verifyPassword('', first)).toBe(false);
+    });
+
+    it('refuses a stored hash that is malformed or too weak', async () => {
+      const weak = await hashPassword('abc', 1000);
+      expect(await verifyPassword('abc', weak)).toBe(false);
+      expect(await verifyPassword('abc', weak, 1000)).toBe(true);
+      for (const bad of [
+        '',
+        'abc',
+        'pbkdf2-sha256$x$y$z',
+        'md5$100000$aaaa$bbbb',
+        'pbkdf2-sha256$100000$$',
+      ]) {
+        expect(await verifyPassword('abc', bad)).toBe(false);
+      }
+    });
+
+    it('makes tokens and codes that do not repeat', async () => {
+      const tokens = new Set(Array.from({ length: 50 }, () => randomToken()));
+      expect(tokens.size).toBe(50);
+      expect([...tokens].every((token) => /^[\w-]{43}$/.test(token))).toBe(true);
+      const codes = Array.from({ length: 200 }, () => randomDigits(6));
+      expect(codes.every((code) => /^\d{6}$/.test(code))).toBe(true);
+      expect(new Set(codes).size).toBeGreaterThan(190);
+      expect(await sha256Hex('abc')).toBe(
+        'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
+      );
+    });
+  });
+
+  describe('session', () => {
+    it('logs in with the right password only, and the session ends', async () => {
+      const wrong = await api.call('POST', '/api/admin/login', {
+        body: { password: 'errada-errada' },
+      });
+      expect(wrong.status).toBe(401);
+      expect(wrong.body).toMatchObject({ error: 'wrong_password', attemptsLeft: 4 });
+      expect(wrong.headers.get('Set-Cookie')).toBeNull();
+
+      const cookie = await api.login();
+      expect((await api.call('GET', '/api/admin/me', { cookie })).status).toBe(200);
+      api.advance(11 * 60 * MINUTE);
+      expect((await api.call('GET', '/api/admin/me', { cookie })).status).toBe(200);
+      api.advance(2 * 60 * MINUTE);
+      expect((await api.call('GET', '/api/admin/me', { cookie })).status).toBe(401);
+    });
+
+    it('logging out ends the session on the server', async () => {
+      const cookie = await api.login();
+      const out = await api.call('POST', '/api/admin/logout', { cookie });
+      expect(out.status).toBe(200);
+      expect(out.headers.get('Set-Cookie')).toContain('Max-Age=0');
+      expect((await api.call('GET', '/api/admin/me', { cookie })).status).toBe(401);
+    });
+
+    it('stops answering after 5 wrong passwords from one address, for 15 minutes', async () => {
+      const attempt = (password: string, ip = '10.0.0.9') =>
+        api.call('POST', '/api/admin/login', {
+          body: { password },
+          headers: { 'CF-Connecting-IP': ip },
+        });
+      for (let i = 0; i < 5; i += 1) {
+        const result = await attempt('errada-errada');
+        expect(result.status).toBe(401);
+        expect(result.body.attemptsLeft).toBe(4 - i);
+      }
+      // even the right password is refused now
+      expect((await attempt(ADMIN_PASSWORD)).status).toBe(429);
+      // another address is not affected
+      expect((await attempt(ADMIN_PASSWORD, '10.0.0.10')).status).toBe(200);
+      api.advance(14 * MINUTE);
+      expect((await attempt(ADMIN_PASSWORD)).status).toBe(429);
+      api.advance(2 * MINUTE);
+      expect((await attempt(ADMIN_PASSWORD)).status).toBe(200);
+      const failed = await api.db
+        .prepare("SELECT COUNT(*) AS n FROM audit_log WHERE action = 'admin.login_failed'")
+        .first<{ n: number }>();
+      expect(failed?.n).toBe(5);
+    });
+
+    it('a successful login clears the wrong attempts of that address', async () => {
+      const attempt = (password: string) =>
+        api.call('POST', '/api/admin/login', {
+          body: { password },
+          headers: { 'CF-Connecting-IP': '10.0.0.9' },
+        });
+      for (let i = 0; i < 4; i += 1) await attempt('errada-errada');
+      expect((await attempt(ADMIN_PASSWORD)).status).toBe(200);
+      for (let i = 0; i < 4; i += 1) expect((await attempt('errada-errada')).status).toBe(401);
+      expect((await attempt(ADMIN_PASSWORD)).status).toBe(200);
+    });
+
+    it('says so when no password was ever set', async () => {
+      await api.db.prepare("DELETE FROM settings WHERE key = 'admin_password'").run();
+      const result = await api.call('POST', '/api/admin/login', {
+        body: { password: ADMIN_PASSWORD },
+      });
+      expect(result.status).toBe(503);
+      expect(result.body.error).toBe('admin_not_configured');
+    });
+
+    it('published: the cookie is __Host-, HttpOnly, Secure, SameSite=Strict, and the origin is checked', async () => {
+      const noOrigin = await api.call('POST', '/api/admin/login', {
+        body: { password: ADMIN_PASSWORD },
+        env: STAGING,
+      });
+      expect(noOrigin.status).toBe(403);
+      const foreign = await api.call('POST', '/api/admin/login', {
+        body: { password: ADMIN_PASSWORD },
+        env: STAGING,
+        headers: { Origin: 'https://evil.example' },
+      });
+      expect(foreign.status).toBe(403);
+
+      const ok = await api.call('POST', '/api/admin/login', {
+        body: { password: ADMIN_PASSWORD },
+        env: STAGING,
+        headers: ORIGIN,
+      });
+      expect(ok.status).toBe(200);
+      const setCookie = ok.headers.get('Set-Cookie') ?? '';
+      expect(setCookie).toMatch(/^__Host-caixa_admin=[\w-]{43};/);
+      expect(setCookie).toContain('HttpOnly');
+      expect(setCookie).toContain('Secure');
+      expect(setCookie).toContain('SameSite=Strict');
+      expect(setCookie).toContain('Path=/');
+      expect(setCookie).toContain('Max-Age=43200');
+      expect(setCookie).not.toContain('Domain');
+      // the token is not in the body
+      expect(JSON.stringify(ok.body)).not.toContain(setCookie.slice(19, 40));
+
+      const cookie = cookieFrom(ok);
+      expect((await api.call('GET', '/api/admin/tiers', { cookie, env: STAGING })).status).toBe(
+        200,
+      );
+      const body = { priceCents: 4000, colorKey: 'teal' };
+      expect(
+        (await api.call('POST', '/api/admin/tiers', { cookie, env: STAGING, body })).status,
+      ).toBe(403);
+      expect(
+        (
+          await api.call('POST', '/api/admin/tiers', {
+            cookie,
+            env: STAGING,
+            body,
+            headers: { Origin: 'https://evil.example' },
+          })
+        ).status,
+      ).toBe(403);
+      expect(
+        (
+          await api.call('POST', '/api/admin/tiers', {
+            cookie,
+            env: STAGING,
+            body,
+            headers: ORIGIN,
+          })
+        ).status,
+      ).toBe(201);
+      // the local cookie name is not accepted when published
+      expect(
+        (
+          await api.call('GET', '/api/admin/me', {
+            cookie: cookie.replace('__Host-', ''),
+            env: STAGING,
+          })
+        ).status,
+      ).toBe(401);
+    });
+
+    it('published: the test helpers do not exist', async () => {
+      const reset = await api.call('POST', '/api/test/reset', { body: {}, env: STAGING });
+      expect(reset.status).toBe(404);
+      expect(
+        (
+          await api.call('POST', '/api/test/reset', {
+            body: {},
+            env: { ENVIRONMENT: 'production' },
+          })
+        ).status,
+      ).toBe(404);
+      expect(
+        (
+          await api.call('POST', '/api/test/reset', {
+            body: {},
+            env: { ALLOW_TEST_RESET: undefined },
+          })
+        ).status,
+      ).toBe(404);
+      const health = await api.call('GET', '/api/health', {
+        env: STAGING,
+        headers: { 'x-test-now': '2030-01-01T00:00:00.000Z' },
+      });
+      expect(health.body).toEqual({ ok: true, serverTime: T0, environment: 'staging' });
+      // locally the header moves the clock (the e2e tests use a fixed date)
+      const local = await api.call('GET', '/api/health', {
+        headers: { 'x-test-now': '2030-01-01T00:00:00.000Z' },
+      });
+      expect(local.body.serverTime).toBe('2030-01-01T00:00:00.000Z');
+      // the admin password survived the refused resets
+      expect(
+        (await api.call('POST', '/api/admin/login', { body: { password: ADMIN_PASSWORD } })).status,
+      ).toBe(200);
+    });
+
+    it('changes the password and ends the other sessions', async () => {
+      const mine = await api.login();
+      const other = cookieFrom(
+        await api.call('POST', '/api/admin/login', { body: { password: ADMIN_PASSWORD } }),
+      );
+      const change = (currentPassword: string, newPassword: string) =>
+        api.call('POST', '/api/admin/password', {
+          cookie: mine,
+          body: { currentPassword, newPassword },
+        });
+      expect((await change('errada-errada', 'nova-senha-bem-grande')).status).toBe(401);
+      expect((await change(ADMIN_PASSWORD, 'curta')).status).toBe(400);
+      expect((await change(ADMIN_PASSWORD, 'nova-senha-bem-grande')).status).toBe(200);
+      expect((await api.call('GET', '/api/admin/me', { cookie: mine })).status).toBe(200);
+      expect((await api.call('GET', '/api/admin/me', { cookie: other })).status).toBe(401);
+      expect(
+        (await api.call('POST', '/api/admin/login', { body: { password: ADMIN_PASSWORD } })).status,
+      ).toBe(401);
+      expect(
+        (
+          await api.call('POST', '/api/admin/login', {
+            body: { password: 'nova-senha-bem-grande' },
+          })
+        ).status,
+      ).toBe(200);
+      const stored = await api.db
+        .prepare("SELECT value FROM settings WHERE key = 'admin_password'")
+        .first<{ value: string }>();
+      expect(stored?.value).toMatch(/^pbkdf2-sha256\$100000\$/);
+      expect(stored?.value).not.toContain('nova-senha');
+    });
+  });
+
+  describe('price tiers', () => {
+    it('starts with the five official tiers', async () => {
+      const cookie = await api.login();
+      const { body } = await api.call('GET', '/api/admin/tiers', { cookie });
+      expect(
+        body.tiers.map(
+          (t: {
+            code: string;
+            priceCents: number;
+            colorKey: string;
+            label: string;
+            isExample: boolean;
+            active: boolean;
+          }) => [t.code, t.priceCents, t.colorKey, t.label, t.isExample, t.active],
+        ),
+      ).toEqual([
+        ['BZ001', 500, 'blue', 'R$ 5', false, true],
+        ['BZ002', 1000, 'red', 'R$ 10', false, true],
+        ['BZ003', 1500, 'green', 'R$ 15', false, true],
+        ['BZ004', 2000, 'purple', 'R$ 20', false, true],
+        ['BZ005', 3000, 'orange', 'R$ 30', false, true],
+      ]);
+    });
+
+    it('creates the next code and never reuses one, even of a tier switched off', async () => {
+      const cookie = await api.login();
+      const create = (body: object) => api.call('POST', '/api/admin/tiers', { cookie, body });
+      const sixth = await create({ priceCents: 4000, colorKey: 'teal' });
+      expect(sixth.status).toBe(201);
+      expect(sixth.body.tier).toMatchObject({
+        id: 'tier-bz006',
+        code: 'BZ006',
+        label: 'R$ 40',
+        priceCents: 4000,
+        sortOrder: 6,
+      });
+      const off = await api.call('PATCH', '/api/admin/tiers/tier-bz006', {
+        cookie,
+        body: { active: false },
+      });
+      expect(off.body.tier.active).toBe(false);
+      const seventh = await create({ priceCents: 250, label: 'Miudezas', colorKey: 'pink' });
+      expect(seventh.body.tier).toMatchObject({
+        code: 'BZ007',
+        label: 'Miudezas',
+        priceCents: 250,
+      });
+
+      expect((await create({ priceCents: 0, colorKey: 'teal' })).status).toBe(400);
+      expect((await create({ priceCents: 10.5, colorKey: 'teal' })).status).toBe(400);
+      expect((await create({ priceCents: 1000, colorKey: 'rainbow' })).status).toBe(400);
+      expect((await create({ priceCents: 1000 })).status).toBe(400);
+    });
+
+    it('changes price, label and colour but never the code, and logs who changed what', async () => {
+      const cookie = await api.login();
+      const patch = (id: string, body: object) =>
+        api.call('PATCH', `/api/admin/tiers/${id}`, { cookie, body });
+      const repriced = await patch('tier-bz001', { priceCents: 600, code: 'BZ999' });
+      expect(repriced.body.tier).toMatchObject({ code: 'BZ001', priceCents: 600, label: 'R$ 6' });
+      const named = await patch('tier-bz001', { label: 'Camisetas' });
+      expect(named.body.tier).toMatchObject({ label: 'Camisetas', priceCents: 600 });
+      // a written label survives a price change
+      expect((await patch('tier-bz001', { priceCents: 700 })).body.tier.label).toBe('Camisetas');
+      expect((await patch('tier-bz001', { priceCents: -5 })).status).toBe(400);
+      expect((await patch('tier-nope', { priceCents: 700 })).status).toBe(404);
+      const log = await api.db
+        .prepare("SELECT detail FROM audit_log WHERE action = 'tier.updated' ORDER BY id")
+        .all<{ detail: string }>();
+      expect(log.results).toHaveLength(3);
+      expect(JSON.parse(log.results[0]?.detail ?? '{}')).toMatchObject({
+        code: 'BZ001',
+        priceCents: { from: 500, to: 600 },
+      });
+    });
+  });
+
+  describe('terminals and settings', () => {
+    it('lists, renames and switches terminals off; a code is never given twice', async () => {
+      const cookie = await api.login();
+      const a = await api.pair('Caixa 1');
+      await api.pair('Caixa 2');
+      const renamed = await api.call('PATCH', `/api/admin/terminals/${a.terminal.id}`, {
+        cookie,
+        body: { name: '  Caixa   da frente ' },
+      });
+      expect(renamed.body.terminal).toMatchObject({
+        name: 'Caixa da frente',
+        shortCode: 'A',
+        active: true,
+      });
+      await api.call('PATCH', `/api/admin/terminals/${a.terminal.id}`, {
+        cookie,
+        body: { active: false },
+      });
+      const third = await api.pair('Caixa 3');
+      expect(third.terminal.shortCode).toBe('C');
+      const { body } = await api.call('GET', '/api/admin/terminals', { cookie });
+      expect(
+        body.terminals.map((t: { shortCode: string; name: string; active: boolean }) => [
+          t.shortCode,
+          t.name,
+          t.active,
+        ]),
+      ).toEqual([
+        ['A', 'Caixa da frente', false],
+        ['B', 'Caixa 2', true],
+        ['C', 'Caixa 3', true],
+      ]);
+      expect(JSON.stringify(body)).not.toMatch(/token/i);
+      expect(
+        (await api.call('PATCH', '/api/admin/terminals/nope', { cookie, body: { active: false } }))
+          .status,
+      ).toBe(404);
+      // the rename reaches the other terminals
+      const pulled = (await api.pull(third.token)).body;
+      expect(pulled.config.terminals[0]).toMatchObject({ name: 'Caixa da frente', active: false });
+    });
+
+    it('keeps the PIN as a hash and sends the settings to the terminals', async () => {
+      const cookie = await api.login();
+      const { token } = await api.pair('Caixa 1');
+      const cursor = (await api.pull(token)).body.cursor;
+      const saved = await api.call('PUT', '/api/admin/settings', {
+        cookie,
+        body: {
+          pin: '4321',
+          contacts: { whatsapp: '(11) 90000-0000', facebook: 'Bazar', instagram: 'bazar' },
+          tagWidthMm: 50,
+        },
+      });
+      expect(saved.status).toBe(200);
+      expect(saved.body.settings).toEqual({
+        pinHash: await sha256Hex(`${PIN_SALT}4321`),
+        contacts: { whatsapp: '(11) 90000-0000', facebook: 'Bazar', instagram: 'bazar' },
+        tagWidthMm: 50,
+        tagHeightMm: 84.9,
+      });
+      expect((await api.pull(token, cursor)).body.config.settings).toEqual(saved.body.settings);
+      expect(
+        (await api.call('PUT', '/api/admin/settings', { cookie, body: { pin: '12' } })).status,
+      ).toBe(400);
+      const log = await api.db
+        .prepare("SELECT detail FROM audit_log WHERE action = 'settings.updated'")
+        .first<{ detail: string }>();
+      expect(log?.detail).toBe('{"changed":["pin","contacts","tagSize"]}');
+      // nothing to change: nothing written, nothing sent again
+      const after = (await api.pull(token, cursor)).body.cursor;
+      await api.call('PUT', '/api/admin/settings', { cookie, body: {} });
+      expect((await api.pull(token, after)).body.config).toBeNull();
+    });
+  });
+
+  describe('reports', () => {
+    async function twoMonths() {
+      const cookie = await api.login();
+      const { token } = await api.pair('Caixa 1');
+      const days = [
+        // November: R$ 100,00
+        { id: 'day-2026-11-28', sales: [{ prices: [10_000], method: 'pix' as const }] },
+        // December
+        {
+          id: 'day-2026-12-01',
+          sales: [
+            { prices: [1000, 1000], method: 'cash' as const },
+            { prices: [3000], method: 'debit' as const },
+          ],
+        },
+        { id: 'day-2026-12-05', sales: [{ prices: [2000], method: 'credit' as const }] },
+        { id: DAY, sales: [{ prices: [500], method: 'cash' as const }] },
+      ];
+      for (const day of days) {
+        await api.push(token, [
+          openOp({ dayId: day.id }),
+          ...day.sales.map((sale, index) => saleOp({ dayId: day.id, number: index + 1, ...sale })),
+        ]);
+      }
+      await api.push(token, [movementOp('withdrawal', 1500, { dayId: 'day-2026-12-01' })]);
+      const close = (id: string, countedCashCents: number | null) =>
+        api.call('POST', `/api/days/${id}/close`, {
+          cookie,
+          body: { ...CLOSING, countedCashCents, closedBy: 'Coordenação' },
+        });
+      expect((await close('day-2026-11-28', 10_000)).status).toBe(200);
+      expect((await close('day-2026-12-01', 10_300)).status).toBe(200);
+      expect((await close('day-2026-12-05', null)).status).toBe(200);
+      return { cookie, token };
+    }
+
+    it('builds the month day by day, with the previous month to compare', async () => {
+      const { cookie } = await twoMonths();
+      const { status, body } = await api.call('GET', '/api/admin/month?month=2026-12', { cookie });
+      expect(status).toBe(200);
+      expect(body.report.title).toContain('dezembro de 2026');
+      expect(
+        body.report.rows.map(
+          (row: {
+            date: string;
+            weekday: string;
+            salesCount: number;
+            totalCents: number;
+            cashDifferenceCents: number | null;
+            closed: boolean;
+          }) => [
+            row.date,
+            row.weekday,
+            row.salesCount,
+            row.totalCents,
+            row.cashDifferenceCents,
+            row.closed,
+          ],
+        ),
+      ).toEqual([
+        // expected 100,00 + 20,00 - 15,00 = 105,00; counted 103,00
+        ['01/12/2026', 'terça-feira', 2, 5000, -200, true],
+        ['05/12/2026', 'sábado', 1, 2000, null, true],
+        ['15/12/2026', 'terça-feira', 1, 500, null, false],
+      ]);
+      expect(body.report.totals).toMatchObject({
+        salesCount: 4,
+        itemsCount: 5,
+        cashCents: 2500,
+        debitCents: 3000,
+        creditCents: 2000,
+        pixCents: 0,
+        totalCents: 7500,
+        cashDifferenceCents: -200,
+      });
+      expect(body.report).toMatchObject({
+        daysOpen: 3,
+        previousMonthTotalCents: 10_000,
+        changeFromPreviousPct: -25,
+      });
+      expect(body.report.rows[0].notes).toContain('Sangria R$ 15,00');
+      expect(body.report.rows[1].notes).toContain('Gaveta não contada');
+      expect(body.report.rows[2].notes).toContain('Dia ainda não fechado');
+      expect(body.days).toHaveLength(3);
+      expect(body.days[0].day.closedByTerminalId).toBeNull();
+
+      const november = (await api.call('GET', '/api/admin/month?month=2026-11', { cookie })).body
+        .report;
+      expect(november).toMatchObject({
+        daysOpen: 1,
+        previousMonthTotalCents: null,
+        changeFromPreviousPct: null,
+      });
+      expect(november.totals.totalCents).toBe(10_000);
+      const empty = (await api.call('GET', '/api/admin/month?month=2027-01', { cookie })).body
+        .report;
+      expect(empty).toMatchObject({ daysOpen: 0, rows: [], previousMonthTotalCents: 7500 });
+      expect((await api.call('GET', '/api/admin/month?month=2026-13', { cookie })).status).toBe(
+        400,
+      );
+      expect((await api.call('GET', '/api/admin/month', { cookie })).status).toBe(400);
+    });
+
+    it('the stored summary of a closed day is the same as a fresh computation', async () => {
+      const { cookie } = await twoMonths();
+      const cached = (await api.call('GET', '/api/admin/month?month=2026-12', { cookie })).body;
+      const stored = await api.db
+        .prepare('SELECT COUNT(*) AS n FROM cash_days WHERE closing_summary IS NOT NULL')
+        .first<{ n: number }>();
+      expect(stored?.n).toBe(3);
+      await api.db.prepare('UPDATE cash_days SET closing_summary = NULL').run();
+      const fresh = (await api.call('GET', '/api/admin/month?month=2026-12', { cookie })).body;
+      expect(fresh.report).toEqual(cached.report);
+      expect(fresh.days).toEqual(cached.days);
+    });
+
+    it('shows today, the terminals and the days forgotten open', async () => {
+      const { cookie, token } = await twoMonths();
+      await api.push(token, [
+        openOp({ dayId: 'day-2026-12-12' }),
+        saleOp({ dayId: 'day-2026-12-12', prices: [800] }),
+      ]);
+      const { body } = await api.call('GET', '/api/admin/today', { cookie });
+      expect(body.todayId).toBe(DAY);
+      expect(body.today.day).toMatchObject({ id: DAY, closedAt: null });
+      expect(body.today.summary).toMatchObject({ salesCount: 1, grossCents: 500 });
+      expect(
+        body.forgotten.map((entry: { day: { id: string }; summary: { grossCents: number } }) => [
+          entry.day.id,
+          entry.summary.grossCents,
+        ]),
+      ).toEqual([['day-2026-12-12', 800]]);
+      expect(body.terminals).toEqual([
+        {
+          terminalId: expect.any(String),
+          name: 'Caixa 1',
+          shortCode: 'A',
+          lastSeenAt: T0,
+          pendingCount: 0,
+          leftAt: null,
+          active: true,
+        },
+      ]);
+      // a day with nothing yet
+      api.advance(24 * 60 * MINUTE);
+      expect((await api.call('GET', '/api/admin/today', { cookie })).status).toBe(401);
+      const again = cookieFrom(
+        await api.call('POST', '/api/admin/login', { body: { password: ADMIN_PASSWORD } }),
+      );
+      const tomorrow = (await api.call('GET', '/api/admin/today', { cookie: again })).body;
+      expect(tomorrow.todayId).toBe('day-2026-12-16');
+      expect(tomorrow.today).toBeNull();
+      expect(tomorrow.forgotten).toHaveLength(2);
+    });
+
+    it('shows everything of one day', async () => {
+      const { cookie } = await twoMonths();
+      const { status, body } = await api.call('GET', '/api/admin/days/day-2026-12-01', { cookie });
+      expect(status).toBe(200);
+      expect(body.day).toMatchObject({ closedBy: 'Coordenação', countedCashCents: 10_300 });
+      expect(body.sales).toHaveLength(2);
+      expect(body.sales[0].items).toHaveLength(2);
+      expect(body.sales[0].payments[0]).toMatchObject({ method: 'cash', amountCents: 2000 });
+      expect(body.movements).toHaveLength(1);
+      expect(body.summary.cash).toMatchObject({ expectedCents: 10_500, differenceCents: -200 });
+      expect((await api.call('GET', '/api/admin/days/day-2026-12-02', { cookie })).status).toBe(
+        404,
+      );
+      expect((await api.call('GET', '/api/admin/days/nope', { cookie })).status).toBe(400);
+    });
+
+    it('the backup has every day and no secret', async () => {
+      const { cookie, token } = await twoMonths();
+      await api.call('PUT', '/api/admin/settings', { cookie, body: { pin: '4321' } });
+      const { status, body } = await api.call('GET', '/api/admin/backup', { cookie });
+      expect(status).toBe(200);
+      expect(body).toMatchObject({
+        app: 'caixa-bazar',
+        kind: 'server',
+        environment: 'local',
+        exportedAt: T0,
+      });
+      expect(body.days.map((day: { id: string }) => day.id)).toEqual([
+        'day-2026-11-28',
+        'day-2026-12-01',
+        'day-2026-12-05',
+        DAY,
+      ]);
+      expect(body.tiers).toHaveLength(5);
+      expect(body.terminals).toHaveLength(1);
+      const text = JSON.stringify(body);
+      const secrets = await api.db
+        .prepare(
+          "SELECT token_hash FROM terminals UNION ALL SELECT value FROM settings WHERE key = 'admin_password' UNION ALL SELECT token_hash FROM admin_sessions",
+        )
+        .all<{ token_hash: string }>();
+      expect(secrets.results.length).toBeGreaterThanOrEqual(3);
+      for (const row of secrets.results) expect(text).not.toContain(row.token_hash);
+      expect(text).not.toContain(token);
+      expect(text).not.toContain('pbkdf2');
+    });
+
+    it('lists the audit log, newest first, in pages', async () => {
+      const { cookie } = await twoMonths();
+      const first = (await api.call('GET', '/api/admin/audit?limit=3', { cookie })).body;
+      expect(first.entries).toHaveLength(3);
+      expect(first.entries[0].action).toBe('day.closed');
+      expect(first.entries[0].detail).toMatchObject({
+        dayId: 'day-2026-12-05',
+        closedBy: 'Coordenação',
+      });
+      expect(first.entries[0].actor).toBe('admin');
+      const second = (
+        await api.call('GET', `/api/admin/audit?limit=3&before=${first.nextBefore}`, { cookie })
+      ).body;
+      expect(second.entries[0].id).toBeLessThan(first.entries[2].id);
+      const actions = new Set<string>();
+      let before: number | null = Number.MAX_SAFE_INTEGER;
+      while (before !== null) {
+        const page: { entries: { action: string }[]; nextBefore: number | null } = (
+          await api.call('GET', `/api/admin/audit?limit=200&before=${before}`, { cookie })
+        ).body;
+        for (const entry of page.entries) actions.add(entry.action);
+        before = page.nextBefore;
+      }
+      expect([...actions].sort()).toEqual([
+        'admin.login',
+        'day.closed',
+        'pairing_code.created',
+        'terminal.paired',
+      ]);
+    });
+  });
+}
