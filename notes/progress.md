@@ -298,3 +298,26 @@
   setas da prévia com 40 px de largura, também na tela Etiquetas.
 - Não testado: impressão em gráfica de verdade e leitura com o leitor do bazar. Depende da prova impressa.
 - Verificação: typecheck, lint, 624 testes (319 domínio + 109 API + 196 app), build, 35 e2e e 10 sequências de capturas.
+
+## F2-M8 — Ajustes da fase 1 (concluído)
+
+- **Leitor lento:** filtro aceita até cerca de 60 ms entre teclas, com `isTierCode` como primeiro critério. Testes com
+  os tempos das teclas fixados (`scanGuard.test.ts`) e no navegador (etiqueta a 37, 45 e 53 ms; código de produto a
+  55 ms, com a janela de pagamento aberta).
+- **README, "Configurar o leitor":** passo a passo genérico (teclado EUA, Enter, atraso 0) e teste.
+- **Nuvem como backup:** mensagem com a última sincronização em Configurações → Cópia e planilhas; lembrete de cópia
+  só quando o computador está há mais de uma semana sem nuvem e sem cópia.
+- **`docs/compras.md`:** lista mínima, com características e sem marcas nem preços.
+- **Desempenho medido** (versão de produção, dia com 300 vendas já gravadas, Chromium do Playwright, máquina de
+  desenvolvimento; `desempenho.spec.ts` repete a medição e falha se passar do limite):
+
+  | Medida                       | Normal | CPU 4× mais lenta | Limite  |
+  | ---------------------------- | ------ | ----------------- | ------- |
+  | Abrir o caixa (já instalado) | 88 ms  | 243 ms            | 2000 ms |
+  | Leitura → peça na tela       | 6,5 ms | 21 ms             | 100 ms  |
+  | F4 → janela de pagamento     | 7,5 ms | 19 ms             | 300 ms  |
+  | Finalizar → venda gravada    | 19 ms  | 116 ms            | 200 ms  |
+  | Abrir a lista de vendas      | 157 ms | 546 ms            | 2000 ms |
+
+- Verificação: typecheck, lint, 641 testes (319 domínio + 109 API + 213 app), build, 36 e2e e 10 sequências de capturas.
+  A medição da tabela variou nas repetições (finalizar com CPU 4× mais lenta: 50 a 116 ms), sempre dentro do limite.

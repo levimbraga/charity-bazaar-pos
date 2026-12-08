@@ -497,3 +497,18 @@ Versões: Hono 4.13.24, Wrangler 4.171.1 (workerd 1.20261203), `@cloudflare/vite
 - **Só para testes:** `mupdf` 1.28.6 (desenha o PDF) e `@zxing/library` 0.23.0 (lê o código). A `mupdf` é AGPL: usada
   só nos testes, não vai no aplicativo. Se isso incomodar, `pdfjs-dist` faz o mesmo papel.
 - **Contatos e medida ficam em "Tags", não em "Configurações"**, ao lado da prévia que eles mudam.
+
+## Ajustes da fase 1 (F2-M8)
+
+- **O que é uma leitura, em ordem de certeza** (`scanGuard.ts`): 1. etiqueta do bazar (`isTierCode`) em qualquer
+  velocidade até 300 ms por tecla; 2. qualquer sequência de 3 ou mais teclas a até 35 ms; 3. sequência de 8 ou mais
+  teclas com média de até 65 ms (`SCAN_GAP_MS`, "~60 ms" com folga).
+- **Por que não aplicar 60 ms a tudo:** uma pessoa com pressa pode digitar "100" e Enter nessa velocidade, e o valor
+  sumiria do campo. Com 8 teclas não há confusão: é mais longo que qualquer valor.
+- **Média, não tecla a tecla:** uma tecla pode atrasar em computador ocupado; só uma pausa acima de 100 ms separa
+  dois textos.
+- **Atalhos de uma tecla (1 a 4) esperam 75 ms** (eram 45) para ter certeza de que não é o começo de um código. Não se
+  percebe.
+- **A nuvem é o backup enquanto o computador fala com ela.** Configurações mostra "Os dados estão guardados na nuvem
+  (última sincronização: …)", ou quantos registros faltam enviar. O lembrete de fazer cópia só aparece quando as
+  duas coisas são verdade: mais de 7 dias sem nuvem e mais de 7 dias sem cópia.

@@ -33,14 +33,15 @@
   some em P&B; o valor e o código continuam)? Conferir a régua de 100 mm da folha de teste.
 - **Campo de data** em Configurações → Backup apareceu como mês/dia nos screenshots automáticos; é esperado que no
   Chrome em português apareça dia/mês. Conferir.
-- **Computador lento:** os tempos foram medidos na máquina de desenvolvimento (folga de 5 a 10 vezes).
+- **Computador lento:** medido com o processador 4 vezes mais lento (ver `notes/progress.md`, F2-M8). Falta medir no
+  computador de verdade do bazar.
 
 ### Achados dos revisores que ficaram sem correção (de propósito)
 
-- **Código só de números lido por leitor lento** (mais de 35 ms entre teclas) com uma janela aberta não é
-  reconhecido como leitura: os números entram no campo com o cursor e os atalhos 1–4 podem agir. Etiquetas do bazar
-  estão protegidas; códigos numéricos com 5 ou mais dígitos são recusados como valor (passam do máximo). Solução se
-  aparecer na prática: configurar o leitor para atraso 0.
+- **Código curto (até 7 caracteres) que não é do bazar, lido por leitor lento** (mais de 35 ms entre teclas) com uma
+  janela aberta, não é reconhecido como leitura: nessa velocidade ele se confunde com uma pessoa digitando um valor.
+  Etiquetas do bazar e códigos de produto (8 números ou mais, até cerca de 60 ms) estão protegidos. Solução se aparecer
+  na prática: configurar o leitor para atraso 0.
 - **Leitura na tela do PIN** digita os números do código no PIN (inofensivo: PIN errado).
 - **Índice único `[sessionId+number]`** não foi criado; a proteção contra número de venda repetido é a transação
   mais a exclusividade do finalizar. Entraria numa versão 2 do schema.

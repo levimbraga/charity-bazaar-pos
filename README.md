@@ -140,26 +140,43 @@ Cuidados:
 
 ## 8. Leitor de código de barras
 
-Qualquer leitor USB do tipo "teclado" serve (ele digita o código e aperta Enter).
+Qualquer leitor USB do tipo "teclado" que leia Code 128 serve: ele digita o código e aperta Enter. O que exigir na
+compra está em [`docs/compras.md`](docs/compras.md).
 
-1. **Teste no Bloco de Notas:** abra o Bloco de Notas e leia uma etiqueta. Tem que aparecer algo como `BZ003` e o
-   cursor tem que pular para a linha de baixo. Se não pular, o leitor não está mandando Enter: configure o sufixo
-   "Enter" (ou "CR") com os códigos do manual do leitor.
-2. **Letras trocadas ou símbolos estranhos:** o leitor está configurado para outro teclado. Os códigos do bazar usam
-   **só letras de A a Z sem acento e números** justamente para funcionar em qualquer configuração de teclado
-   (brasileiro ABNT2 ou americano). Se ainda assim vier errado, leia no manual do leitor o código de "idioma do
-   teclado" correspondente ao teclado do computador.
-3. **Maiúsculas e minúsculas não importam:** `bz003` e `BZ003` são a mesma coisa (Caps Lock ligado não atrapalha).
-4. No aplicativo não é preciso clicar em nada antes de ler: a leitura é reconhecida pela velocidade das teclas,
-   mesmo com uma janela aberta. Uma leitura feita com a janela de pagamento aberta é ignorada, de propósito, para
-   não virar "valor recebido". Fora da tela Vender, a leitura só mostra o aviso "Para ler etiquetas, volte para a
-   tela Vender".
-5. **Leitor lento:** alguns leitores esperam 40 a 50 ms entre uma letra e outra. Na tela Vender isso não muda nada.
-   Com uma janela aberta, as etiquetas do bazar (`BZ` + 3 números) continuam sendo reconhecidas e ignoradas mesmo
-   nessa velocidade; códigos de barras de outros produtos (só números) lidos devagar podem ser digitados no campo
-   que estiver com o cursor. Se o manual do leitor tiver a opção "inter-character delay", deixe em 0.
-6. Uma tecla apertada sem querer antes da leitura (ex.: `5BZ003`) não atrapalha: a etiqueta é reconhecida.
-7. Etiqueta amassada ou que não lê: use os botões coloridos com o valor, ou "Valor avulso".
+### Configurar o leitor
+
+O leitor se configura **lendo códigos especiais do manual dele**. Faça isto uma vez em cada leitor, antes do bazar:
+
+1. **Ligue** o leitor na entrada USB e espere o bipe.
+2. Procure no manual e leia, nesta ordem (os nomes mudam de um modelo para outro):
+
+   | O que ajustar                 | Como costuma aparecer no manual                      | Valor certo                  |
+   | ----------------------------- | ---------------------------------------------------- | ---------------------------- |
+   | Voltar ao padrão de fábrica   | "Factory default", "Restaurar padrão"                | Ler uma vez, no começo       |
+   | Modo de ligação               | "USB HID", "USB keyboard", "Teclado USB"             | Teclado                      |
+   | Idioma do teclado             | "Keyboard layout", "Country", "Language"             | **EUA** ("US", "English")    |
+   | O que mandar depois do código | "Suffix", "Terminator", "Add CR", "Sufixo"           | **Enter** ("CR")             |
+   | Espera entre as letras        | "Inter-character delay", "Keystroke delay", "Atraso" | **0** (nenhum)               |
+   | Code 128                      | "Enable Code 128"                                    | Ligado (quase sempre já vem) |
+
+3. **Teste no Bloco de Notas:** leia uma etiqueta. Tem que aparecer algo como `BZ003` e o cursor tem que pular para a
+   linha de baixo. Não pulou: falta o Enter. Letras trocadas: o idioma do teclado está errado.
+4. **Teste no caixa:** na tela Vender, leia três etiquetas seguidas. As três peças têm que aparecer.
+
+Perdeu o manual? Procure na internet o modelo escrito embaixo do leitor, com a palavra "manual".
+
+### Como o caixa trata a leitura
+
+- Os códigos do bazar usam **só letras de A a Z sem acento e números**, que saem iguais no teclado brasileiro e no
+  americano. Maiúsculas e minúsculas não importam (Caps Lock ligado não atrapalha).
+- Não é preciso clicar em nada antes de ler. Uma leitura feita com uma janela aberta (pagamento, por exemplo) é
+  ignorada de propósito, para não virar "valor recebido". Fora da tela Vender aparece "Para ler etiquetas, volte para a
+  tela Vender".
+- **Leitor lento:** as etiquetas do bazar são reconhecidas em qualquer velocidade até 0,3 s por letra. Códigos de outros
+  produtos (8 números ou mais) são reconhecidos até cerca de 60 ms por número. Os limites estão no começo de
+  `apps/web/src/lib/scanGuard.ts`.
+- Uma tecla apertada sem querer antes da leitura (ex.: `5BZ003`) não atrapalha.
+- Etiqueta amassada ou que não lê: use os botões coloridos com o valor, ou "Valor avulso".
 
 ## 9. Etiquetas
 
