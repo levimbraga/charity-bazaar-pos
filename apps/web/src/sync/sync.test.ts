@@ -5,7 +5,13 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { addTier, emptyCart } from '@caixa/domain/cart';
 import { SessionClosedError } from '@caixa/domain/errors';
 import { addPayment } from '@caixa/domain/payment';
-import { PULL_MAX_ROWS, PUSH_MAX_OPS, SALE_HOLD_MS, type PullResponse } from '@caixa/domain/sync';
+import {
+  PULL_MAX_ROWS,
+  PUSH_FIRST_OPS,
+  PUSH_MAX_OPS,
+  SALE_HOLD_MS,
+  type PullResponse,
+} from '@caixa/domain/sync';
 import { DAY_ID, T0 } from '@caixa/domain/test/factories';
 import type { Cart } from '@caixa/domain/types';
 import { getDayView, joinDay, openDay } from '../db/repo/cashDaysRepo';
@@ -325,14 +331,16 @@ describe('one terminal', () => {
   it('sends a long queue in batches', async () => {
     await newTerminal('Caixa 1');
     await openDay({ operatorName: 'Maria', openingFloatCents: 0 }, now);
-    for (let index = 0; index < PUSH_MAX_OPS + 20; index += 1) await sell('pix', 'BZ001');
+    for (let index = 0; index < PUSH_MAX_OPS + 10; index += 1) await sell('pix', 'BZ001');
     tick(SALE_HOLD_MS);
     const before = server.requests;
     await syncOnce(deps);
     expect(await pendingCount()).toBe(0);
-    const pulls = Math.ceil((PUSH_MAX_OPS + 20) / PULL_MAX_ROWS);
-    expect(server.requests - before).toBe(2 + pulls); // two pushes and the pages of the pull
-    expect((await getDayView(DAY_ID))!.summary.salesCount).toBe(PUSH_MAX_OPS + 20);
+    const pulls = Math.ceil((PUSH_MAX_OPS + 10) / PULL_MAX_ROWS);
+    // A small one first (the server may be cold), then the full ones.
+    const pushes = 1 + Math.ceil((PUSH_MAX_OPS + 10 - PUSH_FIRST_OPS) / PUSH_MAX_OPS);
+    expect(server.requests - before).toBe(pushes + pulls);
+    expect((await getDayView(DAY_ID))!.summary.salesCount).toBe(PUSH_MAX_OPS + 10);
   });
 
   it('when the server chokes on one operation it is found, retried and set aside; the others go', async () => {

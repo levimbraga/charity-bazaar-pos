@@ -2,6 +2,7 @@
 // changed. Pure logic over the local database and the API: no timers, no
 // browser events (those live in engine.ts), so tests can drive it step by step.
 import {
+  PUSH_FIRST_OPS,
   PUSH_MAX_OPS,
   recordsFromBundle,
   type PullResponse,
@@ -137,7 +138,8 @@ async function serverIsHealthy(identity: Identity, deps: SyncDeps): Promise<bool
 }
 
 async function pushAll(identity: Identity, deps: SyncDeps): Promise<void> {
-  let size = PUSH_MAX_OPS;
+  let size = PUSH_FIRST_OPS;
+  let refused = false;
   for (;;) {
     const batch = await readyBatch(deps.now(), size);
     if (batch.length === 0) return;
@@ -151,6 +153,7 @@ async function pushAll(identity: Identity, deps: SyncDeps): Promise<void> {
       });
     } catch (error) {
       if (mayBeTheBatch(error)) {
+        refused = true;
         // Find the operation the server chokes on: send half as many, down to one.
         if (batch.length > 1) {
           size = Math.max(1, Math.floor(batch.length / 2));
@@ -173,6 +176,8 @@ async function pushAll(identity: Identity, deps: SyncDeps): Promise<void> {
     deps.onServerTime?.(response.serverTime);
     const done = await applyPushResults(batch, response.results, response.serverTime);
     if (done === 0) throw new Error('The server answered none of the operations sent');
+    // Once it choked on a batch, the rest of this round goes in small ones.
+    if (!refused) size = PUSH_MAX_OPS;
   }
 }
 

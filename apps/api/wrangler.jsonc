@@ -42,7 +42,7 @@
         {
           "binding": "DB",
           "database_name": "caixa-bazar-staging",
-          "database_id": "PREENCHER-COM-O-ID-DO-BANCO-DE-STAGING",
+          "database_id": "<your-staging-d1-database-id>",
           "migrations_dir": "migrations",
         },
       ],

@@ -594,7 +594,8 @@ export function syncSuite(getDb: () => D1Like): void {
     it('pages a long history without losing or repeating a sale', async () => {
       const { token } = await api.pair('Caixa 1');
       await api.push(token, [openOp()]);
-      const total = PULL_MAX_ROWS * 2 + 50;
+      const pushes = 8;
+      const total = pushes * PUSH_MAX_OPS;
       const sent: string[] = [];
       for (let start = 0; start < total; start += PUSH_MAX_OPS) {
         const ops = Array.from({ length: PUSH_MAX_OPS }, (_, i) =>
@@ -622,7 +623,8 @@ export function syncSuite(getDb: () => D1Like): void {
         if (!page.hasMore) break;
         expect(pages).toBeLessThan(10);
       }
-      expect(pages).toBe(3);
+      // a page holds whole pushes only
+      expect(pages).toBe(Math.ceil(pushes / Math.floor(PULL_MAX_ROWS / PUSH_MAX_OPS)));
       expect(received).toHaveLength(total);
       expect(new Set(received)).toEqual(new Set(sent));
     });

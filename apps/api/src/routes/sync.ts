@@ -569,7 +569,7 @@ sync.get('/pull', async (c) => {
 
   // A full page stops just before the sequence number of the first row left
   // out, so rows written together (same number) are never split between pages.
-  // A push writes at most 50 rows with one number, far less than a page.
+  // A push writes at most 20 rows with one number (PUSH_MAX_OPS), less than a page.
   let cursor = upTo;
   const overflowSale = saleRows[PULL_MAX_ROWS];
   if (overflowSale) cursor = Math.min(cursor, overflowSale.server_seq - 1);

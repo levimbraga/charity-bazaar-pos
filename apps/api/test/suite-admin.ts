@@ -2,6 +2,7 @@
 import { summarizeDay } from '@caixa/domain/closing';
 import {
   PIN_SALT,
+  PUSH_MAX_OPS,
   recordsFromBundle,
   type PullResponse,
   type SaleBundle,
@@ -735,7 +736,8 @@ export function adminSuite(getDb: () => D1Like): void {
       const methods = ['cash', 'debit', 'credit', 'pix'] as const;
       const batch = (terminal: { token: string }, start: number) => {
         const ops: SyncOp[] = [];
-        for (let i = 0; i < 15; i += 1) {
+        // at most 9 sales, 9 cancellations and 1 movement: one push
+        for (let i = 0; i < 9; i += 1) {
           const prices = Array.from({ length: 1 + random(4) }, () => 500 * (1 + random(6)));
           const total = prices.reduce((sum, price) => sum + price, 0);
           const sale = saleOp({
@@ -750,7 +752,9 @@ export function adminSuite(getDb: () => D1Like): void {
         ops.push(movementOp(random(2) === 0 ? 'withdrawal' : 'deposit', 100 * (1 + random(30))));
         return api.push(terminal.token, ops);
       };
-      for (const terminal of terminals) await batch(terminal, 1);
+      for (const start of [1, 10, 19]) {
+        for (const terminal of terminals) await batch(terminal, start);
+      }
       const closed = await api.call('POST', `/api/days/${DAY}/close`, {
         cookie,
         body: {
@@ -864,10 +868,10 @@ export function adminSuite(getDb: () => D1Like): void {
       const { token } = await api.pair('Caixa 1');
       await api.push(token, [openOp()]);
       const sent: string[] = [];
-      for (let batch = 0; batch < 5; batch += 1) {
-        const ops = Array.from({ length: 50 }, (_, index) =>
+      for (let batch = 0; batch < 13; batch += 1) {
+        const ops = Array.from({ length: PUSH_MAX_OPS }, (_, index) =>
           // the same instant for many sales: the id decides the order
-          saleOp({ number: batch * 50 + index + 1, createdAt: T0 }),
+          saleOp({ number: batch * PUSH_MAX_OPS + index + 1, createdAt: T0 }),
         );
         sent.push(...ops.map((op) => op.sale.id));
         await api.push(token, ops);
@@ -885,7 +889,7 @@ export function adminSuite(getDb: () => D1Like): void {
         const last = body.sales.at(-1).sale;
         query = `?afterAt=${last.createdAt}&afterId=${last.id}`;
       }
-      expect(received).toHaveLength(250);
+      expect(received).toHaveLength(13 * PUSH_MAX_OPS);
       expect(new Set(received)).toEqual(new Set(sent));
     });
 

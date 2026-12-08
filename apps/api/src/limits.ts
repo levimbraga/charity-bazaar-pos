@@ -3,7 +3,7 @@
 // The password hash is cheap on purpose (the free plan allows 10 ms of CPU per
 // request, see crypto.ts), so what protects the panel is how few guesses fit in
 // an hour: per address and for the whole account, whatever the address.
-import { rowsOf, type D1Like, type D1Result } from './d1';
+import { rowsOf, type D1Like, type D1Result, type D1Statement } from './d1';
 
 export type AttemptKind = 'login' | 'pair';
 
@@ -39,7 +39,7 @@ export function addressKey(ip: string): string {
 }
 
 export type Attempt =
-  | { allowed: true; id: number; attemptsLeft: number; everyone: number }
+  | { allowed: true; id: number; attemptsLeft: number; everyone: number; along: D1Result[] }
   | { allowed: false; waitMinutes: number };
 
 interface CountRow {
@@ -52,18 +52,20 @@ interface CountRow {
 /**
  * Takes one attempt BEFORE the secret is checked, in a single statement:
  * requests sent all at once cannot pass together. Give it back with
- * `releaseAttempt` when the secret was right.
+ * `releaseAttempt` when the secret was right. `along`: what else to read in the
+ * same trip to the database (each trip costs processor time).
  */
 export async function takeAttempt(
   db: D1Like,
   kind: AttemptKind,
   ip: string,
   now: string,
+  along: D1Statement[] = [],
 ): Promise<Attempt> {
   const rule = ATTEMPT_RULES[kind];
   const key = addressKey(ip);
   const since = new Date(Date.parse(now) - rule.windowMs).toISOString();
-  const [taken, counted] = (await db.batch([
+  const [taken, counted, ...read] = (await db.batch([
     db
       .prepare(
         `INSERT INTO login_attempts (kind, ip, at)
@@ -80,7 +82,8 @@ export async function takeAttempt(
          FROM login_attempts WHERE kind = ?2 AND at > ?3`,
       )
       .bind(key, kind, since),
-  ])) as [D1Result, D1Result];
+    ...along,
+  ])) as [D1Result, D1Result, ...D1Result[]];
   const counts = rowsOf<CountRow>(counted)[0] as CountRow;
   const id = rowsOf<{ id: number }>(taken)[0]?.id;
   if (id !== undefined) {
@@ -89,6 +92,7 @@ export async function takeAttempt(
       id,
       attemptsLeft: Math.min(rule.perIp - counts.mine, rule.everyone - counts.everyone),
       everyone: counts.everyone,
+      along: read,
     };
   }
   // Free again when the oldest attempt that counts leaves the window.

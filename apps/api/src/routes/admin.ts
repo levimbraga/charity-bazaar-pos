@@ -32,6 +32,7 @@ import {
   bumpSeq,
   rowsOf,
   type D1Like,
+  type D1Result,
   type D1Statement,
 } from '../d1';
 import { isLocal, type AppEnv } from '../env';
@@ -151,14 +152,13 @@ admin.post('/login', async (c) => {
   const now = c.get('now');
   const ip = clientIp(c);
 
-  const attempt = await takeAttempt(db, 'login', ip, now);
+  const attempt = await takeAttempt(db, 'login', ip, now, [
+    db.prepare('SELECT value FROM settings WHERE key = ?1').bind(SETTING_KEYS.adminPassword),
+  ]);
   if (!attempt.allowed) {
     return fail(c, 429, 'too_many_attempts', { waitMinutes: attempt.waitMinutes });
   }
-  const stored = await db
-    .prepare('SELECT value FROM settings WHERE key = ?1')
-    .bind(SETTING_KEYS.adminPassword)
-    .first<{ value: string }>();
+  const stored = rowsOf<{ value: string }>(attempt.along[0] as D1Result)[0];
   const hash = stored?.value ?? c.env.ADMIN_PASSWORD_HASH;
   if (!hash) {
     // The password is created by `pnpm admin:set-password`, never by the app itself.
@@ -194,6 +194,16 @@ admin.post('/login', async (c) => {
     maxAge: ADMIN_SESSION_MS / 1000,
   });
   return c.json({ ok: true, expiresAt });
+});
+
+/**
+ * The panel asks this when it opens, before the password is typed. The first trip
+ * to the database after the server was idle takes about 5 ms of CPU: better here
+ * than in the login, which also has the password hash (10 ms for each request).
+ */
+admin.get('/me', async (c, next) => {
+  if (!getCookie(c, adminCookieName(c.env))) await c.env.DB.batch([c.env.DB.prepare('SELECT 1')]);
+  await next();
 });
 
 admin.use('*', requireAdmin);

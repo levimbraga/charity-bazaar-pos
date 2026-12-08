@@ -3,7 +3,8 @@
 //
 //   pnpm measure:staging https://caixa-bazar-staging.<conta>.workers.dev
 //
-// Only for staging: it links computers, makes about 1,500 sales and closes days.
+// Only for staging: it links computers, makes about 1,000 sales and closes days.
+// It takes about 10 minutes, one request at a time.
 // It asks for the password of the panel (or reads it from the standard input),
 // sends the requests and reads the `cpuTime` of each one from `wrangler tail`.
 // The free plan stops a request that goes over 10 ms too often (error 1102).
@@ -14,6 +15,10 @@ import { createInterface } from 'node:readline';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const BUDGET_MS = 10;
+/** `wrangler tail` shows about one request per second and drops the others. */
+const GAP_MS = 1200;
+/** The same as PUSH_MAX_OPS in the domain. */
+export const PUSH_OPS = 20;
 const BUSY_DAY_SALES = 300;
 const AGENT = 'caixa-medicao';
 const cwd = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -116,6 +121,7 @@ async function main() {
 
   const call = async (label, method, route, { body, token } = {}) => {
     sent.set(label, (sent.get(label) ?? 0) + 1);
+    await pause(GAP_MS);
     const response = await fetch(origin + route, {
       method,
       headers: {
@@ -199,11 +205,11 @@ async function main() {
   };
   const busyDay = async (token, dayId) => {
     await push('abrir o dia', token, [open(dayId)]);
-    for (let done = 0; done < BUSY_DAY_SALES; done += 50) {
+    for (let done = 0; done < BUSY_DAY_SALES; done += PUSH_OPS) {
       await push(
-        'enviar 50 vendas (o máximo)',
+        'enviar 20 vendas (o máximo)',
         token,
-        Array.from({ length: 50 }, () => sale(dayId)),
+        Array.from({ length: PUSH_OPS }, () => sale(dayId)),
       );
     }
   };
@@ -220,13 +226,19 @@ async function main() {
     call(label, 'POST', `/api/days/${dayId}/close`, { body: closing });
 
   try {
-    await pause(6000); // the tail takes a moment to connect
+    await pause(10_000); // the tail takes a moment to connect
     const login = (label) => call(label, 'POST', '/api/admin/login', { body: { password } });
+    // What the panel asks when it opens, before anybody types: without a session it is a 401.
+    sent.set('abrir o painel', 1);
+    await fetch(`${origin}/api/admin/me`, {
+      headers: { 'User-Agent': `${AGENT}/${encodeURIComponent('abrir o painel')}` },
+    });
+    await pause(GAP_MS);
     await login('entrar no painel (1ª vez)');
     await repeat(30, () => login('entrar no painel'));
 
     const tokens = [];
-    await repeat(8, async (i) => {
+    await repeat(4, async (i) => {
       const { code } = await call('criar código', 'POST', '/api/admin/pairing-codes');
       const body = { code, name: `Medição ${i + 1}` };
       tokens.push((await call('parear', 'POST', '/api/pair', { body })).token);
@@ -236,9 +248,9 @@ async function main() {
     console.log('Criando vendas…');
     const today = day(0);
     await busyDay(token, today);
-    const busy = [1, 2, 3].map(day);
+    const busy = [1, 2].map(day);
     for (const dayId of busy) await busyDay(token, dayId);
-    const quiet = Array.from({ length: 50 }, (_, i) => day(i + 4));
+    const quiet = Array.from({ length: 36 }, (_, i) => day(i + 3));
     for (const dayId of quiet) {
       await push('enviar dia pequeno', token, [open(dayId), ...[1, 2, 3].map(() => sale(dayId))]);
     }

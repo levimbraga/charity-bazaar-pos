@@ -1,8 +1,9 @@
 // The scripts used by who publishes: they must refuse to start half-configured,
 // and the check of a published address must notice what is wrong.
 import { readFileSync } from 'node:fs';
+import { PUSH_MAX_OPS } from '@caixa/domain/sync';
 import { describe, expect, it } from 'vitest';
-import { parseStaging, summarizeSamples, takeObjects } from '../scripts/measure-cpu.mjs';
+import { PUSH_OPS, parseStaging, summarizeSamples, takeObjects } from '../scripts/measure-cpu.mjs';
 import { databaseId, parseTarget } from '../scripts/publish.mjs';
 import { parseAddress, smoke } from '../scripts/smoke.mjs';
 
@@ -97,6 +98,10 @@ describe('smoke check', () => {
 });
 
 describe('measuring on staging', () => {
+  it('sends the biggest push a terminal can send', () => {
+    expect(PUSH_OPS).toBe(PUSH_MAX_OPS);
+  });
+
   it('refuses any address that is not staging: it creates sales', () => {
     expect(parseStaging('https://caixa-bazar-staging.conta.workers.dev/admin')).toBe(
       'https://caixa-bazar-staging.conta.workers.dev',

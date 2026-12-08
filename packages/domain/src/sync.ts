@@ -18,8 +18,13 @@ import type {
   UUID,
 } from './types';
 
-/** A push carries at most this many operations... */
-export const PUSH_MAX_OPS = 50;
+/**
+ * A push carries at most this many operations. With 50, some took 13 ms of CPU
+ * on Cloudflare (the free plan allows 10); a long queue just takes more rounds...
+ */
+export const PUSH_MAX_OPS = 20;
+/** The first push of a round is small: a server that was idle is slower with its first request. */
+export const PUSH_FIRST_OPS = 3;
 /** ...and at most this many bytes of JSON. */
 export const PUSH_MAX_BYTES = 256 * 1024;
 /**
