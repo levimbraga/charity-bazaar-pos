@@ -86,6 +86,9 @@ test('every control has a name and a comfortable size', async ({ page }) => {
   await page.getByRole('button', { name: 'Mudar opções' }).click();
   await expect(page.getByLabel('Modelo da folha')).toBeVisible();
   await check('etiquetas opções da folha');
+  await page.getByRole('link', { name: /Arte para a gráfica/ }).click();
+  await expect(page.getByRole('img', { name: 'Verso da tag de R$ 5' })).toBeVisible();
+  await check('arte para a gráfica');
 
   await page.getByRole('link', { name: 'Configurações', exact: true }).click();
   await expect(page.getByRole('group', { name: /Digite o PIN/ })).toBeFocused();

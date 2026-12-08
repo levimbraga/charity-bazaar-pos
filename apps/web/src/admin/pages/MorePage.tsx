@@ -5,6 +5,11 @@ import { PageTitle } from '../ui';
 
 const LINKS = [
   {
+    to: '/tags',
+    label: 'Tags da gráfica',
+    detail: 'Baixar a arte das tags, mudar os contatos impressos.',
+  },
+  {
     to: '/computadores',
     label: 'Computadores do caixa',
     detail: 'Ligar um computador novo, mudar o nome, desligar.',

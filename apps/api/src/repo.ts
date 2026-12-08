@@ -1,11 +1,12 @@
 // Queries shared by more than one route.
 import { summarizeDay, type ClosingCounts, type DaySummary } from '@caixa/domain/closing';
-import type {
-  SaleBundle,
-  ServerCashDay,
-  SharedSettings,
-  TagContacts,
-  TerminalStatus,
+import {
+  DEFAULT_CONTACTS,
+  DEFAULT_TAG_SIZE,
+  type SaleBundle,
+  type ServerCashDay,
+  type SharedSettings,
+  type TerminalStatus,
 } from '@caixa/domain/sync';
 import type { CashDay, Payment, PriceTier, Terminal } from '@caixa/domain/types';
 import { SEQ, rowsOf, type D1Like, type D1Result, type D1Statement } from './d1';
@@ -45,15 +46,6 @@ export function metaFrom(rows: readonly MetaRow[]): { seq: number; configSeq: nu
 }
 
 // ---- Settings ------------------------------------------------------------------
-
-/** Printed on the back of the tag. Editable in the admin panel. */
-export const DEFAULT_CONTACTS: TagContacts = {
-  whatsapp: '(11) 90000-0000',
-  facebook: 'Seu Bazar',
-  instagram: 'seu.bazar',
-};
-/** Size of the bazaar's current tag (docs/referencia/tag-atual.pdf). */
-export const DEFAULT_TAG_SIZE = { widthMm: 49.8, heightMm: 84.9 };
 
 export const SETTING_KEYS = {
   pinHash: 'pin_hash',

@@ -1,5 +1,12 @@
 @import 'tailwindcss';
 
+/* Letters of the print-shop tag (SIL Open Font License); used only in its preview. */
+@font-face {
+  font-family: 'Bebas Neue';
+  src: url('../assets/fonts/BebasNeue-Regular.ttf') format('truetype');
+  font-display: block;
+}
+
 @theme {
   --font-sans: system-ui, 'Segoe UI', Roboto, Arial, sans-serif;
 

@@ -47,6 +47,10 @@ const createAdminRouter = () =>
             lazy: async () => ({ Component: (await import('./pages/TiersPage')).default }),
           },
           {
+            path: 'tags',
+            lazy: async () => ({ Component: (await import('./pages/TagsPage')).default }),
+          },
+          {
             path: 'computadores',
             lazy: async () => ({ Component: (await import('./pages/TerminalsPage')).default }),
           },

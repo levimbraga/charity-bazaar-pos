@@ -156,7 +156,12 @@ function Builder({
     <section className="grid min-h-0 flex-1 gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_auto]">
       <div className="flex min-h-0 flex-col gap-2">
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto pr-1 pb-1">
-          <h1 className="text-2xl font-bold">Etiquetas</h1>
+          <div className="flex flex-wrap items-center justify-between gap-x-4">
+            <h1 className="text-2xl font-bold">Etiquetas</h1>
+            <Link to="/etiquetas/arte" className="text-link text-lg">
+              Arte para a gráfica (tags)
+            </Link>
+          </div>
 
           <div>
             <h2 className="mb-1.5 text-lg font-bold">1. Escolha o valor</h2>
@@ -432,6 +437,7 @@ function Builder({
               disabled={shownIndex === 0}
               onClick={() => setPreviewIndex(shownIndex - 1)}
               aria-label="Folha anterior"
+              className="min-w-12"
             >
               ‹
             </Button>
@@ -442,6 +448,7 @@ function Builder({
               disabled={shownIndex >= pages.length - 1}
               onClick={() => setPreviewIndex(shownIndex + 1)}
               aria-label="Próxima folha"
+              className="min-w-12"
             >
               ›
             </Button>

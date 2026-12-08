@@ -276,6 +276,23 @@ for (const size of SIZES) {
         path: `../../docs/screenshots/${size.name}/45-etiquetas-teste-de-alinhamento.png`,
         fullPage: true,
       });
+
+      await page.goto('/etiquetas/arte');
+      await page.getByRole('button', { name: 'Próximo valor' }).click();
+      await expect(page.getByRole('img', { name: 'Verso da tag de R$ 10' })).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      await shot(page, '45b-arte-para-a-grafica');
+      // The examples for the print shop, made by the app itself.
+      for (const [button, file] of [
+        [/^Baixar a arte/, 'exemplo-arte-grafica.pdf'],
+        ['Baixar prova e instruções', 'exemplo-prova-e-instrucoes.pdf'],
+      ] as const) {
+        const [download] = await Promise.all([
+          page.waitForEvent('download'),
+          page.getByRole('button', { name: button }).click(),
+        ]);
+        if (size.width === 1366) await download.saveAs(`../../docs/${file}`);
+      }
     });
 
     test('configurações e sobre', async ({ page }) => {
@@ -338,7 +355,7 @@ for (const size of PANEL_SIZES) {
         page.screenshot({ path: `../../docs/screenshots/${size.name}/${name}.png`, fullPage });
       const sections = page.getByRole('navigation', { name: 'Seções do painel' });
       const goTo = (name: string) => sections.getByRole('link', { name }).click();
-      /** On a phone these three are behind "Mais". */
+      /** On a phone these are behind "Mais". */
       const goToMore = async (name: string, link: RegExp) => {
         if (size.phone) {
           await goTo('Mais');
@@ -415,6 +432,11 @@ for (const size of PANEL_SIZES) {
         await expect(page.getByRole('heading', { name: 'Mais', level: 1 })).toBeVisible();
         await shot('15-mais');
       }
+      await goToMore('Tags', /Tags da gráfica/);
+      await expect(page.getByRole('img', { name: /^Verso da tag/ })).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      await shot('15b-tags');
+      await shot('15c-tags-inteira', true);
       await goToMore('Computadores', /Computadores do caixa/);
       await expect(page.getByTestId('terminals-list')).toBeVisible();
       await page.getByRole('button', { name: 'Adicionar computador do caixa' }).click();

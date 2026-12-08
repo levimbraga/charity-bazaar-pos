@@ -14,6 +14,7 @@ const NAV: readonly NavItem[] = [
   { to: '/mes', label: 'Mês' },
   { to: '/dias', label: 'Dias' },
   { to: '/faixas', label: 'Faixas' },
+  { to: '/tags', label: 'Tags', secondary: true },
   { to: '/computadores', label: 'Computadores', secondary: true },
   { to: '/config', label: 'Configurações', secondary: true },
   { to: '/copia', label: 'Cópia', secondary: true },

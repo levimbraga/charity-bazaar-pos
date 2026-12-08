@@ -202,6 +202,20 @@ test('the person in charge follows the bazaar from her phone', async ({ page, br
   await desk.close();
 
   // ---- Backup ----
+  // ---- Tags for the print shop: a contact changes, the preview follows ----
+  await goTo(page, 'Mais');
+  await page.getByRole('link', { name: /Tags da gráfica/ }).click();
+  const tag = page.getByRole('img', { name: /^Verso da tag/ });
+  await expect(tag).toContainText('(11) 90000-0000');
+  await check('tags');
+  await page.getByLabel('Largura (mm)').fill('35');
+  await page.getByRole('button', { name: 'Salvar contatos e medida' }).click();
+  await expect(page.getByRole('main').getByRole('alert')).toContainText('estreita demais');
+  await page.getByLabel('Largura (mm)').fill('49,8');
+  await page.getByLabel('WhatsApp').fill('(11) 91234-5678');
+  await page.getByRole('button', { name: 'Salvar contatos e medida' }).click();
+  await expect(tag).toContainText('(11) 91234-5678');
+
   await goTo(page, 'Mais');
   await page.getByRole('link', { name: /Cópia de segurança/ }).click();
   await expect(page.getByRole('button', { name: 'Baixar cópia completa' })).toBeVisible();

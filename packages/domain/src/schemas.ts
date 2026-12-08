@@ -184,12 +184,19 @@ export const ClosingSchema = v.object({
   force: v.boolean(),
 });
 
-const contact = v.pipe(v.string(), v.trim(), v.maxLength(60));
+export const TAG_CONTACT_MAX = 60;
+export const TAG_WIDTH_RANGE_MM = { min: 30, max: 120 } as const;
+export const TAG_HEIGHT_RANGE_MM = { min: 40, max: 200 } as const;
+const contact = v.pipe(v.string(), v.trim(), v.maxLength(TAG_CONTACT_MAX));
 export const SettingsUpdateSchema = v.object({
   pin: v.optional(v.pipe(v.string(), v.regex(PIN_PATTERN))),
   contacts: v.optional(v.object({ whatsapp: contact, facebook: contact, instagram: contact })),
-  tagWidthMm: v.optional(v.pipe(v.number(), v.minValue(30), v.maxValue(120))),
-  tagHeightMm: v.optional(v.pipe(v.number(), v.minValue(40), v.maxValue(200))),
+  tagWidthMm: v.optional(
+    v.pipe(v.number(), v.minValue(TAG_WIDTH_RANGE_MM.min), v.maxValue(TAG_WIDTH_RANGE_MM.max)),
+  ),
+  tagHeightMm: v.optional(
+    v.pipe(v.number(), v.minValue(TAG_HEIGHT_RANGE_MM.min), v.maxValue(TAG_HEIGHT_RANGE_MM.max)),
+  ),
 });
 
 export type PairRequest = v.InferOutput<typeof PairRequestSchema>;

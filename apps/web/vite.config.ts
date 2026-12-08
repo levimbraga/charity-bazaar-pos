@@ -80,7 +80,7 @@ export default defineConfig({
       },
       workbox: {
         // Precache everything; no runtime caching of third parties (spec section 19).
-        globPatterns: ['**/*.{js,css,html,png,svg,ico,webmanifest}'],
+        globPatterns: ['**/*.{js,css,html,png,svg,ico,ttf,webmanifest}'],
         navigateFallback: 'index.html',
         // The API is never answered by the service worker: it must reach the server or fail.
         navigateFallbackDenylist: [/^\/api\//],

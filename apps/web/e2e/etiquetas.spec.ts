@@ -1,6 +1,7 @@
 // Labels: the preview, the physical size of the barcode and the A4 PDF (spec section 14).
 import { writeFileSync } from 'node:fs';
 import { expect, test, type Page } from './fixtures';
+import { drawPage, readCode128 } from '../src/test/readBarcodes';
 import { pair } from './helpers';
 
 const PX_PER_MM = 96 / 25.4;
@@ -86,6 +87,35 @@ test('mixed queue is printed as A4 sheets with a barcode within spec', async ({ 
   // --- The PDF: exactly one A4 page per sheet, nothing else -------------------
   const pdf = await page.pdf({ preferCSSPageSize: true, printBackground: true });
   writeFileSync('../../docs/exemplo-etiquetas.pdf', pdf);
+
+  // Every barcode of both sheets is read from a picture of the paper, like a scanner would.
+  for (const [index, count] of [21, 13].entries()) {
+    const places = await sheetsOnPage.nth(index).evaluate((svg) => {
+      const origin = svg.getBoundingClientRect();
+      return [...svg.querySelectorAll('[data-label-code]')].map((label) => {
+        const box = label.querySelector('[data-barcode]')!.getBoundingClientRect();
+        return {
+          code: label.getAttribute('data-label-code'),
+          x: box.x - origin.x,
+          y: box.y - origin.y,
+          width: box.width,
+          height: box.height,
+        };
+      });
+    });
+    expect(places).toHaveLength(count);
+    const picture = drawPage(new Uint8Array(pdf), index, 300);
+    const read = places.map((place) =>
+      readCode128(picture, {
+        x: mm(place.x) - 3.3, // with the white margin of each side
+        y: mm(place.y),
+        width: mm(place.width) + 6.6,
+        height: mm(place.height),
+      }),
+    );
+    expect(read).toEqual(places.map((place) => place.code));
+  }
+
   const text = pdf.toString('latin1');
   const pageCount = (text.match(/\/Type\s*\/Page[^s]/g) ?? []).length;
   expect(pageCount).toBe(2);

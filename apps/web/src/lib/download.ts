@@ -29,3 +29,4 @@ export function downloadBytes(
 
 export const CSV_MIME = 'text/csv;charset=utf-8';
 export const JSON_MIME = 'application/json';
+export const PDF_MIME = 'application/pdf';

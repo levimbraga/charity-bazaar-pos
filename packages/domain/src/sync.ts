@@ -172,6 +172,15 @@ export interface TagContacts {
   instagram: string;
 }
 
+/** Printed on the back of the tag until the panel says otherwise. */
+export const DEFAULT_CONTACTS: TagContacts = {
+  whatsapp: '(11) 90000-0000',
+  facebook: 'Seu Bazar',
+  instagram: 'seu.bazar',
+};
+/** Size of the bazaar's current tag (docs/referencia/tag-atual.pdf). */
+export const DEFAULT_TAG_SIZE = { widthMm: 49.8, heightMm: 84.9 };
+
 /** What changes rarely. Sent only when something in it changed since the cursor. */
 export interface PullConfig {
   /** This terminal (so a rename reaches it). */

@@ -56,6 +56,12 @@ export const router = createBrowserRouter([
         }),
       },
       {
+        path: 'etiquetas/arte',
+        lazy: async () => ({
+          Component: (await import('../features/etiquetas/ArteGraficaPage')).default,
+        }),
+      },
+      {
         path: 'etiquetas/imprimir',
         lazy: async () => ({
           Component: (await import('../features/etiquetas/ImprimirEtiquetasPage')).default,
