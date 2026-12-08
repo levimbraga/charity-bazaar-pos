@@ -8,7 +8,7 @@ import { LockIcon } from '../../components/icons';
 import { MoneyInput } from '../../components/MoneyInput';
 import { CLOSING_NOTES_MAX, closeSession } from '../../db/repo/sessionsRepo';
 import { MAX_DRAWER_CENTS, parseBRLDetailed } from '@caixa/domain/money';
-import type { CashSession } from '@caixa/domain/types';
+import type { CashSession } from '@caixa/domain/v1/types';
 import { useCurrentSession } from '../../hooks/useCurrentSession';
 import { useOpenSessionIntegrity, useSessions, useSessionView } from '../../hooks/useSessions';
 import { errorMessage } from '../../lib/errorMessages';

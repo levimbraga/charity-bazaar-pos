@@ -12,7 +12,7 @@ import { markBackupDone } from '../db/repo/settingsRepo';
 import { listTiers } from '../db/repo/tiersRepo';
 import { addTier, emptyCart } from '@caixa/domain/cart';
 import { at, resetDb } from '../test/db';
-import { T0 } from '@caixa/domain/test/factories';
+import { T0 } from '@caixa/domain/v1/test/factories';
 import { CartProvider } from './CartProvider';
 import { useCart } from './cartContext';
 import { Layout } from './Layout';

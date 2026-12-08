@@ -5,8 +5,8 @@ import {
   type SalesData,
 } from '../db/repo/salesRepo';
 import { getSession, getSessionSummary, listSessions } from '../db/repo/sessionsRepo';
-import type { IntegrityIssue, SessionSummary } from '@caixa/domain/closing';
-import type { CashSession, UUID } from '@caixa/domain/types';
+import type { IntegrityIssue, SessionSummary } from '@caixa/domain/v1/closing';
+import type { CashSession, UUID } from '@caixa/domain/v1/types';
 
 /** Every cash session, newest first. Undefined until loaded. */
 export function useSessions(): CashSession[] | undefined {

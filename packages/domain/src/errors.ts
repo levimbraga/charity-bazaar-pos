@@ -19,7 +19,10 @@ export type DomainErrorCode =
   | 'INVALID_TIER'
   | 'INVALID_TEMPLATE'
   | 'INVALID_BACKUP'
-  | 'INVALID_PIN';
+  | 'INVALID_PIN'
+  | 'INVALID_MOVEMENT'
+  | 'INVALID_CLOSING'
+  | 'NOT_PAIRED';
 
 export class DomainError extends Error {
   readonly code: DomainErrorCode;
@@ -142,5 +145,21 @@ export class InvalidBackupError extends DomainError {
 export class InvalidPinError extends DomainError {
   constructor() {
     super('INVALID_PIN', 'PIN must have exactly 4 digits');
+  }
+}
+
+export class InvalidMovementError extends DomainError {
+  constructor(message = 'Invalid cash movement') {
+    super('INVALID_MOVEMENT', message);
+  }
+}
+export class InvalidClosingError extends DomainError {
+  constructor(message = 'Invalid closing data') {
+    super('INVALID_CLOSING', message);
+  }
+}
+export class NotPairedError extends DomainError {
+  constructor() {
+    super('NOT_PAIRED', 'This computer is not paired with the bazaar yet');
   }
 }

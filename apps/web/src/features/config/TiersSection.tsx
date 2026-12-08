@@ -3,7 +3,7 @@ import { Button } from '../../components/Button';
 import { useToast } from '../../components/toastContext';
 import { confirmExampleTiers, setTierActive } from '../../db/repo/tiersRepo';
 import { tierColor } from '@caixa/domain/tiers';
-import type { PriceTier } from '@caixa/domain/types';
+import type { PriceTier } from '@caixa/domain/v1/types';
 import { errorMessage } from '../../lib/errorMessages';
 import { formatBRL, nowIso } from '../../lib/format';
 import { TierFormModal } from './TierFormModal';

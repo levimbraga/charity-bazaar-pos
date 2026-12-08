@@ -130,15 +130,15 @@ relatório de até 5 linhas.
 
 ## 4. Riscos e mitigação
 
-| Risco                                                                 | Mitigação                                                                                                                         |
-| --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Risco                                                                 | Mitigação                                                                                                                          |
+| --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
 | Venda perdida ou duplicada na sincronização                           | Registro + fila na mesma transação; upsert por id; teste de propriedade com rede hostil; nada sai da fila sem resposta do servidor |
-| Limites do plano gratuito do D1 (100 mil linhas gravadas/dia)         | Orçamento estimado em `notes/decisions.md` (~15 mil/dia no pior caso); o caixa continua vendendo mesmo se o servidor recusar      |
-| Relógio errado no computador                                          | O dia vem do `cashDayId`; o terminal corrige a hora pela do servidor; `receivedAt` gravado no servidor                           |
-| Terminal roubado                                                      | Token só sincroniza e vê o dia; desativar no painel revoga na hora; sem acesso a meses, faixas ou pareamento                      |
-| Migração do banco local quebrar dados da fase 1                       | Teste que abre um banco v1 com dados e confere o v2; nada é apagado                                                              |
-| Código de barras da tag ilegível                                      | Contas de módulo/zona quieta documentadas; decodificação automática do PDF no teste; instrução de testar 1 tag antes do lote      |
-| Majors novos (Wrangler 4, plugin de testes do Workers, Hono, valibot) | Configuração a partir da documentação atual; versões e limites registrados em `notes/decisions.md`                               |
+| Limites do plano gratuito do D1 (100 mil linhas gravadas/dia)         | Orçamento estimado em `notes/decisions.md` (~15 mil/dia no pior caso); o caixa continua vendendo mesmo se o servidor recusar       |
+| Relógio errado no computador                                          | O dia vem do `cashDayId`; o terminal corrige a hora pela do servidor; `receivedAt` gravado no servidor                             |
+| Terminal roubado                                                      | Token só sincroniza e vê o dia; desativar no painel revoga na hora; sem acesso a meses, faixas ou pareamento                       |
+| Migração do banco local quebrar dados da fase 1                       | Teste que abre um banco v1 com dados e confere o v2; nada é apagado                                                                |
+| Código de barras da tag ilegível                                      | Contas de módulo/zona quieta documentadas; decodificação automática do PDF no teste; instrução de testar 1 tag antes do lote       |
+| Majors novos (Wrangler 4, plugin de testes do Workers, Hono, valibot) | Configuração a partir da documentação atual; versões e limites registrados em `notes/decisions.md`                                 |
 
 ## 5. Contradições e lacunas da especificação — decisões
 

@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { checkAllSalesIntegrity } from '../../db/repo/salesRepo';
-import type { IntegrityIssue } from '@caixa/domain/closing';
+import type { IntegrityIssue } from '@caixa/domain/v1/closing';
 import { useAppSettings } from '../../hooks/useAppSettings';
 import { useBackupStatus } from '../../hooks/useBackupStatus';
 import { formatDateTime } from '../../lib/format';

@@ -8,9 +8,9 @@ import { finalizeSale, getSaleDetail } from '../../db/repo/salesRepo';
 import { openSession } from '../../db/repo/sessionsRepo';
 import { addCustom, emptyCart } from '@caixa/domain/cart';
 import { addPayment } from '@caixa/domain/payment';
-import type { Sale } from '@caixa/domain/types';
+import type { Sale } from '@caixa/domain/v1/types';
 import { at, resetDb } from '../../test/db';
-import { T0 } from '@caixa/domain/test/factories';
+import { T0 } from '@caixa/domain/v1/test/factories';
 import { CancelSaleModal } from './CancelSaleModal';
 
 let sale: Sale;

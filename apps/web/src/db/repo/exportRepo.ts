@@ -1,5 +1,5 @@
-import { buildItemsCsv, buildSalesCsv, type CsvItemRow, type CsvSaleRow } from '@caixa/domain/csv';
-import type { CashSession, Payment, UUID } from '@caixa/domain/types';
+import { buildItemsCsv, buildSalesCsv, type CsvItemRow, type CsvSaleRow } from '@caixa/domain/v1/csv';
+import type { CashSession, Payment, UUID } from '@caixa/domain/v1/types';
 import { db } from '../schema';
 import type { SalesData } from './salesRepo';
 

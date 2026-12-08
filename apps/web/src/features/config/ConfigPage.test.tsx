@@ -11,7 +11,7 @@ import { openSession } from '../../db/repo/sessionsRepo';
 import { changePin, getAppSettings, setRegisterName } from '../../db/repo/settingsRepo';
 import { listTiers } from '../../db/repo/tiersRepo';
 import { at, resetDb } from '../../test/db';
-import { T0 } from '@caixa/domain/test/factories';
+import { T0 } from '@caixa/domain/v1/test/factories';
 import ConfigPage from './ConfigPage';
 import { RestoreModal } from './RestoreModal';
 

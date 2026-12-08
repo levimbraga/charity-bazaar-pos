@@ -1,5 +1,5 @@
 import { emptyCart } from '@caixa/domain/cart';
-import type { Cart, ISODateTime } from '@caixa/domain/types';
+import type { Cart, ISODateTime } from '@caixa/domain/v1/types';
 import { DRAFT_ID, db } from '../schema';
 
 /** The sale in progress. Survives reloads, crashes and closing the browser. */

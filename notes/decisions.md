@@ -246,3 +246,64 @@ Desenho sugerido para quando houver nuvem:
    desfeito. Fechar a sessão também é um update único. Para faixas de preço, vale "o `updatedAt` mais novo ganha".
 5. **Vários caixas:** cada computador teria um identificador de caixa nos registros; o painel remoto só lê.
 6. **O que não muda:** o caixa continua 100% offline; a nuvem é só cópia e consulta.
+
+---
+
+# Fase 2
+
+## Arquitetura
+
+- **Cloudflare, numa conta só:** o app e a API ficam no mesmo lugar; D1 e Workers gratuitos não pausam por
+  inatividade (o Supabase gratuito pausa depois de 7 dias com pouca atividade, e o bazar fecha nas festas sem
+  ninguém técnico para reativar); o backend é TypeScript e usa as mesmas regras do aplicativo.
+- **Um Worker só, com arquivos estáticos (`assets`), em vez de Pages + Pages Functions.** A documentação atual do
+  Cloudflare recomenda esse formato para SPA + API: `assets.not_found_handling = "single-page-application"` e
+  `assets.run_worker_first = ["/api/*"]`. Vantagens aqui: mesma origem (sem CORS, `connect-src 'self'`), um
+  deploy só, e o `wrangler dev` serve o app e a API juntos para o e2e de 3 terminais.
+- **Workspace pnpm:** `apps/web`, `apps/api`, `packages/domain`. O domínio é importado como código-fonte
+  (`@caixa/domain/...`, sem etapa de build), então o cálculo do fechamento e do relatório é literalmente o mesmo
+  arquivo no navegador e no servidor.
+- **Validação: valibot 1.6** (e não zod). Motivo: o schema vai junto no pacote do terminal, e o valibot é modular
+  (só entra no bundle o que é usado; poucos kB), contra dezenas de kB do zod. A API é equivalente para o que
+  precisamos (`object`, `variant`, `pipe`, `safeParse`).
+
+## Limites conferidos na documentação (dez/2026)
+
+| Item                                         | Valor                                                    |
+| -------------------------------------------- | -------------------------------------------------------- |
+| D1 gratuito — linhas lidas                   | 5 milhões/dia                                            |
+| D1 gratuito — linhas gravadas                | 100 mil/dia                                              |
+| D1 gratuito — armazenamento                  | 5 GB no total, 500 MB por banco, 10 bancos               |
+| D1 gratuito — o que acontece ao estourar     | as consultas falham até 00:00 UTC; os dados ficam        |
+| D1 Time Travel                               | 7 dias no plano gratuito (30 no pago)                    |
+| `run_worker_first` com lista de rotas        | Wrangler ≥ 4.20                                          |
+| Testes no runtime do Workers                 | `@cloudflare/vitest-plugin` 1.10 (aceita Vitest 4.1 e 5) |
+
+Orçamento estimado de gravações num dia cheio (300 vendas, 3 terminais, 8 h): ~4,5 mil linhas de vendas (venda +
+peças + pagamentos + índices) e ~9 mil de "estou vivo" dos terminais (um por ciclo de 10 s). Total ~15 mil, 15%
+do limite. Leituras: o painel aberto o dia inteiro, atualizando a cada 30 s, lê no pior caso ~1,5 milhão de
+linhas (30% do limite). Se o servidor recusar por limite, o caixa continua vendendo e envia no dia seguinte.
+
+## Domínio (F2-M2)
+
+- **O dia de caixa é sempre o dia de São Paulo** (`America/Sao_Paulo`), mesmo que o computador esteja em outro
+  fuso: `cashDayIdFor()` não usa o fuso do navegador.
+- **`terminalCode` e `operatorName` ficam gravados na venda** (congelados na hora), para o número `B-17`, o CSV e
+  os relatórios não dependerem de consultar o cadastro de terminais nem mudarem se o terminal for renomeado.
+- **Dinheiro esperado pode ficar negativo** (sangria maior que o que havia na gaveta é erro de digitação, não
+  motivo para travar o fechamento): o resumo mostra o número e a diferença.
+- **Maquininha não informada é diferente de zero:** sem nenhuma linha de maquininha, a conferência de cartão fica
+  "não informada" (sem diferença). O mesmo vale para o Pix.
+- **Tardias entram nos totais do dia** (o dinheiro existiu e estava na gaveta) e são contadas à parte para o
+  destaque. A diferença de caixa do dia é sempre recalculada com tudo o que chegou.
+- **Contagem refeita fica registrada** (`recounts`): depois de ver o esperado, a pessoa pode recontar (erro de
+  digitação acontece), mas o fechamento guarda quantas vezes isso foi feito.
+- **Terminal que fechou o aplicativo com tudo enviado** conta como "em dia" no fechamento (`leftAt`), para a
+  confirmação explícita aparecer só quando há dúvida de verdade (pendências ou sumiço).
+- **Observações automáticas do relatório mensal** vêm antes do que a pessoa escreveu: dia não fechado, gaveta não
+  contada, tardias, fechamento forçado, sangria e reforço.
+- **Backup do terminal sem restauração:** `backup.ts` ficou só com o formato do arquivo (versão 2). A validação e a
+  restauração da fase 1 saem junto com a cópia `v1/` no F2-M4. Os testes de restauração da fase 1 deixam de
+  existir de propósito (a regra mudou: a nuvem é a fonte).
+- **Testes da fase 1 alterados de propósito no domínio:** `closing.test.ts` (resumo por sessão → por dia),
+  `sales.test.ts` e `csv.test.ts` (venda com terminal/operador; número `A-3`; coluna "Após o fechamento").

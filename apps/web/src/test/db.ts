@@ -2,7 +2,7 @@
 import 'fake-indexeddb/auto';
 import { db } from '../db/schema';
 import { seedIfNeeded } from '../db/seed';
-import { T0 } from '@caixa/domain/test/factories';
+import { T0 } from '@caixa/domain/v1/test/factories';
 
 /** Fresh, seeded database. Call in beforeEach. */
 export async function resetDb(): Promise<void> {

@@ -1,0 +1,342 @@
+// The contract between a terminal and the server. Pure types and rules: the
+// client (apps/web) and the Worker (apps/api) both import this file.
+import { checkSalesIntegrity, type IntegrityProblem } from './closing';
+import type {
+  CashDay,
+  CashDayId,
+  CashMovement,
+  CashMovementType,
+  Cents,
+  ISODateTime,
+  OpeningConflict,
+  Payment,
+  PaymentMethod,
+  PriceTier,
+  Sale,
+  SaleItem,
+  Terminal,
+  UUID,
+} from './types';
+
+/** A push carries at most this many operations... */
+export const PUSH_MAX_OPS = 50;
+/** ...and at most this many bytes of JSON. */
+export const PUSH_MAX_BYTES = 256 * 1024;
+/** A pull returns at most this many sales + movements; `hasMore` asks for another round. */
+export const PULL_MAX_ROWS = 500;
+/** A sale waits this long in the outbox, so "Desfazer" can still erase it for real. */
+export const SALE_HOLD_MS = 15_000;
+/** Without contact for this long, a terminal is "sem contato" on the closing screen. */
+export const TERMINAL_STALE_MS = 120_000;
+/** Background cycle while online. */
+export const SYNC_INTERVAL_MS = 10_000;
+export const SYNC_BACKOFF_MAX_MS = 5 * 60_000;
+/** After this long without a successful sync the indicator turns amber. */
+export const SYNC_WARNING_AFTER_MS = 15 * 60_000;
+/** Pull covers days opened this many days back (and any day still open). */
+export const PULL_RECENT_DAYS = 3;
+
+// ---- Wire shapes ---------------------------------------------------------------
+
+/** A sale as its own terminal sends it. The server takes the terminal from the token. */
+export interface WireSale {
+  id: UUID;
+  cashDayId: CashDayId;
+  number: number;
+  operatorName: string;
+  totalCents: Cents;
+  itemCount: number;
+  createdAt: ISODateTime;
+}
+
+export interface WireSaleItem {
+  id: UUID;
+  tierId: UUID | null;
+  label: string;
+  priceCents: Cents;
+  qty: number;
+  position: number;
+}
+
+export interface WirePayment {
+  id: UUID;
+  method: PaymentMethod;
+  amountCents: Cents;
+  receivedCents: Cents | null;
+  changeCents: Cents | null;
+  position: number;
+}
+
+export interface WireMovement {
+  id: UUID;
+  cashDayId: CashDayId;
+  type: CashMovementType;
+  amountCents: Cents;
+  reason: string;
+  operatorName: string;
+  createdAt: ISODateTime;
+}
+
+export interface DayOpenOp {
+  opId: UUID;
+  type: 'day.open';
+  dayId: CashDayId;
+  openingFloatCents: Cents;
+  openedBy: string;
+  openedAt: ISODateTime;
+}
+
+/** The whole sale travels as one record: there is never a sale without its items. */
+export interface SaleCreateOp {
+  opId: UUID;
+  type: 'sale.create';
+  sale: WireSale;
+  items: WireSaleItem[];
+  payments: WirePayment[];
+}
+
+export interface SaleCancelOp {
+  opId: UUID;
+  type: 'sale.cancel';
+  saleId: UUID;
+  cancelledAt: ISODateTime;
+  reason: string;
+  operatorName: string;
+}
+
+export interface MovementCreateOp {
+  opId: UUID;
+  type: 'movement.create';
+  movement: WireMovement;
+}
+
+export type SyncOp = DayOpenOp | SaleCreateOp | SaleCancelOp | MovementCreateOp;
+export type SyncOpType = SyncOp['type'];
+
+export type RejectReason =
+  /** The payload does not pass the shared schema or the numbers do not add up. */
+  | 'invalid'
+  /** The cash day was never opened on the server. */
+  | 'unknown_day'
+  /** Cancelling a sale the server has never seen. */
+  | 'unknown_sale'
+  /** A cash day in the future: the computer's clock is wrong. */
+  | 'future_day';
+
+export type OpResult =
+  | { opId: UUID; status: 'ok' }
+  | { opId: UUID; status: 'rejected'; reason: RejectReason; detail: string }
+  /** The id already exists with different content; the server keeps what it has. */
+  | { opId: UUID; status: 'conflict'; detail: string; current: unknown };
+
+export interface PushRequest {
+  ops: SyncOp[];
+  /** Operations still waiting on this terminal after this batch (shown on the closing screen). */
+  pending: number;
+  clientTime: ISODateTime;
+}
+
+export interface PushResponse {
+  results: OpResult[];
+  serverTime: ISODateTime;
+}
+
+/** A sale as the server returns it, from any terminal. */
+export interface SaleBundle {
+  sale: Sale;
+  items: WireSaleItem[];
+  payments: WirePayment[];
+}
+
+export interface ServerCashDay extends CashDay {
+  openingConflicts: OpeningConflict[];
+}
+
+/** Settings managed in the admin panel that every terminal receives. */
+export interface SharedSettings {
+  /** SHA-256 of salt + PIN, as in phase 1. The PIN only prevents accidental changes. */
+  pinHash: string;
+  pinSalt: string;
+  contacts: TagContacts;
+  tagWidthMm: number;
+  tagHeightMm: number;
+}
+
+export interface TagContacts {
+  whatsapp: string;
+  facebook: string;
+  instagram: string;
+}
+
+export interface PullResponse {
+  serverTime: ISODateTime;
+  /** Pass it as `since` next time. */
+  cursor: number;
+  hasMore: boolean;
+  /** This terminal (so a rename reaches it). */
+  terminal: Terminal;
+  terminals: Terminal[];
+  /** Always the full list: it is small and it is the official one. */
+  tiers: PriceTier[];
+  settings: SharedSettings;
+  days: ServerCashDay[];
+  sales: SaleBundle[];
+  movements: CashMovement[];
+}
+
+/** How each terminal stands, for the closing screen. */
+export interface TerminalStatus {
+  terminalId: UUID;
+  name: string;
+  shortCode: string;
+  lastSeenAt: ISODateTime | null;
+  /** What it said it still had to send, the last time it spoke. */
+  pendingCount: number;
+  /** It closed the app cleanly after its last contact. */
+  leftAt: ISODateTime | null;
+}
+
+export type TerminalReadiness = 'ready' | 'pending' | 'stale';
+
+/**
+ * `ready`: nothing to send and either in contact right now or it left cleanly.
+ * `pending`: it said it still has operations to send.
+ * `stale`: no contact for a while and we cannot know what it holds.
+ */
+export function terminalReadiness(status: TerminalStatus, now: ISODateTime): TerminalReadiness {
+  if (status.pendingCount > 0) return 'pending';
+  if (status.leftAt !== null && status.lastSeenAt !== null && status.leftAt >= status.lastSeenAt) {
+    return 'ready';
+  }
+  if (status.lastSeenAt === null) return 'stale';
+  return Date.parse(now) - Date.parse(status.lastSeenAt) > TERMINAL_STALE_MS ? 'stale' : 'ready';
+}
+
+/** Terminals that prevent a plain closing (it can still be closed with an explicit confirmation). */
+export function closeBlockers(
+  statuses: readonly TerminalStatus[],
+  now: ISODateTime,
+): TerminalStatus[] {
+  return statuses.filter((status) => terminalReadiness(status, now) !== 'ready');
+}
+
+// ---- Conversions -----------------------------------------------------------------
+
+export function toWireSale(sale: Sale): WireSale {
+  return {
+    id: sale.id,
+    cashDayId: sale.cashDayId,
+    number: sale.number,
+    operatorName: sale.operatorName,
+    totalCents: sale.totalCents,
+    itemCount: sale.itemCount,
+    createdAt: sale.createdAt,
+  };
+}
+
+export function toWireItem(item: SaleItem): WireSaleItem {
+  return {
+    id: item.id,
+    tierId: item.tierId,
+    label: item.label,
+    priceCents: item.priceCents,
+    qty: item.qty,
+    position: item.position,
+  };
+}
+
+export function toWirePayment(payment: Payment): WirePayment {
+  return {
+    id: payment.id,
+    method: payment.method,
+    amountCents: payment.amountCents,
+    receivedCents: payment.receivedCents,
+    changeCents: payment.changeCents,
+    position: payment.position,
+  };
+}
+
+export function saleCreateOp(
+  opId: UUID,
+  sale: Sale,
+  items: readonly SaleItem[],
+  payments: readonly Payment[],
+): SaleCreateOp {
+  return {
+    opId,
+    type: 'sale.create',
+    sale: toWireSale(sale),
+    items: [...items].sort((a, b) => a.position - b.position).map(toWireItem),
+    payments: [...payments].sort((a, b) => a.position - b.position).map(toWirePayment),
+  };
+}
+
+export function toWireMovement(movement: CashMovement): WireMovement {
+  return {
+    id: movement.id,
+    cashDayId: movement.cashDayId,
+    type: movement.type,
+    amountCents: movement.amountCents,
+    reason: movement.reason,
+    operatorName: movement.operatorName,
+    createdAt: movement.createdAt,
+  };
+}
+
+/** Local records of a sale received from the server. */
+export function recordsFromBundle(bundle: SaleBundle): {
+  sale: Sale;
+  items: SaleItem[];
+  payments: Payment[];
+} {
+  const { sale } = bundle;
+  const meta = { createdAt: sale.createdAt, updatedAt: sale.updatedAt, syncedAt: sale.syncedAt };
+  return {
+    sale,
+    items: bundle.items.map((item) => ({ ...item, saleId: sale.id, ...meta })),
+    payments: bundle.payments.map((payment) => ({ ...payment, saleId: sale.id, ...meta })),
+  };
+}
+
+/**
+ * Why a sale must be refused, or [] when it is consistent: items and payments
+ * add up to the total, the piece count matches and change only exists on cash.
+ * The same check the terminal runs on its own database (closing.ts).
+ */
+export function saleBundleProblems(
+  op: Pick<SaleCreateOp, 'sale' | 'items' | 'payments'>,
+): IntegrityProblem[] {
+  const stub = { createdAt: op.sale.createdAt, updatedAt: op.sale.createdAt, syncedAt: null };
+  const sale: Sale = {
+    ...op.sale,
+    terminalId: '',
+    terminalCode: '',
+    status: 'completed',
+    cancelledAt: null,
+    cancelReason: null,
+    cancelledByTerminalId: null,
+    cancelledByOperator: null,
+    lateAfterClose: false,
+    updatedAt: op.sale.createdAt,
+    syncedAt: null,
+  };
+  const items = op.items.map((item) => ({ ...item, saleId: sale.id, ...stub }));
+  const payments = op.payments.map((payment) => ({ ...payment, saleId: sale.id, ...stub }));
+  return [...new Set(checkSalesIntegrity([sale], items, payments).map((issue) => issue.problem))];
+}
+
+/** One-way transitions: a cancelled sale never goes back, a closed day never reopens. */
+export function canCancel(sale: Pick<Sale, 'status'>): boolean {
+  return sale.status === 'completed';
+}
+
+/** True when a create for an existing sale id carries the same sale (a harmless resend). */
+export function sameSale(stored: Sale, incoming: WireSale): boolean {
+  return (
+    stored.cashDayId === incoming.cashDayId &&
+    stored.number === incoming.number &&
+    stored.totalCents === incoming.totalCents &&
+    stored.itemCount === incoming.itemCount &&
+    stored.createdAt === incoming.createdAt
+  );
+}

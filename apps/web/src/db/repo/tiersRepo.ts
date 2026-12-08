@@ -6,7 +6,7 @@ import {
   validateTierLabel,
   validateTierPrice,
 } from '@caixa/domain/tiers';
-import type { Cents, ISODateTime, PriceTier, TierColorKey, UUID } from '@caixa/domain/types';
+import type { Cents, ISODateTime, PriceTier, TierColorKey, UUID } from '@caixa/domain/v1/types';
 import { db, newId } from '../schema';
 
 /** From the cheapest to the dearest (ties: oldest first), so the buttons are easy to find. */

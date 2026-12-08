@@ -1,6 +1,6 @@
-import { serializeBackup, validateBackup } from '@caixa/domain/backup';
+import { serializeBackup, validateBackup } from '@caixa/domain/v1/backup';
 import { daysBetween } from '@caixa/domain/dates';
-import type { BackupFile, ISODateTime } from '@caixa/domain/types';
+import type { BackupFile, ISODateTime } from '@caixa/domain/v1/types';
 import { db } from '../schema';
 
 const BUSINESS_TABLES = [

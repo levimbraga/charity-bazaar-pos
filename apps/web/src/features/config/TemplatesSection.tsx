@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Button } from '../../components/Button';
 import { labelsPerSheet } from '@caixa/domain/labels';
-import type { LabelTemplate, PriceTier } from '@caixa/domain/types';
+import type { LabelTemplate, PriceTier } from '@caixa/domain/v1/types';
 import { TemplateEditor } from '../etiquetas/TemplateEditor';
 
 export function TemplatesSection({

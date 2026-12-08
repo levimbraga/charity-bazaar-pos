@@ -1,12 +1,28 @@
 import { sumCents } from './money';
-import type { CashSession, Cents, Payment, PaymentMethod, Sale, SaleItem, UUID } from './types';
+import type {
+  CardMachineTotal,
+  CashDay,
+  CashMovement,
+  Cents,
+  Payment,
+  PaymentMethod,
+  Sale,
+  SaleItem,
+  UUID,
+} from './types';
 
 /** Up to this absolute difference the drawer is "almost right" (amber). */
 export const SMALL_DIFF_CENTS: Cents = 500;
 
 export type DifferenceLevel = 'ok' | 'small' | 'large';
 
-export interface SessionSummary {
+export function differenceLevel(differenceCents: number): DifferenceLevel {
+  if (differenceCents === 0) return 'ok';
+  return Math.abs(differenceCents) <= SMALL_DIFF_CENTS ? 'small' : 'large';
+}
+
+/** Totals of a set of sales and drawer movements. Cancelled sales stay out of every money total. */
+export interface DayTotals {
   /** Completed sales only. */
   salesCount: number;
   itemsCount: number;
@@ -16,65 +32,185 @@ export interface SessionSummary {
   changeGivenCents: Cents;
   cancelledCount: number;
   cancelledCents: Cents;
-  openingFloatCents: Cents;
-  /** Opening float + cash sales (cash amounts are already net of change). */
-  expectedCashCents: Cents;
-  countedCashCents: Cents | null;
-  /** counted - expected; null while nothing was counted. Negative = cash missing. */
-  differenceCents: number | null;
-  differenceLevel: DifferenceLevel | null;
+  withdrawalsCount: number;
+  withdrawalsCents: Cents;
+  depositsCount: number;
+  depositsCents: Cents;
 }
 
-export function differenceLevel(differenceCents: number): DifferenceLevel {
-  if (differenceCents === 0) return 'ok';
-  return Math.abs(differenceCents) <= SMALL_DIFF_CENTS ? 'small' : 'large';
+export interface TerminalTotals extends DayTotals {
+  terminalId: UUID;
+  terminalCode: string;
+}
+
+/** What the system expects against what a person counted or read on a device. */
+export interface ClosingCheck {
+  /** Can only be negative if more was withdrawn than the drawer ever held. */
+  expectedCents: number;
+  /** null = not informed. */
+  informedCents: Cents | null;
+  /** informed - expected. Negative = missing. */
+  differenceCents: number | null;
+  level: DifferenceLevel | null;
+}
+
+/** Records that reached the server after the day was closed. They are in the totals, and highlighted. */
+export interface LateTotals {
+  salesCount: number;
+  grossCents: Cents;
+  cancelledCount: number;
+  movementsCount: number;
+}
+
+export interface DaySummary extends DayTotals {
+  dayId: string;
+  openingFloatCents: Cents;
+  /** Drawer: opening float + cash sales (net of change) + deposits - withdrawals, all terminals. */
+  cash: ClosingCheck;
+  /** Debit + credit against the card machine total(s). */
+  card: ClosingCheck;
+  /** Pix against what was checked on the phone or statement (optional). */
+  pix: ClosingCheck;
+  cardMachineTotals: CardMachineTotal[];
+  byTerminal: TerminalTotals[];
+  late: LateTotals;
+}
+
+/** What is typed at closing. Passing it overrides what is stored in the day (live preview). */
+export interface ClosingCounts {
+  countedCashCents: Cents | null;
+  cardMachineTotals: readonly CardMachineTotal[];
+  pixCheckedCents: Cents | null;
+}
+
+function emptyTotals(): DayTotals {
+  return {
+    salesCount: 0,
+    itemsCount: 0,
+    grossCents: 0,
+    byMethod: { cash: 0, debit: 0, credit: 0, pix: 0 },
+    changeGivenCents: 0,
+    cancelledCount: 0,
+    cancelledCents: 0,
+    withdrawalsCount: 0,
+    withdrawalsCents: 0,
+    depositsCount: 0,
+    depositsCents: 0,
+  };
+}
+
+function check(expectedCents: number, informedCents: Cents | null): ClosingCheck {
+  const difference = informedCents === null ? null : informedCents - expectedCents;
+  return {
+    expectedCents,
+    informedCents,
+    differenceCents: difference,
+    level: difference === null ? null : differenceLevel(difference),
+  };
 }
 
 /**
- * Totals of a cash session. Cancelled sales stay out of every total.
- * `countedCashCents` overrides the value stored in the session (live preview
- * while the operator is typing the count).
+ * Consolidated totals of a cash day, for all terminals and per terminal.
+ * Only records of this day are considered; cancelled sales stay out of every
+ * money total. The counted amounts never change what is expected (blind count):
+ * they only produce the differences.
  */
-export function summarizeSession(
-  session: CashSession,
+export function summarizeDay(
+  day: CashDay,
   sales: readonly Sale[],
   items: readonly SaleItem[],
   payments: readonly Payment[],
-  countedCashCents: Cents | null = session.countedCashCents,
-): SessionSummary {
-  const sessionSales = sales.filter((sale) => sale.sessionId === session.id);
-  const completed = sessionSales.filter((sale) => sale.status === 'completed');
-  const cancelled = sessionSales.filter((sale) => sale.status === 'cancelled');
-  const completedIds = new Set<UUID>(completed.map((sale) => sale.id));
+  movements: readonly CashMovement[],
+  counts: ClosingCounts = day,
+): DaySummary {
+  const total = emptyTotals();
+  const perTerminal = new Map<UUID, TerminalTotals>();
+  const totalsOf = (terminalId: UUID, terminalCode: string): TerminalTotals => {
+    let totals = perTerminal.get(terminalId);
+    if (!totals) {
+      totals = { terminalId, terminalCode, ...emptyTotals() };
+      perTerminal.set(terminalId, totals);
+    }
+    return totals;
+  };
+  const late: LateTotals = { salesCount: 0, grossCents: 0, cancelledCount: 0, movementsCount: 0 };
 
-  const byMethod: Record<PaymentMethod, Cents> = { cash: 0, debit: 0, credit: 0, pix: 0 };
-  let changeGivenCents = 0;
-  for (const payment of payments) {
-    if (!completedIds.has(payment.saleId)) continue;
-    byMethod[payment.method] = sumCents([byMethod[payment.method], payment.amountCents]);
-    changeGivenCents = sumCents([changeGivenCents, payment.changeCents ?? 0]);
+  const completed = new Map<UUID, TerminalTotals>();
+  for (const sale of sales) {
+    if (sale.cashDayId !== day.id) continue;
+    const terminal = totalsOf(sale.terminalId, sale.terminalCode);
+    if (sale.status === 'completed') {
+      completed.set(sale.id, terminal);
+      for (const totals of [total, terminal]) {
+        totals.salesCount += 1;
+        totals.grossCents = sumCents([totals.grossCents, sale.totalCents]);
+      }
+      if (sale.lateAfterClose) {
+        late.salesCount += 1;
+        late.grossCents = sumCents([late.grossCents, sale.totalCents]);
+      }
+    } else {
+      for (const totals of [total, terminal]) {
+        totals.cancelledCount += 1;
+        totals.cancelledCents = sumCents([totals.cancelledCents, sale.totalCents]);
+      }
+      if (sale.lateAfterClose) late.cancelledCount += 1;
+    }
   }
 
-  const itemsCount = items
-    .filter((item) => completedIds.has(item.saleId))
-    .reduce((count, item) => count + item.qty, 0);
+  for (const payment of payments) {
+    const terminal = completed.get(payment.saleId);
+    if (!terminal) continue;
+    for (const totals of [total, terminal]) {
+      totals.byMethod[payment.method] = sumCents([
+        totals.byMethod[payment.method],
+        payment.amountCents,
+      ]);
+      totals.changeGivenCents = sumCents([totals.changeGivenCents, payment.changeCents ?? 0]);
+    }
+  }
 
-  const expectedCashCents = sumCents([session.openingFloatCents, byMethod.cash]);
-  const differenceCents = countedCashCents === null ? null : countedCashCents - expectedCashCents;
+  for (const item of items) {
+    const terminal = completed.get(item.saleId);
+    if (!terminal) continue;
+    total.itemsCount += item.qty;
+    terminal.itemsCount += item.qty;
+  }
+
+  for (const movement of movements) {
+    if (movement.cashDayId !== day.id) continue;
+    const terminal = totalsOf(movement.terminalId, movement.terminalCode);
+    for (const totals of [total, terminal]) {
+      if (movement.type === 'withdrawal') {
+        totals.withdrawalsCount += 1;
+        totals.withdrawalsCents = sumCents([totals.withdrawalsCents, movement.amountCents]);
+      } else {
+        totals.depositsCount += 1;
+        totals.depositsCents = sumCents([totals.depositsCents, movement.amountCents]);
+      }
+    }
+    if (movement.lateAfterClose) late.movementsCount += 1;
+  }
+
+  const expectedCash =
+    sumCents([day.openingFloatCents, total.byMethod.cash, total.depositsCents]) -
+    total.withdrawalsCents;
+  const machines = counts.cardMachineTotals.map((machine) => ({ ...machine }));
+  const cardInformed =
+    machines.length === 0 ? null : sumCents(machines.map((machine) => machine.totalCents));
 
   return {
-    salesCount: completed.length,
-    itemsCount,
-    grossCents: sumCents(completed.map((sale) => sale.totalCents)),
-    byMethod,
-    changeGivenCents,
-    cancelledCount: cancelled.length,
-    cancelledCents: sumCents(cancelled.map((sale) => sale.totalCents)),
-    openingFloatCents: session.openingFloatCents,
-    expectedCashCents,
-    countedCashCents,
-    differenceCents,
-    differenceLevel: differenceCents === null ? null : differenceLevel(differenceCents),
+    ...total,
+    dayId: day.id,
+    openingFloatCents: day.openingFloatCents,
+    cash: check(expectedCash, counts.countedCashCents),
+    card: check(sumCents([total.byMethod.debit, total.byMethod.credit]), cardInformed),
+    pix: check(total.byMethod.pix, counts.pixCheckedCents),
+    cardMachineTotals: machines,
+    byTerminal: [...perTerminal.values()].sort((a, b) =>
+      a.terminalCode.localeCompare(b.terminalCode),
+    ),
+    late,
   };
 }
 
@@ -86,7 +222,7 @@ export type IntegrityProblem =
   | 'payment_change'
   /** "cancelled" without a cancellation time, or the other way round. */
   | 'status'
-  /** Two sales with the same number in the same cash session. */
+  /** Two sales with the same number on the same terminal and day. */
   | 'duplicate_number'
   /** An item or payment that belongs to no sale (saleNumber is 0). */
   | 'orphan';
@@ -109,7 +245,7 @@ function paymentChangeOk(payment: Payment): boolean {
 /**
  * Consistency check of stored sales (spec 7.6): payments and items add up to
  * the total, itemCount matches, change only exists on cash and adds up, the
- * status agrees with the cancellation time, numbers are unique per session and
+ * status agrees with the cancellation time, numbers are unique per terminal and day and
  * no item or payment is left without its sale. Reports, never fixes.
  */
 export function checkSalesIntegrity(
@@ -152,7 +288,7 @@ export function checkSalesIntegrity(
     if ((sale.status === 'cancelled') !== (sale.cancelledAt !== null)) {
       issues.push({ ...base, problem: 'status' });
     }
-    const numberKey = `${sale.sessionId}#${sale.number}`;
+    const numberKey = `${sale.cashDayId}#${sale.terminalId}#${sale.number}`;
     if (numbersSeen.has(numberKey)) issues.push({ ...base, problem: 'duplicate_number' });
     numbersSeen.add(numberKey);
   }

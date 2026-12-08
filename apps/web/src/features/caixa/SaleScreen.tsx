@@ -18,8 +18,8 @@ import {
 } from '@caixa/domain/cart';
 import { CartNotEmptyError } from '@caixa/domain/errors';
 import { remaining, totalChange } from '@caixa/domain/payment';
-import { UNDO_WINDOW_MS } from '@caixa/domain/sales';
-import type { Cart, PriceTier } from '@caixa/domain/types';
+import { UNDO_WINDOW_MS } from '@caixa/domain/v1/sales';
+import type { Cart, PriceTier } from '@caixa/domain/v1/types';
 import { useBeep } from '../../hooks/useBeep';
 import { useHotkeys } from '../../hooks/useHotkeys';
 import { useScanner } from '../../hooks/useScanner';

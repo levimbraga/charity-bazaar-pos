@@ -3,7 +3,7 @@
 export { formatBRL, formatDecimal } from '@caixa/domain/money';
 export { formatDate, formatDateTime, formatTime, localDayKey } from '@caixa/domain/dates';
 
-import type { PaymentMethod } from '@caixa/domain/types';
+import type { PaymentMethod } from '@caixa/domain/v1/types';
 
 export const PAYMENT_LABEL: Record<PaymentMethod, string> = {
   cash: 'Dinheiro',

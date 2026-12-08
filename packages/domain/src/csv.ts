@@ -1,6 +1,7 @@
 import { formatDate, formatTime } from './dates';
 import { formatDecimal } from './money';
-import type { CashSession, Cents, DayKey, Payment, PaymentMethod, Sale, SaleItem } from './types';
+import { MOVEMENT_LABEL, formatSaleNumber } from './cashDay';
+import type { CashMovement, Cents, DayKey, Payment, PaymentMethod, Sale, SaleItem } from './types';
 
 // CSV made for Excel in pt-BR: ';' separator, decimal comma, UTF-8 with BOM, CRLF.
 export const CSV_SEPARATOR = ';';
@@ -22,6 +23,18 @@ export const SALES_CSV_HEADERS = [
   'Crédito',
   'Pix',
   'Troco',
+  'Após o fechamento',
+] as const;
+
+export const MOVEMENTS_CSV_HEADERS = [
+  'Data',
+  'Hora',
+  'Caixa',
+  'Operador',
+  'Tipo',
+  'Valor',
+  'Motivo',
+  'Após o fechamento',
 ] as const;
 
 export const ITEMS_CSV_HEADERS = [
@@ -64,12 +77,13 @@ const STATUS_LABEL = { completed: 'Concluída', cancelled: 'Cancelada' } as cons
 
 export interface CsvSaleRow {
   sale: Sale;
-  session: Pick<CashSession, 'registerName' | 'operatorName'>;
+  /** Name of the terminal that made the sale ("Caixa 2"). */
+  terminalName: string;
   payments: readonly Payment[];
 }
 
 export function buildSalesCsv(rows: readonly CsvSaleRow[], timeZone?: string): string {
-  const lines = rows.map(({ sale, session, payments }) => {
+  const lines = rows.map(({ sale, terminalName, payments }) => {
     const byMethod: Record<PaymentMethod, Cents> = { cash: 0, debit: 0, credit: 0, pix: 0 };
     let change = 0;
     for (const payment of payments) {
@@ -79,9 +93,9 @@ export function buildSalesCsv(rows: readonly CsvSaleRow[], timeZone?: string): s
     return [
       formatDate(sale.createdAt, timeZone),
       formatTime(sale.createdAt, timeZone),
-      csvText(session.registerName),
-      csvText(session.operatorName),
-      String(sale.number),
+      csvText(terminalName),
+      csvText(sale.operatorName),
+      formatSaleNumber(sale),
       STATUS_LABEL[sale.status],
       csvText(sale.cancelReason ?? ''),
       String(sale.itemCount),
@@ -91,6 +105,7 @@ export function buildSalesCsv(rows: readonly CsvSaleRow[], timeZone?: string): s
       csvMoney(byMethod.credit),
       csvMoney(byMethod.pix),
       csvMoney(change),
+      sale.lateAfterClose ? 'Sim' : '',
     ];
   });
   return toCsv(SALES_CSV_HEADERS, lines);
@@ -98,18 +113,18 @@ export function buildSalesCsv(rows: readonly CsvSaleRow[], timeZone?: string): s
 
 export interface CsvItemRow {
   sale: Sale;
-  session: Pick<CashSession, 'registerName'>;
+  terminalName: string;
   item: SaleItem;
   /** Tier code ('BZ003') or '' for a custom amount. */
   tierCode: string;
 }
 
 export function buildItemsCsv(rows: readonly CsvItemRow[], timeZone?: string): string {
-  const lines = rows.map(({ sale, session, item, tierCode }) => [
+  const lines = rows.map(({ sale, terminalName, item, tierCode }) => [
     formatDate(sale.createdAt, timeZone),
     formatTime(sale.createdAt, timeZone),
-    csvText(session.registerName),
-    String(sale.number),
+    csvText(terminalName),
+    formatSaleNumber(sale),
     STATUS_LABEL[sale.status],
     csvText(item.label),
     csvText(tierCode),
@@ -120,8 +135,31 @@ export function buildItemsCsv(rows: readonly CsvItemRow[], timeZone?: string): s
   return toCsv(ITEMS_CSV_HEADERS, lines);
 }
 
+export interface CsvMovementRow {
+  movement: CashMovement;
+  terminalName: string;
+}
+
+export function buildMovementsCsv(rows: readonly CsvMovementRow[], timeZone?: string): string {
+  const lines = rows.map(({ movement, terminalName }) => [
+    formatDate(movement.createdAt, timeZone),
+    formatTime(movement.createdAt, timeZone),
+    csvText(terminalName),
+    csvText(movement.operatorName),
+    MOVEMENT_LABEL[movement.type],
+    csvMoney(movement.amountCents),
+    csvText(movement.reason),
+    movement.lateAfterClose ? 'Sim' : '',
+  ]);
+  return toCsv(MOVEMENTS_CSV_HEADERS, lines);
+}
+
 /** `bazar-vendas-2026-12-14.csv` or `bazar-itens-2026-12-01_a_2026-12-14.csv`. */
-export function csvFileName(kind: 'vendas' | 'itens', fromDay: DayKey, toDay?: DayKey): string {
+export function csvFileName(
+  kind: 'vendas' | 'itens' | 'movimentos',
+  fromDay: DayKey,
+  toDay?: DayKey,
+): string {
   const range = toDay && toDay !== fromDay ? `${fromDay}_a_${toDay}` : fromDay;
   return `bazar-${kind}-${range}.csv`;
 }

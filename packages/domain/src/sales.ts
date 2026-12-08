@@ -8,7 +8,17 @@ import {
   UndoNotAllowedError,
 } from './errors';
 import { canFinalize } from './payment';
-import type { Cart, CartLine, ISODateTime, Payment, Sale, SaleItem, SyncMeta, UUID } from './types';
+import type {
+  Cart,
+  CartLine,
+  CashDayId,
+  ISODateTime,
+  Payment,
+  Sale,
+  SaleItem,
+  SyncMeta,
+  UUID,
+} from './types';
 
 export const CANCEL_REASON_MIN = 3;
 export const CANCEL_REASON_MAX = 120;
@@ -59,20 +69,34 @@ export interface SaleRecords {
  */
 export function buildSaleRecords(
   cart: Cart,
-  ctx: { sessionId: UUID; number: number; now: ISODateTime; newId: () => UUID },
+  ctx: {
+    cashDayId: CashDayId;
+    terminalId: UUID;
+    terminalCode: string;
+    operatorName: string;
+    number: number;
+    now: ISODateTime;
+    newId: () => UUID;
+  },
 ): SaleRecords {
   if (cart.lines.length === 0) throw new CartEmptyError();
   if (!canFinalize(cart)) throw new PaymentMismatchError();
   const saleId = ctx.newId();
   const sale: Sale = {
     id: saleId,
-    sessionId: ctx.sessionId,
+    cashDayId: ctx.cashDayId,
+    terminalId: ctx.terminalId,
+    terminalCode: ctx.terminalCode,
     number: ctx.number,
+    operatorName: validateOperatorName(ctx.operatorName),
     totalCents: cartTotal(cart),
     itemCount: cartItemCount(cart),
     status: 'completed',
     cancelledAt: null,
     cancelReason: null,
+    cancelledByTerminalId: null,
+    cancelledByOperator: null,
+    lateAfterClose: false,
     ...meta(ctx.now),
   };
   // Stored oldest-first (the cart keeps the newest line on top).
@@ -100,18 +124,25 @@ export function buildSaleRecords(
 }
 
 /** Cancelled copy of a sale. A cancelled sale can never be "uncancelled". */
-export function cancelSaleRecord(sale: Sale, reason: string, now: ISODateTime): Sale {
+export function cancelSaleRecord(
+  sale: Sale,
+  reason: string,
+  now: ISODateTime,
+  by: { terminalId: UUID; operatorName: string },
+): Sale {
   if (sale.status === 'cancelled') throw new SaleAlreadyCancelledError();
   return {
     ...sale,
     status: 'cancelled',
     cancelledAt: now,
     cancelReason: validateCancelReason(reason),
+    cancelledByTerminalId: by.terminalId,
+    cancelledByOperator: by.operatorName,
     updatedAt: now,
   };
 }
 
-/** Undo is only for the last sale of the session, shortly after it was made. */
+/** Undo is only for the last sale of this terminal, shortly after it was made. */
 export function assertCanUndo(
   sale: Sale,
   lastSaleNumber: number,

@@ -2,8 +2,8 @@ import { useId, useState } from 'react';
 import { Button } from '../../components/Button';
 import { Modal } from '../../components/Modal';
 import { restoreBackup } from '../../db/repo/backupRepo';
-import { summarizeBackup } from '@caixa/domain/backup';
-import type { BackupFile } from '@caixa/domain/types';
+import { summarizeBackup } from '@caixa/domain/v1/backup';
+import type { BackupFile } from '@caixa/domain/v1/types';
 import { errorMessage } from '../../lib/errorMessages';
 import { formatDateTime } from '../../lib/format';
 

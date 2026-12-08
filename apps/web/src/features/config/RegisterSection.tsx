@@ -2,7 +2,7 @@ import { useId, useState } from 'react';
 import { Button } from '../../components/Button';
 import { useToast } from '../../components/toastContext';
 import { setRegisterName, setSoundEnabled, type AppSettings } from '../../db/repo/settingsRepo';
-import { REGISTER_NAME_MAX } from '@caixa/domain/sales';
+import { REGISTER_NAME_MAX } from '@caixa/domain/v1/sales';
 import { beepError, beepSaleDone, beepSuccess, setAudioEnabled } from '../../lib/audio';
 
 export function RegisterSection({ settings }: { settings: AppSettings }) {

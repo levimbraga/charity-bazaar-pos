@@ -15,7 +15,7 @@ import {
   templateProblems,
   type LabelJob,
 } from '@caixa/domain/labels';
-import type { LabelTemplate, PriceTier } from '@caixa/domain/types';
+import type { LabelTemplate, PriceTier } from '@caixa/domain/v1/types';
 import { useAppSettings } from '../../hooks/useAppSettings';
 import { useTemplates } from '../../hooks/useTemplates';
 import { useTiers } from '../../hooks/useTiers';

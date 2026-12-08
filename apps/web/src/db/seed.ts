@@ -1,7 +1,7 @@
 import { formatTierCode } from '@caixa/domain/barcode';
 import { defaultTemplates } from '@caixa/domain/labels';
 import { defaultTierLabel } from '@caixa/domain/tiers';
-import type { ISODateTime, PriceTier, TierColorKey } from '@caixa/domain/types';
+import type { ISODateTime, PriceTier, TierColorKey } from '@caixa/domain/v1/types';
 import { DEFAULT_PIN, hashPin } from '../lib/pin';
 import { db, newId } from './schema';
 import { DEFAULT_REGISTER_NAME, SETTING_KEYS } from './repo/settingsRepo';

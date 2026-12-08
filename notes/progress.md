@@ -167,3 +167,20 @@
 - ESLint, Prettier e a verificação de caracteres invisíveis ficam na raiz e cobrem os três pacotes.
 - Verificação: typecheck, lint, 380 testes (257 no domínio + 123 no app), build e 24 e2e passando. Cobertura do
   domínio: 98,9% de linhas.
+
+## F2-M2 — Domínio novo (concluído)
+
+- `packages/domain/src`: `types.ts` (Terminal, CashDay, CashMovement; a venda ganhou `cashDayId`, `terminalId`,
+  `terminalCode`, `operatorName`, quem cancelou e `lateAfterClose`), `cashDay.ts` (abrir o dia, movimento de
+  gaveta, dados do fechamento, conflito de abertura, código do terminal, dia esquecido), `closing.ts`
+  (`summarizeDay`: consolidado e por terminal; dinheiro, cartão e Pix cada um com esperado × informado),
+  `monthReport.ts` + `reportLayout.ts` (o layout do relatório mora num arquivo só), `sync.ts` (o contrato entre
+  terminal e servidor) e `schemas.ts` (valibot, usado nos dois lados).
+- Testes novos: fechamento (sangria, reforço, várias maquininhas, Pix opcional, contagem cega, tardias, por
+  terminal), relatório mensal (dia a dia, mês vazio, dia sem fechamento, virada de mês), contrato de
+  sincronização e schemas (negativo, float, texto no lugar de número, soma que não fecha).
+- Cobertura do domínio novo: 98,8% de linhas (limite 95%).
+- `packages/domain/src/v1/`: cópia temporária das regras da fase 1 que mudaram de forma. O aplicativo continua
+  nelas até o F2-M4, para cada marco terminar com a verificação completa verde. Será apagada no F2-M4.
+- Verificação: typecheck, lint, 493 testes (370 no domínio, contando os 79 da cópia v1, + 123 no app), build e
+  24 e2e passando.

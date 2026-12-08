@@ -1,4 +1,4 @@
-import type { ISODateTime } from '@caixa/domain/types';
+import type { ISODateTime } from '@caixa/domain/v1/types';
 import { requestPersistentStorage } from '../lib/storage';
 import { setStoragePersisted } from './repo/settingsRepo';
 import { db } from './schema';

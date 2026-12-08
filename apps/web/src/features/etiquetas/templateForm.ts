@@ -1,6 +1,6 @@
 import { InvalidTemplateError } from '@caixa/domain/errors';
 import { designLabel, templateProblems } from '@caixa/domain/labels';
-import type { LabelTemplate } from '@caixa/domain/types';
+import type { LabelTemplate } from '@caixa/domain/v1/types';
 
 export type NumericField = Exclude<keyof LabelTemplate, 'id' | 'name' | 'isDefault'>;
 

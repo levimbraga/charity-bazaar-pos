@@ -1,5 +1,5 @@
-import type { ISODateTime, Setting } from '@caixa/domain/types';
-import { REGISTER_NAME_MAX } from '@caixa/domain/sales';
+import type { ISODateTime, Setting } from '@caixa/domain/v1/types';
+import { REGISTER_NAME_MAX } from '@caixa/domain/v1/sales';
 import { DEFAULT_PIN, hashPin } from '../../lib/pin';
 import { db } from '../schema';
 

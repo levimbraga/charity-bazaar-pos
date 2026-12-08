@@ -4,7 +4,7 @@ import { Button } from '../../components/Button';
 import { MoneyInput } from '../../components/MoneyInput';
 import { openSession } from '../../db/repo/sessionsRepo';
 import { MAX_DRAWER_CENTS, parseBRLDetailed } from '@caixa/domain/money';
-import { OPERATOR_NAME_MAX, OPERATOR_NAME_MIN, REGISTER_NAME_MAX } from '@caixa/domain/sales';
+import { OPERATOR_NAME_MAX, OPERATOR_NAME_MIN, REGISTER_NAME_MAX } from '@caixa/domain/v1/sales';
 import { useAppSettings } from '../../hooks/useAppSettings';
 import { useCurrentSession } from '../../hooks/useCurrentSession';
 import { errorMessage } from '../../lib/errorMessages';

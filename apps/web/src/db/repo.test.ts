@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { at, resetDb } from '../test/db';
-import { T0 } from '@caixa/domain/test/factories';
-import { BACKUP_SCHEMA_VERSION } from '@caixa/domain/backup';
+import { T0 } from '@caixa/domain/v1/test/factories';
+import { BACKUP_SCHEMA_VERSION } from '@caixa/domain/v1/backup';
 import { addCustom, addTier, emptyCart } from '@caixa/domain/cart';
 import {
   CartNotEmptyError,
@@ -19,8 +19,8 @@ import {
   UndoNotAllowedError,
 } from '@caixa/domain/errors';
 import { addPayment } from '@caixa/domain/payment';
-import { UNDO_REASON } from '@caixa/domain/sales';
-import type { Cart, PriceTier } from '@caixa/domain/types';
+import { UNDO_REASON } from '@caixa/domain/v1/sales';
+import type { Cart, PriceTier } from '@caixa/domain/v1/types';
 import { exportBackup, restoreBackup } from './repo/backupRepo';
 import { getDraft, hasDraft, saveDraft } from './repo/draftRepo';
 import { deleteTemplate, listTemplates, saveTemplate } from './repo/labelTemplatesRepo';

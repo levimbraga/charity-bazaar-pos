@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { EmptyState } from '../../components/EmptyState';
 import { TagIcon } from '../../components/icons';
 import { lineSubtotal } from '@caixa/domain/cart';
-import type { Cart } from '@caixa/domain/types';
+import type { Cart } from '@caixa/domain/v1/types';
 import { formatBRL } from '../../lib/format';
 
 const stepClass =

@@ -6,7 +6,10 @@
   "license": "MIT",
   "type": "module",
   "exports": {
-    "./*": "./src/*.ts"
+    "./*": "./src/*.ts",
+    "./v1/*": "./src/v1/*.ts",
+    "./v1/test/*": "./src/v1/test/*.ts",
+    "./test/*": "./src/test/*.ts"
   },
   "scripts": {
     "test": "vitest run",
@@ -17,5 +20,8 @@
     "@vitest/coverage-v8": "^5.1.2",
     "typescript": "~6.0.3",
     "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "valibot": "^1.6.0"
   }
 }

@@ -8,9 +8,9 @@ import {
   markBackupDone,
   setSetting,
 } from '../../db/repo/settingsRepo';
-import { backupFileName } from '@caixa/domain/backup';
-import { csvFileName } from '@caixa/domain/csv';
-import type { CashSession, DayKey } from '@caixa/domain/types';
+import { backupFileName } from '@caixa/domain/v1/backup';
+import { csvFileName } from '@caixa/domain/v1/csv';
+import type { CashSession, DayKey } from '@caixa/domain/v1/types';
 import { CSV_MIME, JSON_MIME, downloadTextFile } from '../../lib/download';
 import { localDayKey, nowIso } from '../../lib/format';
 

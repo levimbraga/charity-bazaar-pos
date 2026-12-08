@@ -38,7 +38,7 @@ import type {
   Sale,
   SaleItem,
   Setting,
-} from '@caixa/domain/types';
+} from '@caixa/domain/v1/types';
 
 export const DB_NAME = 'caixa-bazar';
 export const DB_SCHEMA_VERSION = 1;

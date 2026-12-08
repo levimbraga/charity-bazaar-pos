@@ -1,12 +1,12 @@
-import { summarizeSession, type SessionSummary } from '@caixa/domain/closing';
+import { summarizeSession, type SessionSummary } from '@caixa/domain/v1/closing';
 import {
   CartNotEmptyError,
   NoOpenSessionError,
   SessionAlreadyOpenError,
 } from '@caixa/domain/errors';
 import { assertCents } from '@caixa/domain/money';
-import { REGISTER_NAME_MAX, validateOperatorName } from '@caixa/domain/sales';
-import type { CashSession, Cents, ISODateTime, UUID } from '@caixa/domain/types';
+import { REGISTER_NAME_MAX, validateOperatorName } from '@caixa/domain/v1/sales';
+import type { CashSession, Cents, ISODateTime, UUID } from '@caixa/domain/v1/types';
 import { db, newId } from '../schema';
 import { DEFAULT_REGISTER_NAME } from './settingsRepo';
 

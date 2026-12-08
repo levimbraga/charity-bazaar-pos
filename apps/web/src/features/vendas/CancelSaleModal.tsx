@@ -3,8 +3,8 @@ import { Button } from '../../components/Button';
 import { Modal } from '../../components/Modal';
 import { useToast } from '../../components/toastContext';
 import { cancelSale } from '../../db/repo/salesRepo';
-import { CANCEL_REASON_MAX, CANCEL_REASON_MIN, QUICK_CANCEL_REASONS } from '@caixa/domain/sales';
-import type { Sale } from '@caixa/domain/types';
+import { CANCEL_REASON_MAX, CANCEL_REASON_MIN, QUICK_CANCEL_REASONS } from '@caixa/domain/v1/sales';
+import type { Sale } from '@caixa/domain/v1/types';
 import { errorMessage } from '../../lib/errorMessages';
 import { formatBRL, nowIso } from '../../lib/format';
 

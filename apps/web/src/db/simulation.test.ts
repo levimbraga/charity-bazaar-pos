@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { at, resetDb } from '../test/db';
 import { addCustom, addTier, cartTotal, emptyCart } from '@caixa/domain/cart';
 import { addPayment, canFinalize, remaining } from '@caixa/domain/payment';
-import type { Cart, PaymentMethod, PriceTier } from '@caixa/domain/types';
+import type { Cart, PaymentMethod, PriceTier } from '@caixa/domain/v1/types';
 import {
   cancelSale,
   checkOpenSessionIntegrity,

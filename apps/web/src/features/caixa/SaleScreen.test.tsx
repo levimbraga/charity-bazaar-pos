@@ -12,12 +12,12 @@ import { getDraft } from '../../db/repo/draftRepo';
 import { getSessionSalesData, listSalesBySession } from '../../db/repo/salesRepo';
 import { openSession } from '../../db/repo/sessionsRepo';
 import { listTiers } from '../../db/repo/tiersRepo';
-import type { PriceTier } from '@caixa/domain/types';
+import type { PriceTier } from '@caixa/domain/v1/types';
 import { setAudioEnabled } from '../../lib/audio';
 import { installScanGuard, resetScanGuardForTests } from '../../lib/scanGuard';
 import { simulateScan } from '../../lib/simulateScan';
 import { resetDb } from '../../test/db';
-import { T0 } from '@caixa/domain/test/factories';
+import { T0 } from '@caixa/domain/v1/test/factories';
 import { SaleScreen } from './SaleScreen';
 
 let tiers: PriceTier[];

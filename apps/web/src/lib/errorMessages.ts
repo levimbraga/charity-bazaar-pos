@@ -20,6 +20,9 @@ const MESSAGES: Record<DomainError['code'], string> = {
   INVALID_TEMPLATE: 'As medidas do modelo de etiqueta não fecham.',
   INVALID_BACKUP: 'Este arquivo não é um backup válido do Caixa do Bazar. Nada foi alterado.',
   INVALID_PIN: 'O PIN precisa ter 4 números.',
+  INVALID_MOVEMENT: 'Confira o valor e o motivo do movimento.',
+  INVALID_CLOSING: 'Confira os valores do fechamento.',
+  NOT_PAIRED: 'Este computador ainda não está ligado ao bazar.',
 };
 
 /** Portuguese message for any error thrown by the domain or the repositories. */

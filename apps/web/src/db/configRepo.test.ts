@@ -1,7 +1,7 @@
 // Repository helpers behind the Configurações and Sobre screens.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { at, resetDb } from '../test/db';
-import { T0 } from '@caixa/domain/test/factories';
+import { T0 } from '@caixa/domain/v1/test/factories';
 import { addTier, emptyCart } from '@caixa/domain/cart';
 import { addPayment } from '@caixa/domain/payment';
 import { getBackupStatus } from './repo/backupRepo';

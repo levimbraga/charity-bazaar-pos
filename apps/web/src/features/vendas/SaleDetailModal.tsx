@@ -1,6 +1,6 @@
 import { Button } from '../../components/Button';
 import { Modal } from '../../components/Modal';
-import type { Payment, Sale, SaleItem } from '@caixa/domain/types';
+import type { Payment, Sale, SaleItem } from '@caixa/domain/v1/types';
 import { PAYMENT_LABEL, formatBRL, formatTime, pieces } from '../../lib/format';
 import { StatusBadge } from './StatusBadge';
 

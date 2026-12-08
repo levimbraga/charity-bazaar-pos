@@ -1,4 +1,4 @@
-import { checkSalesIntegrity, type IntegrityIssue } from '@caixa/domain/closing';
+import { checkSalesIntegrity, type IntegrityIssue } from '@caixa/domain/v1/closing';
 import {
   CartNotEmptyError,
   NoOpenSessionError,
@@ -11,7 +11,7 @@ import {
   buildSaleRecords,
   cancelSaleRecord,
   cartFromSaleItems,
-} from '@caixa/domain/sales';
+} from '@caixa/domain/v1/sales';
 import type {
   Cart,
   CashSession,
@@ -21,7 +21,7 @@ import type {
   Sale,
   SaleItem,
   UUID,
-} from '@caixa/domain/types';
+} from '@caixa/domain/v1/types';
 import { DRAFT_ID, db, newId } from '../schema';
 import { getOpenSession } from './sessionsRepo';
 

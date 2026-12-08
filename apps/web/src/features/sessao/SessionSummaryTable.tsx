@@ -1,5 +1,5 @@
-import { differenceLevel, type DifferenceLevel, type SessionSummary } from '@caixa/domain/closing';
-import { PAYMENT_METHODS } from '@caixa/domain/types';
+import { differenceLevel, type DifferenceLevel, type SessionSummary } from '@caixa/domain/v1/closing';
+import { PAYMENT_METHODS } from '@caixa/domain/v1/types';
 import { PAYMENT_LABEL, formatBRL } from '../../lib/format';
 
 function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {

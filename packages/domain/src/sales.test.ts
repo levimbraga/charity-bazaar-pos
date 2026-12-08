@@ -25,6 +25,8 @@ function ids() {
   return () => `id${++n}`;
 }
 
+const BY = { terminalId: 'term-c', operatorName: 'Rita' };
+
 describe('buildSaleRecords', () => {
   const tier = makeTier({ id: 't10', priceCents: 1000, label: 'R$ 10' });
   const paidCart = () => {
@@ -37,14 +39,23 @@ describe('buildSaleRecords', () => {
 
   it('freezes labels and prices and links everything to the sale', () => {
     const { sale, items, payments } = buildSaleRecords(paidCart(), {
-      sessionId: 's1',
+      cashDayId: 'day-2026-12-15',
+      terminalId: 'term-b',
+      terminalCode: 'B',
+      operatorName: ' Ana ',
       number: 7,
       now: T0,
       newId: ids(),
     });
     expect(sale).toMatchObject({
       id: 'id1',
-      sessionId: 's1',
+      cashDayId: 'day-2026-12-15',
+      terminalId: 'term-b',
+      terminalCode: 'B',
+      operatorName: 'Ana',
+      lateAfterClose: false,
+      cancelledByTerminalId: null,
+      cancelledByOperator: null,
       number: 7,
       totalCents: 3200,
       itemCount: 3,
@@ -71,7 +82,15 @@ describe('buildSaleRecords', () => {
   });
 
   it('refuses an empty or not fully paid cart', () => {
-    const ctx = { sessionId: 's1', number: 1, now: T0, newId: ids() };
+    const ctx = {
+      cashDayId: 'day-2026-12-15',
+      terminalId: 'term-b',
+      terminalCode: 'B',
+      operatorName: 'Ana',
+      number: 1,
+      now: T0,
+      newId: ids(),
+    };
     expect(() => buildSaleRecords(emptyCart(), ctx)).toThrow(CartEmptyError);
     expect(() => buildSaleRecords(addTier(emptyCart(), tier, 'a'), ctx)).toThrow(
       PaymentMismatchError,
@@ -91,7 +110,7 @@ describe('cancel', () => {
 
   it('marks the sale as cancelled and cannot be done twice', () => {
     const later = '2026-12-15T16:05:00.000Z';
-    const cancelled = cancelSaleRecord(makeSale(), ' Valor errado ', later);
+    const cancelled = cancelSaleRecord(makeSale(), ' Valor errado ', later, BY);
     expect(cancelled).toMatchObject({
       status: 'cancelled',
       cancelledAt: later,
@@ -99,7 +118,9 @@ describe('cancel', () => {
       updatedAt: later,
       createdAt: T0,
     });
-    expect(() => cancelSaleRecord(cancelled, 'de novo', later)).toThrow(SaleAlreadyCancelledError);
+    expect(() => cancelSaleRecord(cancelled, 'de novo', later, BY)).toThrow(
+      SaleAlreadyCancelledError,
+    );
   });
 });
 
@@ -117,9 +138,9 @@ describe('undo', () => {
     expect(() => assertCanUndo(sale, 4, at(15_001))).toThrow(UndoNotAllowedError);
     expect(() => assertCanUndo(sale, 4, at(-1))).toThrow(UndoNotAllowedError);
     expect(() => assertCanUndo(sale, 5, at(1_000))).toThrow(UndoNotAllowedError);
-    expect(() => assertCanUndo(cancelSaleRecord(sale, UNDO_REASON, at(1)), 4, at(1_000))).toThrow(
-      SaleAlreadyCancelledError,
-    );
+    expect(() =>
+      assertCanUndo(cancelSaleRecord(sale, UNDO_REASON, at(1), BY), 4, at(1_000)),
+    ).toThrow(SaleAlreadyCancelledError);
     expect(() => assertCanUndo(sale, 4, at(11_000), 10_000)).toThrow(UndoNotAllowedError);
   });
 
@@ -128,7 +149,15 @@ describe('undo', () => {
     let cart = addTier(emptyCart(), tier, 'a');
     cart = addCustom(cart, 700, 'b');
     cart = addPayment(cart, { method: 'debit' });
-    const { items } = buildSaleRecords(cart, { sessionId: 's', number: 1, now: T0, newId: ids() });
+    const { items } = buildSaleRecords(cart, {
+      cashDayId: 'day-2026-12-15',
+      terminalId: 'term-b',
+      terminalCode: 'B',
+      operatorName: 'Ana',
+      number: 1,
+      now: T0,
+      newId: ids(),
+    });
     const restored = cartFromSaleItems(items, ids());
     expect(restored.payments).toEqual([]);
     expect(restored.lines.map(({ lineId: _lineId, ...rest }) => rest)).toEqual(

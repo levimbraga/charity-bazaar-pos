@@ -6,7 +6,7 @@ import {
   type LabelPosition,
 } from '@caixa/domain/labels';
 import { defaultTierLabel, tierColor } from '@caixa/domain/tiers';
-import type { LabelTemplate, PriceTier } from '@caixa/domain/types';
+import type { LabelTemplate, PriceTier } from '@caixa/domain/v1/types';
 import { barRuns, encodeCode128 } from '../../lib/code128';
 
 export const STORE_NAME = 'Bazar Casa Transitória';

@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { addTier, addCustom, emptyCart } from '@caixa/domain/cart';
-import { CSV_BOM } from '@caixa/domain/csv';
+import { CSV_BOM } from '@caixa/domain/v1/csv';
 import { addPayment } from '@caixa/domain/payment';
 import { at, resetDb } from '../test/db';
-import { T0 } from '@caixa/domain/test/factories';
+import { T0 } from '@caixa/domain/v1/test/factories';
 import { buildCsvFiles } from './repo/exportRepo';
 import { cancelSale, finalizeSale, getSessionSalesData } from './repo/salesRepo';
 import { openSession } from './repo/sessionsRepo';

@@ -6,7 +6,7 @@ import { useToast } from '../../components/toastContext';
 import { createTier, updateTier } from '../../db/repo/tiersRepo';
 import { formatDecimal, parseBRLDetailed } from '@caixa/domain/money';
 import { MAX_TIER_LABEL_LENGTH, TIER_COLORS, defaultTierLabel } from '@caixa/domain/tiers';
-import type { PriceTier, TierColorKey } from '@caixa/domain/types';
+import type { PriceTier, TierColorKey } from '@caixa/domain/v1/types';
 import { errorMessage } from '../../lib/errorMessages';
 import { formatBRL, nowIso } from '../../lib/format';
 

@@ -2,7 +2,7 @@ import { useId, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
-import type { CashSession, Payment, Sale, SaleItem, UUID } from '@caixa/domain/types';
+import type { CashSession, Payment, Sale, SaleItem, UUID } from '@caixa/domain/v1/types';
 import { useSessions, useSessionView } from '../../hooks/useSessions';
 import { PAYMENT_LABEL, formatBRL, formatDate, formatTime } from '../../lib/format';
 import { CancelSaleModal } from './CancelSaleModal';

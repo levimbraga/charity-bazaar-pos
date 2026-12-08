@@ -1,4 +1,4 @@
-import type { DayKey, ISODateTime } from './types';
+import type { CashDayId, DayKey, ISODateTime } from './types';
 
 // Everything is stored in UTC and shown in the browser's local time zone.
 // `timeZone` is only passed explicitly by tests (e.g. 'America/Sao_Paulo').
@@ -72,4 +72,106 @@ export function isDayInRange(day: DayKey, from: DayKey, to: DayKey): boolean {
 /** Whole days elapsed between two instants (floor). */
 export function daysBetween(fromIso: ISODateTime, toIso: ISODateTime): number {
   return Math.floor((Date.parse(toIso) - Date.parse(fromIso)) / 86_400_000);
+}
+
+// ---- Cash days (phase 2) ----------------------------------------------------
+
+/** The bazaar's time zone. Cash days are always São Paulo days, whatever the computer says. */
+export const BAZAAR_TIME_ZONE = 'America/Sao_Paulo';
+export const CASH_DAY_PREFIX = 'day-';
+
+/** `day-2026-12-07` for an instant, by the São Paulo calendar. */
+export function cashDayIdFor(iso: ISODateTime): CashDayId {
+  return `${CASH_DAY_PREFIX}${localDayKey(iso, BAZAAR_TIME_ZONE)}`;
+}
+
+export function isCashDayId(value: unknown): value is CashDayId {
+  return (
+    typeof value === 'string' &&
+    value.startsWith(CASH_DAY_PREFIX) &&
+    isDayKey(value.slice(CASH_DAY_PREFIX.length))
+  );
+}
+
+/** `2026-12-07` from `day-2026-12-07`. */
+export function dayKeyOfCashDay(id: CashDayId): DayKey {
+  return id.slice(CASH_DAY_PREFIX.length);
+}
+
+/** `2026-12` */
+export type MonthKey = string;
+const MONTH_KEY = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+export function isMonthKey(value: unknown): value is MonthKey {
+  return typeof value === 'string' && MONTH_KEY.test(value);
+}
+
+export function monthOfDay(day: DayKey): MonthKey {
+  return day.slice(0, 7);
+}
+
+export function previousMonth(month: MonthKey): MonthKey {
+  const year = Number(month.slice(0, 4));
+  const index = Number(month.slice(5, 7));
+  return index === 1 ? `${year - 1}-12` : `${year}-${String(index - 1).padStart(2, '0')}`;
+}
+
+export function nextMonth(month: MonthKey): MonthKey {
+  const year = Number(month.slice(0, 4));
+  const index = Number(month.slice(5, 7));
+  return index === 12 ? `${year + 1}-01` : `${year}-${String(index + 1).padStart(2, '0')}`;
+}
+
+/** Calendar arithmetic on day keys (no time zone involved). */
+export function addDays(day: DayKey, amount: number): DayKey {
+  return new Date(Date.parse(`${day}T00:00:00Z`) + amount * 86_400_000).toISOString().slice(0, 10);
+}
+
+/** 0 = Sunday ... 6 = Saturday. */
+export function weekdayOf(day: DayKey): number {
+  return new Date(`${day}T00:00:00Z`).getUTCDay();
+}
+
+export const WEEKDAY_NAMES = [
+  'domingo',
+  'segunda-feira',
+  'terça-feira',
+  'quarta-feira',
+  'quinta-feira',
+  'sexta-feira',
+  'sábado',
+] as const;
+export const WEEKDAY_SHORT = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'] as const;
+export const MONTH_NAMES = [
+  'janeiro',
+  'fevereiro',
+  'março',
+  'abril',
+  'maio',
+  'junho',
+  'julho',
+  'agosto',
+  'setembro',
+  'outubro',
+  'novembro',
+  'dezembro',
+] as const;
+
+export function weekdayName(day: DayKey): string {
+  return WEEKDAY_NAMES[weekdayOf(day)] ?? '';
+}
+
+/** `07/12/2026` from `2026-12-07`. */
+export function formatDayKey(day: DayKey): string {
+  return `${day.slice(8, 10)}/${day.slice(5, 7)}/${day.slice(0, 4)}`;
+}
+
+/** `dezembro de 2026` from `2026-12`. */
+export function formatMonth(month: MonthKey): string {
+  return `${MONTH_NAMES[Number(month.slice(5, 7)) - 1] ?? ''} de ${month.slice(0, 4)}`;
+}
+
+/** Signed difference in whole calendar days between two day keys (b - a). */
+export function dayKeyDiff(a: DayKey, b: DayKey): number {
+  return Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
 }

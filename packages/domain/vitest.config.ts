@@ -7,7 +7,7 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       include: ['src/**/*.ts'],
-      exclude: ['src/**/*.test.ts', 'src/types.ts', 'src/test/**'],
+      exclude: ['src/**/*.test.ts', 'src/types.ts', 'src/test/**', 'src/v1/**'],
       thresholds: { lines: 95 },
     },
   },
