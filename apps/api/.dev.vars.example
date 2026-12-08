@@ -1,0 +1,5 @@
+# Variáveis do servidor local (`wrangler dev`). Copie para .dev.vars, na mesma pasta.
+# Com o .dev.vars, o `wrangler dev` não leva o .env (o token da Cloudflare) para dentro do programa local.
+# Aqui não vai segredo nenhum.
+ENVIRONMENT=local
+ALLOW_TEST_RESET=1
