@@ -18,6 +18,10 @@
 12. No fechamento, quem conta deve ver antes o valor que o sistema espera? Hoje a tela mostra ("O sistema espera
     R$ X"), o que facilita mas permite copiar o número em vez de contar.
 13. O caixa tem tela de toque ou só mouse e teclado? (Os textos dizem "Toque"; dá para trocar por "Clique".)
+14. Tag da gráfica: a linha pontilhada vermelha da arte atual é onde a tag é cortada ou só o limite do que pode ser
+    impresso? (O sistema trata como limite; nada importante passa dela.)
+15. Os contatos da tag estão certos e atuais (WhatsApp, Facebook, Instagram)?
+16. Quantas tags de cada valor pedir na primeira vez? (Sugestão: pedir uma de cada para testar antes do lote.)
 
 ## Surgidas durante a construção
 

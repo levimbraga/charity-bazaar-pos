@@ -278,3 +278,23 @@
   título "Mês" sobrava na impressão; atalhos em texto corrido pequenos demais para o dedo.
 - Segurança achada no teste: a cópia completa levava o PIN embaralhado dos computadores (4 números se
   adivinham em instantes a partir do embaralhado). O servidor não manda mais o PIN na cópia.
+
+## F2-M7 — Arte para a gráfica (concluído)
+
+- **Etiquetas → "Arte para a gráfica"** (caixa) e **Tags** (painel): a mesma tela. Escolher os valores, ver a
+  prévia da tag e baixar dois PDF vetoriais: a arte (uma página por valor, 49,8 × 84,9 mm) e, em A4, a prova para
+  aprovar mais as instruções para a gráfica. Funciona sem internet no caixa.
+- **Painel → Tags → "Contatos e medida da tag"**: WhatsApp, Facebook, Instagram, largura e altura. A tela recusa
+  medida em que o código de barras não caiba e diz o mínimo. Chega aos computadores na sincronização.
+- Código: geometria pura em `packages/domain/src/tagArt.ts` (e medidas da letra em `tagFont.ts`); PDF em
+  `apps/web/src/tagArt/tagPdf.ts`; prévia em `TagPreview.tsx` a partir da mesma lista de formas.
+- Exemplos: `docs/exemplo-arte-grafica.pdf` e `docs/exemplo-prova-e-instrucoes.pdf` (gerados pelo próprio app em
+  `pnpm screenshots`).
+- **Leitura automática:** `apps/web/src/test/readBarcodes.ts` desenha a página do PDF como imagem e lê o Code 128.
+  Tags lidas em 600, 300 e 203 dpi, na menor largura aceita (38,1 mm) e na prova; as 34 etiquetas A4 do exemplo
+  lidas em 300 dpi. Também conferidos: tamanho da página em pontos, nenhuma imagem dentro do PDF, guias em
+  camada que não imprime, larguras da letra iguais às do arquivo da fonte.
+- Achados ao olhar o PDF e corrigidos: a vírgula de "R$ 999,50" encostava nas barras (o leitor lia mesmo assim);
+  setas da prévia com 40 px de largura, também na tela Etiquetas.
+- Não testado: impressão em gráfica de verdade e leitura com o leitor do bazar. Depende da prova impressa.
+- Verificação: typecheck, lint, 624 testes (319 domínio + 109 API + 196 app), build, 35 e2e e 10 sequências de capturas.

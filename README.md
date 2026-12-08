@@ -62,7 +62,7 @@ pnpm test:e2e
 ```
 
 Testes de ponta a ponta no navegador (Playwright) sobre a versão de produção: venda completa, recarregar no meio do
-pagamento, etiquetas medidas em milímetros, configurações, backup e restauração, funcionamento sem internet,
+pagamento, etiquetas e tags medidas em milímetros e com o código de barras lido de volta, configurações, backup e restauração, funcionamento sem internet,
 acessibilidade e desempenho com 300 vendas. Na primeira vez, instale o navegador de teste com
 `pnpm exec playwright install chromium`.
 
@@ -187,6 +187,30 @@ Os modelos que vêm prontos são a folha A4 de 21 etiquetas de 63,5 × 38,1 mm (
 
 O código de barras é Code 128, com módulo de 0,40 mm e 13,8 mm de altura na etiqueta padrão, em preto puro — funciona
 em impressora preto e branco. Há um PDF de exemplo em [`docs/exemplo-etiquetas.pdf`](docs/exemplo-etiquetas.pdf).
+
+### Tag da gráfica
+
+Tela **Etiquetas → Arte para a gráfica** (no caixa, mesmo sem internet) ou **Tags** (no painel). Gera o **verso** da tag
+com o valor grande e o código de barras, seguindo a tag atual ([`docs/referencia/tag-atual.pdf`](docs/referencia/tag-atual.pdf)).
+A frente continua a mesma.
+
+1. Marque os valores e toque em "Baixar a arte": um PDF vetorial, uma página por valor, no tamanho real
+   (49,8 × 84,9 mm).
+2. Toque em "Baixar prova e instruções": um PDF em A4 com todas as tags em tamanho real, para a responsável conferir e
+   assinar, e uma folha com o que a gráfica precisa saber.
+3. Imprima a prova em **escala 100%** e leia cada código com o leitor do caixa.
+4. Mande os dois arquivos para a gráfica e peça **uma tag de cada valor** para testar antes do lote.
+
+Os contatos impressos e a medida da tag se mudam no painel, em **Tags**. As linhas vermelhas (furo e margem) ficam em
+uma camada do PDF que a gráfica desliga. Exemplos:
+[`docs/exemplo-arte-grafica.pdf`](docs/exemplo-arte-grafica.pdf) e
+[`docs/exemplo-prova-e-instrucoes.pdf`](docs/exemplo-prova-e-instrucoes.pdf).
+
+Medidas do código de barras na tag atual: Code 128, módulo de 0,33 mm, barras de 12,5 mm, 3,3 mm de branco de cada
+lado, só tinta preta. As contas estão no começo de `packages/domain/src/tagArt.ts`.
+
+**Mudou o valor de uma faixa?** As tags já impressas continuam com o valor antigo escrito. Crie uma faixa nova e mande
+fazer tags novas. A folha A4 de etiquetas continua como plano B, por exemplo enquanto a gráfica não entrega.
 
 ## 10. Backup e restauração
 

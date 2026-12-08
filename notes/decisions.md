@@ -471,3 +471,29 @@ Versões: Hono 4.13.24, Wrangler 4.171.1 (workerd 1.20261203), `@cloudflare/vite
   tela rodam em navegador simulado, cujo empacotador recusa seguir um `import` de `node:sqlite`.
 - **Alvo de toque mínimo de 44 px no painel** (40 px no caixa, usado com mouse). Atalhos em texto corrido
   viraram linhas próprias com altura de botão.
+
+## Arte para a gráfica (F2-M7)
+
+- **As contas do código de barras** (tag atual, 49,8 × 84,9 mm): "BZ010" em Code 128 = 11 × (5 + 2) + 13 = 90
+  módulos; mais 10 de branco de cada lado = 110. Com módulo de 0,33 mm são 36,3 mm. A moldura antiga
+  (≈ 35 × 20 mm) não comportava isso com o valor grande e barras de 10 mm; cresceu para ≈ 39 × 29 mm. Resultado:
+  módulo 0,33 mm, barras de 12,5 mm, 3,3 mm de branco de cada lado, longe do furo. Em tag mais estreita o módulo
+  diminui até 0,25 mm; abaixo disso a tela recusa.
+- **Dois arquivos, não um.** A arte só tem páginas do tamanho da tag; a prova e as instruções ficam em outro PDF,
+  em A4. Se fosse um só, a gráfica poderia imprimir a folha de instruções como se fosse tag.
+- **`pdf-lib` 1.17.1 e `@pdf-lib/fontkit` 1.1.1.** Escolhidas pela documentação: desenham vetor, aceitam página de
+  qualquer tamanho, cor só de tinta preta (CMYK) e operadores de baixo nível (necessários para a camada de
+  guias), e rodam no navegador sem internet. jsPDF não tem camadas nem acesso tão direto; imprimir pelo
+  navegador não garante a medida nem o preto puro. São grandes (≈ 500 kB comprimidas), por isso carregam só
+  ao baixar, mas ficam guardadas para uso sem internet.
+- **Barras em preto puro (`0 0 0 1 k`)**; azul-marinho `#134377` e azul-claro `#7fc1dd` lidos do PDF atual.
+- **Letra Bebas Neue** (licença aberta SIL OFL, texto em `apps/web/src/assets/fonts/`), a da tag atual, inteira
+  dentro do PDF. Os três últimos caracteres do arquivo são vazios e apontam para o fim exato; a biblioteca lia
+  além do fim e falhava. O app acrescenta 16 zeros na cópia em memória; o arquivo da letra não muda.
+- **Guias (furo e linha pontilhada) em uma camada do PDF** "Guias (não imprimir)", visível na tela e desligada na
+  impressão, e uma opção na tela para nem colocar.
+- **Símbolos dos contatos:** Simple Icons 15 (CC0). Contato em branco não sai na tag.
+- **O logo não foi recriado** e a frente da tag não muda.
+- **Só para testes:** `mupdf` 1.28.6 (desenha o PDF) e `@zxing/library` 0.23.0 (lê o código). A `mupdf` é AGPL: usada
+  só nos testes, não vai no aplicativo. Se isso incomodar, `pdfjs-dist` faz o mesmo papel.
+- **Contatos e medida ficam em "Tags", não em "Configurações"**, ao lado da prévia que eles mudam.
