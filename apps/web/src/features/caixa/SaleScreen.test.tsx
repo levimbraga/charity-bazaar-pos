@@ -400,6 +400,14 @@ describe('drawer movements on the Caixa screen', () => {
     await user.type(within(dialog).getByLabelText('Valor'), '100');
     await user.click(within(dialog).getByRole('button', { name: 'Guardar no cofre' }));
     await user.click(within(dialog).getByRole('button', { name: /^Anotar/ }));
+    // Nothing is written before the person reads it back and confirms.
+    const confirm = await screen.findByRole('dialog', { name: 'Movimentar gaveta' });
+    expect(within(confirm).getByTestId('movement-confirm').textContent).toMatch(
+      /^Retirar R\$\s100,00 da gaveta\?$/,
+    );
+    expect(within(confirm).getByText('Guardar no cofre')).toBeTruthy();
+    expect((await dayData()).movements).toHaveLength(0);
+    await user.click(within(confirm).getByRole('button', { name: /^Confirmar/ }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     const { movements } = await dayData();
     expect(movements).toHaveLength(1);

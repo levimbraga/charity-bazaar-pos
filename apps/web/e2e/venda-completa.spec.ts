@@ -1,6 +1,14 @@
 // The whole day of one computer through the real UI, against the real server.
 import { expect, test } from './fixtures';
-import { brl, openRegister, scan, total, waitForDraftPayments } from './helpers';
+import {
+  brl,
+  closingToReview,
+  confirmClosing,
+  openRegister,
+  scan,
+  total,
+  waitForDraftPayments,
+} from './helpers';
 
 test('complete sale flow: open, sell, split payment, cancel, close', async ({ page }) => {
   // 1. Open the register with a R$ 50 float.
@@ -83,21 +91,12 @@ test('complete sale flow: open, sell, split payment, cancel, close', async ({ pa
   await expect(cards).not.toContainText(brl('R$ 77,00'));
 
   // 9. Close the day with the right amount: only the float is in the drawer.
-  await page.getByRole('link', { name: 'Fechar o dia' }).click();
-  await expect(page.getByRole('heading', { name: 'Fechar o dia', level: 1 })).toBeVisible();
-  // The second sale is held for 15 s (so "Desfazer" can erase it); closing waits for it.
-  await expect(page.getByTestId('terminal-status')).toContainText('Caixa 1 (A): em dia', {
-    timeout: 30_000,
-  });
-  await expect(page.getByLabel('Quem está fechando')).toHaveValue('Maria');
-  // Blind count: nothing on this screen says how much cash is expected.
-  await expect(page.getByText(/esperado/i)).toHaveCount(0);
-  await page.getByLabel(/Quanto dinheiro tem na gaveta agora/).fill('50');
-  await page.getByRole('button', { name: 'Fechar o dia' }).click();
-  const confirm = page.getByRole('dialog', { name: 'Fechar o dia?' });
-  await confirm.getByRole('button', { name: 'Fechar o dia' }).click();
-
-  await expect(page.getByRole('heading', { name: /^Resumo do dia/, level: 1 })).toBeVisible();
+  // The count is blind and the card sale (R$ 20 on debit) is checked against the machine.
+  await closingToReview(page, { cash: '50', machines: ['20'] });
+  await expect(page.getByTestId('cash-difference')).toContainText('confere!');
+  await expect(page.getByTestId('card-difference')).toContainText('confere!');
+  await expect(page.getByTestId('pix-difference')).toContainText('não foi conferido');
+  await confirmClosing(page);
   await expect(page.getByTestId('cash-difference')).toContainText('confere!');
   await expect(page.getByText('Dia fechado', { exact: true })).toBeVisible();
 

@@ -29,7 +29,7 @@ for (const size of SIZES) {
       await expect(page.getByRole('heading', { name: 'O caixa está fechado' })).toBeVisible();
       await shot(page, '03-caixa-fechado');
       // The "Pronto: este computador é o Caixa 1" message stays for a while; let it go.
-      await expect(page.getByText(/^Pronto: este computador/)).toBeHidden({ timeout: 12_000 });
+      await expect(page.getByText(/Pronto: este computador/)).toBeHidden({ timeout: 12_000 });
 
       await page.getByRole('link', { name: 'Abrir caixa' }).click();
       await page.getByLabel('Seu nome').fill('Maria');
@@ -96,6 +96,10 @@ for (const size of SIZES) {
       await movement.getByLabel('Valor').fill('100');
       await movement.getByRole('button', { name: 'Guardar no cofre' }).click();
       await shot(page, '15-movimentar-gaveta');
+      await movement.getByRole('button', { name: 'Anotar' }).click();
+      await expect(page.getByTestId('movement-confirm')).toBeVisible();
+      await shot(page, '15b-movimentar-gaveta-confirmacao');
+      await page.keyboard.press('Escape');
       await page.keyboard.press('Escape');
       await expect(movement).toBeHidden();
 
@@ -119,7 +123,7 @@ for (const size of SIZES) {
       await expect(
         other.getByRole('heading', { name: 'O caixa de hoje já está aberto' }),
       ).toBeVisible();
-      await expect(other.getByText(/^Pronto: este computador/)).toBeHidden({ timeout: 12_000 });
+      await expect(other.getByText(/Pronto: este computador/)).toBeHidden({ timeout: 12_000 });
       await shot(other, '18-caixa-ja-aberto-em-outro-computador');
       await other.getByRole('link', { name: 'Entrar no caixa' }).click();
       await other.getByLabel('Seu nome').fill('João');
@@ -137,6 +141,7 @@ for (const size of SIZES) {
       await movement.getByLabel('Valor').fill('60');
       await movement.getByRole('button', { name: 'Guardar no cofre' }).click();
       await movement.getByRole('button', { name: 'Anotar' }).click();
+      await movement.getByRole('button', { name: 'Confirmar' }).click();
       await expect(movement).toBeHidden();
       await expect(page.getByTestId('sync-indicator')).toContainText('a enviar');
       await shot(page, '20-vendas-a-enviar');
@@ -176,21 +181,41 @@ for (const size of SIZES) {
       const status = page.getByTestId('terminal-status');
       await expect(status).toContainText('Caixa 1 (A): em dia', { timeout: 30_000 });
       await expect(status).toContainText('Caixa 2 (B): em dia', { timeout: 30_000 });
+      await shot(page, '27-fechar-1-computadores');
+      await page.getByRole('button', { name: 'Continuar' }).click();
+      await page.getByLabel(/Quanto dinheiro tem na gaveta agora/).fill('95');
+      await shot(page, '28-fechar-2-dinheiro');
+      await page.getByRole('button', { name: 'Continuar' }).click();
+      await page.getByLabel('Total de cartão na maquininha', { exact: true }).fill('20');
+      await page.getByLabel(/Total de Pix conferido/).fill('35');
+      await shot(page, '29-fechar-3-maquininha-e-pix');
+      await page.getByRole('button', { name: 'Conferir' }).click();
+      await expect(page.getByTestId('cash-difference')).toContainText('faltou');
+      await shot(page, '30-fechar-4-conferencia-diferenca');
+      await page.getByRole('button', { name: 'Contar o dinheiro de novo' }).click();
       await page.getByLabel(/Quanto dinheiro tem na gaveta agora/).fill('100');
+      await shot(page, '31-fechar-recontagem');
+      await page.getByRole('button', { name: 'Continuar' }).click();
+      await page.getByRole('button', { name: 'Conferir' }).click();
+      await expect(page.getByTestId('cash-difference')).toContainText('confere!');
       await page.getByLabel('Observações (opcional)').fill('Contagem conferida por duas pessoas.');
-      await shot(page, '27-fechar-o-dia');
+      await shot(page, '32-fechar-4-conferencia');
+      await page.screenshot({
+        path: `../../docs/screenshots/${size.name}/33-fechar-4-conferencia-inteira.png`,
+        fullPage: true,
+      });
       await page.getByRole('button', { name: 'Fechar o dia' }).click();
       await expect(page.getByRole('dialog', { name: 'Fechar o dia?' })).toBeVisible();
-      await shot(page, '28-fechar-o-dia-confirmacao');
+      await shot(page, '34-fechar-confirmacao');
       await page
         .getByRole('dialog', { name: 'Fechar o dia?' })
         .getByRole('button', { name: 'Fechar o dia' })
         .click();
       await expect(page.getByRole('heading', { name: /^Resumo do dia/, level: 1 })).toBeVisible();
-      await shot(page, '29-resumo-do-dia');
+      await shot(page, '35-resumo-do-dia');
       await page.emulateMedia({ media: 'print' });
       await page.screenshot({
-        path: `../../docs/screenshots/${size.name}/30-resumo-do-dia-impressao.png`,
+        path: `../../docs/screenshots/${size.name}/36-resumo-do-dia-impressao.png`,
         fullPage: true,
       });
       await page.emulateMedia({ media: 'screen' });
@@ -200,24 +225,24 @@ for (const size of SIZES) {
       await expect(
         other.getByRole('heading', { name: 'O caixa de hoje já foi fechado' }),
       ).toBeVisible({ timeout: 30_000 });
-      await shot(other, '31-dia-ja-fechado');
+      await shot(other, '37-dia-ja-fechado');
       await other.getByRole('link', { name: 'Continuar vendendo hoje' }).click();
       await other.getByLabel('Seu nome').fill('João');
-      await shot(other, '32-continuar-vendendo');
+      await shot(other, '38-continuar-vendendo');
       await other.getByRole('button', { name: 'Continuar vendendo' }).click();
       await expect(other.getByPlaceholder('Leia a etiqueta ou digite o código')).toBeFocused();
       await quickSale(other, ['BZ001'], 'Pix');
-      await shot(other, '33-venda-apos-o-fechamento');
+      await shot(other, '39-venda-apos-o-fechamento');
       await other.getByRole('link', { name: 'Vendas', exact: true }).click();
       await expect(other.getByRole('row').filter({ hasText: 'B-4' })).toContainText(
         'Após o fechamento',
       );
-      await shot(other, '34-vendas-apos-o-fechamento');
+      await shot(other, '40-vendas-apos-o-fechamento');
 
       // No internet: the header says so and the computer keeps working.
       await otherContext.setOffline(true);
       await expect(other.getByTestId('sync-indicator')).toContainText('Funcionando sem internet');
-      await shot(other, '35-sem-internet');
+      await shot(other, '41-sem-internet');
       await otherContext.setOffline(false);
       await otherContext.close();
     });
@@ -226,7 +251,7 @@ for (const size of SIZES) {
       await pair(page);
       await page.goto('/etiquetas');
       await expect(page.getByRole('heading', { name: 'Etiquetas', level: 1 })).toBeVisible();
-      await shot(page, '36-etiquetas-vazio');
+      await shot(page, '42-etiquetas-vazio');
       const values = page.getByRole('group', { name: 'Valor da etiqueta' });
       await values.getByRole('button', { name: 'R$ 10' }).click();
       await page.getByRole('button', { name: 'Etiquetas avulsas' }).click();
@@ -238,16 +263,16 @@ for (const size of SIZES) {
       await page.getByRole('button', { name: 'Folhas inteiras' }).click();
       await page.getByRole('button', { name: 'Adicionar à fila' }).click();
       await expect(page.getByText('21 etiquetas', { exact: true })).toBeVisible();
-      await shot(page, '37-etiquetas-fila-mista');
+      await shot(page, '43-etiquetas-fila-mista');
       await page.getByRole('button', { name: /^Imprimir 1 folha/ }).click();
       await expect(page).toHaveURL(/\/etiquetas\/imprimir$/);
       await expect(page.getByRole('link', { name: 'Voltar para Etiquetas' })).toBeVisible();
-      await shot(page, '38-etiquetas-impressao');
+      await shot(page, '44-etiquetas-impressao');
       await page.getByRole('link', { name: 'Voltar para Etiquetas' }).click();
       await page.getByRole('button', { name: 'Imprimir folha de teste de alinhamento' }).click();
       await expect(page.getByRole('img', { name: 'Folha de teste de alinhamento' })).toBeVisible();
       await page.screenshot({
-        path: `../../docs/screenshots/${size.name}/39-etiquetas-teste-de-alinhamento.png`,
+        path: `../../docs/screenshots/${size.name}/45-etiquetas-teste-de-alinhamento.png`,
         fullPage: true,
       });
     });
@@ -258,41 +283,41 @@ for (const size of SIZES) {
       await page.getByRole('link', { name: 'Configurações' }).click();
       await expect(page.getByRole('group', { name: /Digite o PIN/ })).toBeFocused();
       await page.keyboard.type('12');
-      await shot(page, '40-config-pin');
+      await shot(page, '46-config-pin');
       await page.keyboard.type('34');
       await expect(page.getByRole('heading', { name: 'Faixas de preço' })).toBeVisible();
-      await shot(page, '41-config-faixas');
+      await shot(page, '47-config-faixas');
 
       const sections = page.getByRole('navigation', { name: 'Seções das configurações' });
       await sections.getByRole('button', { name: 'Este computador' }).click();
-      await shot(page, '42-config-este-computador');
+      await shot(page, '48-config-este-computador');
       await sections.getByRole('button', { name: 'Modelos de etiqueta' }).click();
-      await shot(page, '43-config-modelos');
+      await shot(page, '49-config-modelos');
       await page
         .getByRole('button', { name: /^Editar modelo/ })
         .first()
         .click();
-      await shot(page, '44-config-modelo-edicao');
+      await shot(page, '50-config-modelo-edicao');
       await sections.getByRole('button', { name: 'Cópia e planilhas' }).click();
       await expect(page.getByTestId('last-backup')).toHaveText('Nunca');
-      await shot(page, '45-config-copia-e-planilhas');
+      await shot(page, '51-config-copia-e-planilhas');
 
       await page.goto('/sobre');
       await expect(page.getByTestId('integrity-ok')).toBeVisible();
-      await shot(page, '46-sobre');
+      await shot(page, '52-sobre');
 
       await page.goto('/guia');
       await expect(page.getByRole('heading', { name: 'Guia do operador', level: 1 })).toBeVisible();
-      await shot(page, '47-guia');
+      await shot(page, '53-guia');
       await page.emulateMedia({ media: 'print' });
       await page.screenshot({
-        path: `../../docs/screenshots/${size.name}/48-guia-impressao.png`,
+        path: `../../docs/screenshots/${size.name}/54-guia-impressao.png`,
         fullPage: true,
       });
       await page.emulateMedia({ media: 'screen' });
       await page.goto('/pagina-que-nao-existe');
       await expect(page.getByRole('heading', { name: 'Esta página não existe' })).toBeVisible();
-      await shot(page, '49-pagina-nao-encontrada');
+      await shot(page, '55-pagina-nao-encontrada');
     });
   });
 }

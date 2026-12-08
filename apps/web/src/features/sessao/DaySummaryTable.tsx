@@ -4,11 +4,11 @@ import { PAYMENT_LABEL, formatBRL } from '../../lib/format';
 
 function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (
-    <tr className={`border-b border-line ${strong ? 'text-xl font-bold' : ''}`}>
-      <th scope="row" className="py-1.5 pr-4 text-left font-semibold">
+    <tr className={`border-b border-line ${strong ? 'text-xl font-bold print:text-lg' : ''}`}>
+      <th scope="row" className="py-1.5 pr-4 text-left font-semibold print:py-0.5">
         {label}
       </th>
-      <td className="money py-1.5 text-right">{value}</td>
+      <td className="money py-1.5 text-right print:py-0.5">{value}</td>
     </tr>
   );
 }
@@ -28,7 +28,7 @@ export function DaySummaryTable({
   showExpected?: boolean;
 }) {
   return (
-    <table className="w-full border-collapse text-lg">
+    <table className="w-full border-collapse text-lg print:text-base">
       <tbody>
         <Row label="Vendas concluídas" value={String(summary.salesCount)} />
         <Row label="Peças vendidas" value={String(summary.itemsCount)} />
@@ -75,18 +75,23 @@ const DIFFERENCE_STYLE: Record<DifferenceLevel, string> = {
 export function DifferenceMessage({
   differenceCents,
   what = 'Dinheiro',
+  testId = 'cash-difference',
+  hint = 'Confira a contagem e as vendas em dinheiro.',
 }: {
   differenceCents: number;
   what?: string;
+  testId?: string;
+  /** What to check when the difference is large. */
+  hint?: string;
 }) {
   const level = differenceLevel(differenceCents);
   return (
     <div
       role="status"
-      className={`rounded-lg border-2 px-4 py-3 ${DIFFERENCE_STYLE[level]}`}
-      data-testid="cash-difference"
+      className={`rounded-lg border-2 px-4 py-3 print:px-3 print:py-1 ${DIFFERENCE_STYLE[level]}`}
+      data-testid={testId}
     >
-      <p className="text-3xl font-bold">
+      <p className="text-2xl font-bold print:text-lg">
         {differenceCents === 0 ? (
           <>
             <span aria-hidden="true">✓ </span>
@@ -102,9 +107,7 @@ export function DifferenceMessage({
           </>
         )}
       </p>
-      {level === 'large' && (
-        <p className="mt-1 text-lg font-semibold">Confira a contagem e as vendas em dinheiro.</p>
-      )}
+      {level === 'large' && <p className="mt-1 text-lg font-semibold print:text-base">{hint}</p>}
     </div>
   );
 }

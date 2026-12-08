@@ -93,6 +93,13 @@ test('every control has a name and a comfortable size', async ({ page }) => {
   await movement.getByRole('button', { name: 'Retirar dinheiro' }).click();
   await expect(movement.getByLabel('Motivo')).toBeVisible();
   await check('movimentar gaveta');
+  await movement.getByLabel('Valor').fill('20');
+  await movement.getByRole('button', { name: 'Guardar no cofre' }).click();
+  await movement.getByRole('button', { name: 'Anotar' }).click();
+  await expect(page.getByTestId('movement-confirm')).toBeVisible();
+  await check('movimentar gaveta confirmação');
+  await page.keyboard.press('Escape');
+  await expect(movement.getByLabel('Valor')).toHaveValue('20');
   await page.keyboard.press('Escape');
   await expect(movement).toBeHidden();
   await page.getByRole('button', { name: 'Trocar', exact: true }).click();
@@ -165,12 +172,21 @@ test('every control has a name and a comfortable size', async ({ page }) => {
 
   await page.goto('/fechar');
   await expect(page.getByTestId('terminal-status')).toContainText('em dia', { timeout: 30_000 });
-  await check('fechar o dia');
+  await check('fechar: computadores');
+  await page.getByRole('button', { name: 'Continuar' }).click();
   await page.getByLabel(/Quanto dinheiro tem na gaveta agora/).fill('50');
+  await check('fechar: dinheiro');
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  await page.getByRole('button', { name: '+ outra maquininha' }).click();
+  await expect(page.getByLabel('Total de cartão na maquininha 2')).toBeVisible();
+  await check('fechar: maquininha e Pix');
+  await page.getByRole('button', { name: 'Conferir' }).click();
+  await expect(page.getByTestId('cash-difference')).toBeVisible();
+  await check('fechar: conferência');
   await page.getByRole('button', { name: 'Fechar o dia' }).click();
   const confirm = page.getByRole('dialog', { name: 'Fechar o dia?' });
   await expect(confirm).toBeVisible();
-  await check('fechar o dia confirmação');
+  await check('fechar: confirmação');
   await confirm.getByRole('button', { name: 'Fechar o dia' }).click();
   await expect(page.getByRole('heading', { name: /^Resumo do dia/, level: 1 })).toBeVisible();
   await check('resumo');

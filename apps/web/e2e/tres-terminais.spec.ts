@@ -1,7 +1,16 @@
 // Three computers selling at the same time on one shared cash day, against the
 // real server: what one does reaches the others, and the day closes once for all.
 import { expect, test, type BrowserContext, type Page } from './fixtures';
-import { brl, joinRegister, openRegister, pair, quickSale, waitForSync } from './helpers';
+import {
+  brl,
+  closingToReview,
+  confirmClosing,
+  joinRegister,
+  openRegister,
+  pair,
+  quickSale,
+  waitForSync,
+} from './helpers';
 
 interface Terminal {
   context: BrowserContext;
@@ -66,6 +75,7 @@ test('three computers share one cash day: sales, cancel from another computer, d
   await movement.getByLabel('Valor').fill('50');
   await movement.getByRole('button', { name: 'Guardar no cofre' }).click();
   await movement.getByRole('button', { name: 'Anotar' }).click();
+  await movement.getByRole('button', { name: 'Confirmar' }).click();
   await expect(movement).toBeHidden();
 
   // Everything reaches the server (a sale waits 15 s first, so "Desfazer" can erase it).
@@ -111,20 +121,19 @@ test('three computers share one cash day: sales, cancel from another computer, d
   await expect(cards(b.page)).toContainText(brl('R$ 60,00'));
 
   // Closing, on any computer: it shows whether every computer has sent everything.
-  await a.page.getByRole('link', { name: 'Fechar o dia' }).click();
-  const status = a.page.getByTestId('terminal-status');
-  for (const line of ['Caixa 1 (A): em dia', 'Caixa 2 (B): em dia', 'Caixa 3 (C): em dia'])
-    await expect(status).toContainText(line, { timeout: 30_000 });
   // One drawer: float 100 + 15 in cash (A-1; B-2 was cancelled) - 50 taken out.
-  await a.page.getByLabel(/Quanto dinheiro tem na gaveta agora/).fill('65');
-  await a.page.getByRole('button', { name: 'Fechar o dia' }).click();
-  await a.page
-    .getByRole('dialog', { name: 'Fechar o dia?' })
-    .getByRole('button', { name: 'Fechar o dia' })
-    .click();
-  await expect(a.page.getByRole('heading', { name: /^Resumo do dia/, level: 1 })).toBeVisible();
+  // Card: 30 on debit (C-1). Pix: 15 (B-1).
+  await closingToReview(a.page, {
+    cash: '65',
+    machines: ['30'],
+    pix: '15',
+    terminals: ['Caixa 1 (A)', 'Caixa 2 (B)', 'Caixa 3 (C)'],
+  });
+  for (const check of ['cash-difference', 'card-difference', 'pix-difference'])
+    await expect(a.page.getByTestId(check)).toContainText('confere!');
+  await confirmClosing(a.page);
   await expect(a.page.getByTestId('cash-difference')).toContainText('confere!');
-  const perComputer = a.page.getByRole('table').filter({ hasText: 'Caixa 3' });
+  const perComputer = a.page.getByTestId('by-terminal');
   await expect(perComputer.getByRole('row').filter({ hasText: 'Caixa 1' })).toContainText(
     brl('R$ 15,00'),
   );
@@ -200,6 +209,13 @@ test('two computers opening the day at the same moment end up in the same day', 
     await page.getByTestId('sync-indicator').click();
     await expect(page.getByTestId('sync-status')).not.toContainText('atenção');
   }
+
+  // The two floats did not match: the closing shows it, so a person can check.
+  await a.page.getByRole('link', { name: 'Fechar o dia' }).click();
+  const conflict = a.page.getByTestId('opening-conflict');
+  await expect(conflict).toBeVisible({ timeout: 30_000 });
+  await expect(conflict).toContainText(/R\$\s50,00/);
+  await expect(conflict).toContainText(/R\$\s80,00/);
 
   for (const terminal of [a, b]) await terminal.context.close();
 });

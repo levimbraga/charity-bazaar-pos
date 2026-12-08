@@ -5,7 +5,7 @@ import { Modal } from '../../components/Modal';
 import { MoneyInput } from '../../components/MoneyInput';
 import { NumericKeypad } from '../../components/NumericKeypad';
 import { useToast } from '../../components/toastContext';
-import { createMovement } from '../../db/repo/movementsRepo';
+import { createMovement, type MovementInput } from '../../db/repo/movementsRepo';
 import { MOVEMENT_REASON_MAX, MOVEMENT_REASON_MIN } from '@caixa/domain/cashDay';
 import { MAX_DRAWER_CENTS, parseBRLDetailed } from '@caixa/domain/money';
 import type { CashMovementType } from '@caixa/domain/types';
@@ -41,10 +41,11 @@ export function MovementModal({ onClose }: { onClose: () => void }) {
   const [reasonError, setReasonError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<MovementInput | null>(null);
   const chosen = TYPES.find((option) => option.type === type);
 
-  async function submit() {
-    if (busy) return;
+  /** First step: what was typed is checked and shown back in full words. */
+  function review() {
     setFormError(null);
     if (!type) {
       setFormError('Escolha: retirar ou colocar dinheiro.');
@@ -63,13 +64,19 @@ export function MovementModal({ onClose }: { onClose: () => void }) {
     const reasonOk = clean.length >= MOVEMENT_REASON_MIN;
     setReasonError(reasonOk ? null : 'Escreva o motivo (pelo menos 3 letras).');
     if (!amount.ok || !amountOk || !reasonOk) return;
+    setPending({ type, amountCents: amount.cents, reason: clean });
+  }
+
+  /** Second step: the person read it and confirmed. Only now it is written down. */
+  async function confirm() {
+    if (busy || !pending) return;
     setBusy(true);
     try {
-      const movement = await createMovement({ type, amountCents: amount.cents, reason }, nowIso());
+      const movement = await createMovement(pending, nowIso());
       toast.show({
         kind: 'success',
         message:
-          type === 'withdrawal'
+          movement.type === 'withdrawal'
             ? `Anotado: ${formatBRL(movement.amountCents)} retirados da gaveta.`
             : `Anotado: ${formatBRL(movement.amountCents)} colocados na gaveta.`,
       });
@@ -77,8 +84,55 @@ export function MovementModal({ onClose }: { onClose: () => void }) {
     } catch (error) {
       console.error('Could not record the drawer movement', error);
       setFormError(errorMessage(error));
+      setPending(null);
       setBusy(false);
     }
+  }
+
+  if (pending) {
+    return (
+      <Modal
+        title="Movimentar gaveta"
+        onClose={() => setPending(null)}
+        size="md"
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') {
+            event.preventDefault();
+            void confirm();
+          }
+        }}
+        footer={
+          <>
+            <Button onClick={() => setPending(null)} hotkey="Esc">
+              Corrigir
+            </Button>
+            <Button
+              variant="primary"
+              size="lg"
+              disabled={busy}
+              onClick={() => void confirm()}
+              hotkey="Enter"
+              data-autofocus
+            >
+              Confirmar
+            </Button>
+          </>
+        }
+      >
+        <p className="text-2xl font-bold" data-testid="movement-confirm">
+          {pending.type === 'withdrawal' ? 'Retirar ' : 'Colocar '}
+          <span className="money">{formatBRL(pending.amountCents)}</span>
+          {pending.type === 'withdrawal' ? ' da gaveta?' : ' na gaveta?'}
+        </p>
+        <p className="mt-2 text-lg">
+          <strong>Motivo:</strong> {pending.reason}
+        </p>
+        <p className="mt-2 text-muted">
+          Fica anotado com o seu nome e entra na conta do dinheiro esperado no fechamento. Depois de
+          confirmar não dá para apagar.
+        </p>
+      </Modal>
+    );
   }
 
   return (
@@ -89,7 +143,7 @@ export function MovementModal({ onClose }: { onClose: () => void }) {
       onKeyDown={(event) => {
         if (event.key === 'Enter' && event.target instanceof HTMLInputElement) {
           event.preventDefault();
-          void submit();
+          review();
         }
       }}
       footer={
@@ -97,13 +151,7 @@ export function MovementModal({ onClose }: { onClose: () => void }) {
           <Button onClick={onClose} hotkey="Esc">
             Voltar
           </Button>
-          <Button
-            variant="primary"
-            size="lg"
-            disabled={busy}
-            onClick={() => void submit()}
-            hotkey="Enter"
-          >
+          <Button variant="primary" size="lg" onClick={review} hotkey="Enter">
             Anotar
           </Button>
         </>

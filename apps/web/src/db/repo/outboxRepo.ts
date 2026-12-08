@@ -68,6 +68,15 @@ export async function nextReleaseAt(now: ISODateTime): Promise<ISODateTime | nul
   return first && first.notBefore !== null && first.notBefore > now ? first.notBefore : null;
 }
 
+/**
+ * Lets everything that is being held go now. Used when the person leaves the
+ * sale screen to close the day: the "Desfazer" button is gone, so there is
+ * nothing left to wait for.
+ */
+export async function releaseHeld(): Promise<void> {
+  await db.outbox.filter((entry) => entry.notBefore !== null).modify({ notBefore: null });
+}
+
 async function markSynced(op: SyncOp, at: ISODateTime): Promise<void> {
   switch (op.type) {
     case 'day.open':

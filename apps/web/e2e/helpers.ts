@@ -123,3 +123,48 @@ export async function quickSale(
   await expect(page.getByText(/Venda [A-Z]+-\d+ registrada/)).toBeVisible();
   await expect(payment).toBeHidden();
 }
+
+export interface ClosingInput {
+  /** What is counted in the drawer. */
+  cash: string;
+  /** Totals read on the card machine(s); none = not checked. */
+  machines?: string[];
+  pix?: string;
+  /** The computers that must be up to date before going on. */
+  terminals?: string[];
+}
+
+/** Walks "Fechar o dia" up to the last step (the check), without closing. */
+export async function closingToReview(page: Page, input: ClosingInput): Promise<void> {
+  await page.getByRole('link', { name: 'Fechar o dia' }).click();
+  const status = page.getByTestId('terminal-status');
+  for (const terminal of input.terminals ?? ['Caixa 1 (A)'])
+    await expect(status).toContainText(`${terminal}: em dia`, { timeout: 30_000 });
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  await page.getByLabel(/Quanto dinheiro tem na gaveta agora/).fill(input.cash);
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  for (const [index, machineTotal] of (input.machines ?? []).entries()) {
+    if (index > 0) await page.getByRole('button', { name: '+ outra maquininha' }).click();
+    await page
+      .getByLabel(
+        index === 0
+          ? 'Total de cartão na maquininha'
+          : `Total de cartão na maquininha ${index + 1}`,
+        { exact: true },
+      )
+      .fill(machineTotal);
+  }
+  if (input.pix !== undefined) await page.getByLabel(/Total de Pix conferido/).fill(input.pix);
+  await page.getByRole('button', { name: 'Conferir' }).click();
+  await expect(page.getByTestId('cash-difference')).toBeVisible({ timeout: 15_000 });
+}
+
+/** The last click of the closing, from the check step to the summary of the day. */
+export async function confirmClosing(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Fechar o dia' }).click();
+  await page
+    .getByRole('dialog', { name: 'Fechar o dia?' })
+    .getByRole('button', { name: 'Fechar o dia' })
+    .click();
+  await expect(page.getByRole('heading', { name: /^Resumo do dia/, level: 1 })).toBeVisible();
+}

@@ -135,7 +135,7 @@ function RegisterNotices({ register }: { register: RegisterSnapshot }) {
 function registerLine(state: RegisterSnapshot['state']): string {
   switch (state.kind) {
     case 'selling':
-      return state.operator.late ? 'Dia já fechado' : `Aberto às ${formatTime(state.day.openedAt)}`;
+      return 'Dia já fechado';
     case 'needs-join':
       return 'Caixa aberto · falta entrar';
     case 'closed-today':
@@ -169,7 +169,17 @@ function RegisterTitle({
             </>
           )}
         </p>
-        <p className="truncate text-sm text-blue-100">{registerLine(state)}</p>
+        <p className="truncate text-sm text-blue-100">
+          {state.kind === 'selling' && !state.operator.late ? (
+            <>
+              <span className="hidden xl:inline">Dia aberto por {state.day.openedBy} às </span>
+              <span className="xl:hidden">Aberto às </span>
+              {formatTime(state.day.openedAt)}
+            </>
+          ) : (
+            registerLine(state)
+          )}
+        </p>
       </div>
       {state.kind === 'selling' && (
         <button

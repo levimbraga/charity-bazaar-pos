@@ -2,7 +2,17 @@
 // it opens the day, sells and shows every screen offline. Only closing the day
 // waits for the internet, because it has to add up every computer.
 import { expect, test } from './fixtures';
-import { brl, pair, quickSale, scan, total, waitForServiceWorker, waitForSync } from './helpers';
+import {
+  brl,
+  closingToReview,
+  confirmClosing,
+  pair,
+  quickSale,
+  scan,
+  total,
+  waitForServiceWorker,
+  waitForSync,
+} from './helpers';
 
 test('opens and sells with no internet; closing waits for the internet to come back', async ({
   page,
@@ -85,7 +95,7 @@ test('opens and sells with no internet; closing waits for the internet to come b
   // Closing the day needs the internet, and says so instead of failing.
   await page.getByRole('link', { name: 'Fechar o dia' }).click();
   await expect(page.getByText(/Sem internet\. Fechar o dia precisa de internet/)).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Fechar o dia' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Continuar' })).toBeDisabled();
 
   // Nothing ever tried to reach another server (no CDN, fonts, analytics).
   expect(outside).toEqual([]);
@@ -93,16 +103,8 @@ test('opens and sells with no internet; closing waits for the internet to come b
   // The internet comes back: everything is sent by itself and the day can be closed.
   await context.setOffline(false);
   await waitForSync(page);
-  await expect(page.getByTestId('terminal-status')).toContainText('Caixa 1 (A): em dia', {
-    timeout: 30_000,
-  });
-  await page.getByLabel(/Quanto dinheiro tem na gaveta agora/).fill('75'); // float 50 + 25 in cash
-  await page.getByRole('button', { name: 'Fechar o dia' }).click();
-  await page
-    .getByRole('dialog', { name: 'Fechar o dia?' })
-    .getByRole('button', { name: 'Fechar o dia' })
-    .click();
-  await expect(page.getByRole('heading', { name: /^Resumo do dia/, level: 1 })).toBeVisible();
+  await closingToReview(page, { cash: '75', machines: ['20'] }); // float 50 + 25 in cash
+  await confirmClosing(page);
   await expect(page.getByTestId('cash-difference')).toContainText('confere!');
 
   // Nobody can go on selling as if the day were still open.

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useCart } from '../../app/cartContext';
 import { Button } from '../../components/Button';
@@ -6,25 +6,38 @@ import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { EmptyState } from '../../components/EmptyState';
 import { LockIcon } from '../../components/icons';
 import { MoneyInput } from '../../components/MoneyInput';
-import { closeDay, fetchDayStatus } from '../../db/repo/closingRepo';
-import { CLOSING_NOTES_MAX, isDayOpen } from '@caixa/domain/cashDay';
+import { closeDay, fetchDayStatus, previewDay } from '../../db/repo/closingRepo';
+import { releaseHeld } from '../../db/repo/outboxRepo';
+import { CLOSING_NOTES_MAX, MAX_CARD_MACHINES, isDayOpen } from '@caixa/domain/cashDay';
+import type { DaySummary } from '@caixa/domain/closing';
 import { cashDayIdFor, dayKeyOfCashDay, formatDayKey, isCashDayId } from '@caixa/domain/dates';
 import { MAX_DRAWER_CENTS, parseBRLDetailed } from '@caixa/domain/money';
 import { OPERATOR_NAME_MAX, OPERATOR_NAME_MIN } from '@caixa/domain/sales';
-import {
-  terminalReadiness,
-  type DayStatusResponse,
-  type ServerCashDay,
-  type TerminalStatus,
-} from '@caixa/domain/sync';
-import type { CashDayId } from '@caixa/domain/types';
-import { useDayIntegrity, useDayView, useDays, useRegister } from '../../hooks/useRegister';
-import { formatTime, nowIso } from '../../lib/format';
+import type { ServerCashDay, TerminalStatus } from '@caixa/domain/sync';
+import type { CashDayId, ISODateTime } from '@caixa/domain/types';
+import { useDayIntegrity, useDays, useRegister, useTerminals } from '../../hooks/useRegister';
+import { formatBRL, formatTime, nowIso } from '../../lib/format';
 import { ApiError, NetworkError } from '../../sync/api';
 import { syncEngine } from '../../sync/engine';
+import { describeTerminal, joinNames, parseMachines, parseOptionalAmount } from './closingText';
+import { ChecksPanel, TerminalsTable } from './DayChecks';
+import { DaySummaryTable } from './DaySummaryTable';
 
 /** While the screen is open, the picture of the other computers is refreshed this often. */
 const STATUS_REFRESH_MS = 5000;
+
+const STEPS = [
+  { key: 'terminals', label: 'Computadores' },
+  { key: 'cash', label: 'Dinheiro' },
+  { key: 'card', label: 'Maquininha e Pix' },
+  { key: 'review', label: 'Conferir e fechar' },
+] as const;
+type Step = (typeof STEPS)[number]['key'];
+
+type Load<T> =
+  { state: 'loading' } | { state: 'offline' } | { state: 'failed' } | ({ state: 'ready' } & T);
+type StatusLoad = Load<{ terminals: TerminalStatus[]; serverTime: ISODateTime }>;
+type PreviewLoad = Load<{ summary: DaySummary }>;
 
 function NothingToClose({ lastClosed }: { lastClosed: ServerCashDay | undefined }) {
   return (
@@ -43,56 +56,125 @@ function NothingToClose({ lastClosed }: { lastClosed: ServerCashDay | undefined 
   );
 }
 
-function describeTerminal(status: TerminalStatus, now: string): { ok: boolean; text: string } {
-  const readiness = terminalReadiness(status, now);
-  if (readiness === 'ready') return { ok: true, text: 'em dia' };
-  if (readiness === 'pending') {
-    return {
-      ok: false,
-      text:
-        status.pendingCount === 1
-          ? 'ainda tem 1 registro para enviar'
-          : `ainda tem ${status.pendingCount} registros para enviar`,
-    };
-  }
-  return {
-    ok: false,
-    text: status.lastSeenAt
-      ? `sem contato desde ${formatTime(status.lastSeenAt)} (pode ter vendas que ainda não chegaram)`
-      : 'ainda não fez contato',
-  };
+/** "1 Computadores › 2 Dinheiro › ..." with the current step marked in words, not only colour. */
+function StepList({ current }: { current: Step }) {
+  const index = STEPS.findIndex((step) => step.key === current);
+  return (
+    <ol aria-label="Passos do fechamento" className="mb-3 flex flex-wrap gap-x-2 gap-y-1 text-base">
+      {STEPS.map((step, position) => {
+        const state = position < index ? 'done' : position === index ? 'current' : 'next';
+        return (
+          <li
+            key={step.key}
+            aria-current={state === 'current' ? 'step' : undefined}
+            className={`flex items-center gap-1.5 rounded-full border px-3 py-1 font-semibold ${
+              state === 'current'
+                ? 'border-primary bg-primary text-white'
+                : state === 'done'
+                  ? 'border-success bg-green-50 text-success-strong'
+                  : 'border-slate-300 bg-white text-muted'
+            }`}
+          >
+            <span aria-hidden="true">{state === 'done' ? '✓' : position + 1}</span>
+            {step.label}
+            {state === 'done' && <span className="sr-only"> (feito)</span>}
+          </li>
+        );
+      })}
+    </ol>
+  );
 }
 
-type StatusLoad =
-  | { state: 'loading' }
-  | { state: 'offline' }
-  | { state: 'failed' }
-  | { state: 'ready'; status: DayStatusResponse };
+function StepCard({
+  title,
+  children,
+  back,
+  next,
+}: {
+  title: string;
+  children: ReactNode;
+  back?: ReactNode;
+  next: ReactNode;
+}) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  // Each step starts at its title, so a keyboard or screen reader user knows the screen changed.
+  useEffect(() => {
+    if (!document.activeElement || document.activeElement === document.body) {
+      heading.current?.focus();
+    }
+  }, []);
+  return (
+    <div className="rounded-lg border border-line bg-white p-4">
+      <h2 ref={heading} tabIndex={-1} className="mb-2 text-2xl font-bold outline-none">
+        {title}
+      </h2>
+      <div className="space-y-4">{children}</div>
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+        <div>{back}</div>
+        <div>{next}</div>
+      </div>
+    </div>
+  );
+}
 
-function CloseForm({ day, defaultName }: { day: ServerCashDay; defaultName: string }) {
+function ServerUnreachable({ offline, onRetry }: { offline: boolean; onRetry: () => void }) {
+  return (
+    <div role="alert" className="rounded-lg border-2 border-amber-600 bg-amber-50 p-3">
+      <p className="text-lg font-semibold text-amber-950">
+        {offline
+          ? 'Sem internet. Fechar o dia precisa de internet, para juntar as vendas de todos os computadores.'
+          : 'Não foi possível falar com o servidor agora.'}
+      </p>
+      <p className="mt-1 text-amber-950">
+        As vendas continuam guardadas. Dá para continuar vendendo e fechar depois.
+      </p>
+      <Button className="mt-2" onClick={onRetry}>
+        Tentar de novo
+      </Button>
+    </div>
+  );
+}
+
+function CloseWizard({ day, defaultName }: { day: ServerCashDay; defaultName: string }) {
   const navigate = useNavigate();
-  const notesId = useId();
   const nameId = useId();
-  const view = useDayView(day.id);
+  const notesId = useId();
+  const acceptId = useId();
+  const knownTerminals = useTerminals();
   const issues = useDayIntegrity(day.id);
+
+  const [step, setStep] = useState<Step>('terminals');
   const [load, setLoad] = useState<StatusLoad>({ state: 'loading' });
+  /** The computers that were behind when the person ticked "fechar mesmo assim". */
+  const [acceptedBehind, setAcceptedBehind] = useState<string | null>(null);
+
   const [closedBy, setClosedBy] = useState(defaultName);
-  const [countedText, setCountedText] = useState('');
-  const [notCounted, setNotCounted] = useState(false);
-  const [notes, setNotes] = useState('');
-  const [countError, setCountError] = useState<string | null>(null);
   const [nameError, setNameError] = useState<string | null>(null);
+  const [countedText, setCountedText] = useState('');
+  const [countError, setCountError] = useState<string | null>(null);
+  const [notCounted, setNotCounted] = useState(false);
+  const [recounts, setRecounts] = useState(0);
+
+  const [machines, setMachines] = useState<string[]>(['']);
+  const [machineError, setMachineError] = useState<{ index: number; message: string } | null>(null);
+  const [pixText, setPixText] = useState('');
+  const [pixError, setPixError] = useState<string | null>(null);
+
+  const [preview, setPreview] = useState<PreviewLoad>({ state: 'loading' });
+  const [notes, setNotes] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
+
   const forgotten = day.id < cashDayIdFor(nowIso());
+  const counted = parseBRLDetailed(countedText, MAX_DRAWER_CENTS);
 
   const refresh = useCallback(async () => {
     try {
       // What this computer still holds goes first, so the server's picture includes it.
       await syncEngine.request();
       const status = await fetchDayStatus(day.id);
-      setLoad({ state: 'ready', status });
+      setLoad({ state: 'ready', terminals: status.terminals, serverTime: status.serverTime });
     } catch (error) {
       if (!(error instanceof NetworkError)) console.error('Could not read the day status', error);
       setLoad((current) =>
@@ -104,18 +186,43 @@ function CloseForm({ day, defaultName }: { day: ServerCashDay; defaultName: stri
   }, [day.id]);
 
   useEffect(() => {
-    void refresh();
+    // The person left the sale screen: "Desfazer" is gone, so nothing needs to be held back.
+    void releaseHeld().then(refresh);
     const id = setInterval(() => void refresh(), STATUS_REFRESH_MS);
     return () => clearInterval(id);
   }, [refresh]);
 
-  const counted = parseBRLDetailed(countedText, MAX_DRAWER_CENTS);
-  const terminals = load.state === 'ready' ? load.status.terminals : [];
-  const now = load.state === 'ready' ? load.status.serverTime : nowIso();
+  const terminals = load.state === 'ready' ? load.terminals : [];
+  const now = load.state === 'ready' ? load.serverTime : nowIso();
   const behind = terminals.filter((status) => !describeTerminal(status, now).ok);
+  const behindNames = joinNames(behind.map((status) => status.name));
+  const behindKey = behind.map((status) => status.terminalId).join(',');
+  const accepted = behind.length === 0 || acceptedBehind === behindKey;
 
-  function askToClose() {
-    setFormError(null);
+  const counts = useCallback(() => {
+    const parsedMachines = parseMachines(machines);
+    const pix = parseOptionalAmount(pixText);
+    return {
+      countedCashCents: notCounted || !counted.ok ? null : counted.cents,
+      cardMachineTotals: parsedMachines.ok ? parsedMachines.totals : [],
+      pixCheckedCents: pix.ok ? pix.cents : null,
+    };
+  }, [machines, pixText, notCounted, counted]);
+
+  const loadPreview = useCallback(async () => {
+    setPreview({ state: 'loading' });
+    try {
+      await syncEngine.request();
+      const result = await previewDay(day.id, counts());
+      setPreview({ state: 'ready', summary: result.summary });
+      setLoad({ state: 'ready', terminals: result.terminals, serverTime: result.serverTime });
+    } catch (error) {
+      if (!(error instanceof NetworkError)) console.error('Could not preview the closing', error);
+      setPreview({ state: error instanceof NetworkError ? 'offline' : 'failed' });
+    }
+  }, [day.id, counts]);
+
+  function leaveCashStep() {
     const nameOk = closedBy.trim().length >= OPERATOR_NAME_MIN;
     setNameError(nameOk ? null : 'Escreva o seu nome (pelo menos 2 letras).');
     const countOk = notCounted || counted.ok;
@@ -126,7 +233,24 @@ function CloseForm({ day, defaultName }: { day: ServerCashDay; defaultName: stri
           ? 'O valor máximo é R$ 99.999,99.'
           : 'Conte o dinheiro da gaveta e digite o valor. Se não tiver nada, digite 0.',
     );
-    if (nameOk && countOk) setConfirming(true);
+    if (nameOk && countOk) setStep('card');
+  }
+
+  function leaveCardStep() {
+    const parsedMachines = parseMachines(machines);
+    setMachineError(parsedMachines.ok ? null : parsedMachines);
+    const pix = parseOptionalAmount(pixText);
+    setPixError(pix.ok ? null : pix.message);
+    if (!parsedMachines.ok || !pix.ok) return;
+    setStep('review');
+    void loadPreview();
+  }
+
+  function recount() {
+    setRecounts((current) => current + 1);
+    setCountedText('');
+    setCountError(null);
+    setStep('cash');
   }
 
   async function close() {
@@ -134,12 +258,10 @@ function CloseForm({ day, defaultName }: { day: ServerCashDay; defaultName: stri
     setBusy(true);
     try {
       await closeDay(day.id, {
-        countedCashCents: notCounted || !counted.ok ? null : counted.cents,
-        cardMachineTotals: [],
-        pixCheckedCents: null,
+        ...counts(),
         closingNotes: notes,
         closedBy: closedBy.trim(),
-        recounts: 0,
+        recounts,
         force: behind.length > 0,
       });
       void syncEngine.request();
@@ -152,7 +274,7 @@ function CloseForm({ day, defaultName }: { day: ServerCashDay; defaultName: stri
         await navigate(`/resumo/${day.id}`);
       } else if (error instanceof ApiError && error.code === 'terminals_pending') {
         setFormError(
-          'Outro computador ainda tem vendas para enviar. Confira a lista e tente de novo.',
+          'Outro computador ainda tem vendas para enviar. Volte ao primeiro passo, confira a lista e tente de novo.',
         );
         void refresh();
       } else if (error instanceof NetworkError) {
@@ -165,48 +287,43 @@ function CloseForm({ day, defaultName }: { day: ServerCashDay; defaultName: stri
     }
   }
 
-  if (!view) return null;
   const label = formatDayKey(dayKeyOfCashDay(day.id));
+  const nameOf = (terminalId: string, code: string) =>
+    terminals.find((terminal) => terminal.terminalId === terminalId)?.name ??
+    knownTerminals?.find((terminal) => terminal.id === terminalId)?.name ??
+    `Caixa ${code}`;
+  const backTo = (target: Step) => <Button onClick={() => setStep(target)}>Voltar</Button>;
 
   return (
-    <section className="mx-auto w-full max-w-5xl p-4">
+    <section className="mx-auto w-full max-w-4xl p-4">
       <h1 className="text-3xl font-bold">{forgotten ? `Fechar o dia ${label}` : 'Fechar o dia'}</h1>
-      <p className="mb-3 text-muted">
+      <p className="mb-2 text-muted">
         Aberto por {day.openedBy} às {formatTime(day.openedAt)}. Fecha o caixa de{' '}
         <strong>todos os computadores</strong> de uma vez.
       </p>
+      <StepList current={step} />
 
-      {issues && issues.length > 0 && (
-        <p
-          role="alert"
-          className="mb-3 rounded-lg border-2 border-amber-600 bg-amber-50 px-4 py-3 text-lg text-amber-950"
+      {step === 'terminals' && (
+        <StepCard
+          key="terminals"
+          title="1. Os computadores enviaram tudo?"
+          next={
+            <Button
+              variant="primary"
+              size="lg"
+              disabled={load.state !== 'ready' || !accepted}
+              onClick={() => setStep('cash')}
+            >
+              Continuar
+            </Button>
+          }
         >
-          <strong>Atenção:</strong> {issues.length === 1 ? 'há uma venda' : 'há vendas'} com valores
-          que não fecham. Anote e avise a responsável. O dia pode ser fechado mesmo assim.
-        </p>
-      )}
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <div className="rounded-lg border border-line bg-white p-4">
-          <h2 className="mb-2 text-xl font-bold">Os computadores</h2>
           {load.state === 'loading' && <p className="text-lg text-muted">Consultando…</p>}
           {(load.state === 'offline' || load.state === 'failed') && (
-            <div role="alert" className="rounded-lg border-2 border-amber-600 bg-amber-50 p-3">
-              <p className="text-lg font-semibold text-amber-950">
-                {load.state === 'offline'
-                  ? 'Sem internet. Fechar o dia precisa de internet, para juntar as vendas de todos os computadores.'
-                  : 'Não foi possível falar com o servidor agora.'}
-              </p>
-              <p className="mt-1 text-amber-950">
-                As vendas continuam guardadas. Dá para continuar vendendo e fechar depois.
-              </p>
-              <Button className="mt-2" onClick={() => void refresh()}>
-                Tentar de novo
-              </Button>
-            </div>
+            <ServerUnreachable offline={load.state === 'offline'} onRetry={() => void refresh()} />
           )}
           {load.state === 'ready' && (
-            <ul className="space-y-1 text-lg" data-testid="terminal-status">
+            <ul className="space-y-1 text-xl" data-testid="terminal-status">
               {terminals.length === 0 && <li className="text-muted">Nenhuma venda neste dia.</li>}
               {terminals.map((status) => {
                 const { ok, text } = describeTerminal(status, now);
@@ -220,15 +337,78 @@ function CloseForm({ day, defaultName }: { day: ServerCashDay; defaultName: stri
             </ul>
           )}
           {load.state === 'ready' && behind.length > 0 && (
-            <p className="mt-2 text-amber-950">
-              O ideal é esperar todos ficarem em dia. Se um computador foi desligado, dá para fechar
-              assim mesmo: o que ele enviar depois entra no dia, destacado.
+            <div className="rounded-lg border-2 border-amber-600 bg-amber-50 p-3 text-amber-950">
+              <p className="text-lg">
+                O melhor é esperar: a lista se atualiza sozinha. Se {behindNames}{' '}
+                {behind.length === 1 ? 'foi desligado' : 'foram desligados'} ou está sem internet,
+                dá para fechar assim mesmo.
+              </p>
+              <label htmlFor={acceptId} className="mt-2 flex min-h-12 items-center gap-3 text-lg">
+                <input
+                  id={acceptId}
+                  type="checkbox"
+                  className="size-6 shrink-0"
+                  checked={accepted}
+                  onChange={(event) => setAcceptedBehind(event.target.checked ? behindKey : null)}
+                />
+                <span>
+                  <strong>Fechar mesmo assim.</strong> As vendas pendentes de {behindNames} vão
+                  entrar como “após o fechamento”.
+                </span>
+              </label>
+            </div>
+          )}
+          {day.openingConflicts.length > 0 && (
+            <div
+              className="rounded-lg border-2 border-amber-600 bg-amber-50 p-3 text-lg text-amber-950"
+              data-testid="opening-conflict"
+            >
+              <p className="font-semibold">
+                O dia foi aberto em mais de um computador ao mesmo tempo. Confira o fundo de troco.
+              </p>
+              <p>
+                Vale o primeiro que chegou: <strong>{formatBRL(day.openingFloatCents)}</strong>, por{' '}
+                {day.openedBy}.{' '}
+                {day.openingConflicts
+                  .map(
+                    (conflict) =>
+                      `${nameOf(conflict.terminalId, conflict.terminalCode)} informou ${formatBRL(conflict.openingFloatCents)} (${conflict.openedBy}).`,
+                  )
+                  .join(' ')}{' '}
+                Se o valor certo for outro, escreva nas observações do último passo.
+              </p>
+            </div>
+          )}
+          {issues && issues.length > 0 && (
+            <p
+              role="alert"
+              className="rounded-lg border-2 border-amber-600 bg-amber-50 px-4 py-3 text-lg text-amber-950"
+            >
+              <strong>Atenção:</strong> {issues.length === 1 ? 'há uma venda' : 'há vendas'} com
+              valores que não fecham. Anote e avise a responsável. O dia pode ser fechado mesmo
+              assim.
             </p>
           )}
-        </div>
+        </StepCard>
+      )}
 
-        <div className="space-y-4 rounded-lg border border-line bg-white p-4">
-          <div>
+      {step === 'cash' && (
+        <StepCard
+          key="cash"
+          title="2. Conte o dinheiro da gaveta"
+          back={backTo('terminals')}
+          next={
+            <Button variant="primary" size="lg" onClick={leaveCashStep}>
+              Continuar
+            </Button>
+          }
+        >
+          {recounts > 0 && (
+            <p className="rounded-lg border-2 border-amber-600 bg-amber-50 px-3 py-2 text-lg text-amber-950">
+              Conte de novo, com calma, nota por nota. (Recontagem {recounts}.)
+            </p>
+          )}
+          <div className="max-w-md">
             <label htmlFor={nameId} className="mb-1 block font-semibold">
               Quem está fechando
             </label>
@@ -251,19 +431,24 @@ function CloseForm({ day, defaultName }: { day: ServerCashDay; defaultName: stri
               </p>
             )}
           </div>
-          <MoneyInput
-            label="Quanto dinheiro tem na gaveta agora? (conte tudo, inclusive o fundo de troco)"
-            value={countedText}
-            onChange={(text) => {
-              setCountedText(text);
-              setCountError(null);
-            }}
-            error={countError}
-            hint="Conte antes de olhar qualquer total: o sistema só mostra a diferença depois."
-            size="lg"
-            disabled={notCounted}
-            autoFocus={defaultName !== ''}
-          />
+          <div className="max-w-md">
+            <MoneyInput
+              label="Quanto dinheiro tem na gaveta agora? (conte tudo, inclusive o fundo de troco)"
+              value={countedText}
+              onChange={(text) => {
+                setCountedText(text);
+                setCountError(null);
+              }}
+              error={countError}
+              hint="Conte antes de saber o total: o sistema só mostra o esperado e a diferença depois."
+              size="lg"
+              disabled={notCounted}
+              autoFocus={closedBy.trim() !== ''}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') leaveCashStep();
+              }}
+            />
+          </div>
           {forgotten && (
             <label className="flex min-h-12 items-center gap-3 text-lg">
               <input
@@ -278,35 +463,150 @@ function CloseForm({ day, defaultName }: { day: ServerCashDay; defaultName: stri
               Não dá mais para contar (o dinheiro desse dia já foi guardado)
             </label>
           )}
-          <div>
-            <label htmlFor={notesId} className="mb-1 block font-semibold">
-              Observações (opcional)
-            </label>
-            <textarea
-              id={notesId}
-              rows={2}
-              maxLength={CLOSING_NOTES_MAX}
-              value={notes}
-              onChange={(event) => setNotes(event.target.value)}
-              className="w-full rounded-lg border-2 border-slate-400 px-3 py-2 text-lg focus:border-primary"
+        </StepCard>
+      )}
+
+      {step === 'card' && (
+        <StepCard
+          key="card"
+          title="3. Maquininha e Pix"
+          back={backTo('cash')}
+          next={
+            <Button variant="primary" size="lg" onClick={leaveCardStep}>
+              Conferir
+            </Button>
+          }
+        >
+          <p className="text-lg text-slate-700">
+            Tire o relatório do dia na maquininha e digite o total de{' '}
+            <strong>débito + crédito</strong>. Se não deu para conferir, deixe em branco.
+          </p>
+          <div className="max-w-md space-y-3">
+            {machines.map((text, index) => (
+              <div key={index} className="flex items-end gap-2">
+                <div className="min-w-0 flex-1">
+                  <MoneyInput
+                    label={
+                      index === 0
+                        ? 'Total de cartão na maquininha'
+                        : `Total de cartão na maquininha ${index + 1}`
+                    }
+                    value={text}
+                    onChange={(next) => {
+                      setMachines((current) =>
+                        current.map((value, position) => (position === index ? next : value)),
+                      );
+                      setMachineError(null);
+                    }}
+                    error={machineError?.index === index ? machineError.message : null}
+                    autoFocus={index === 0 || index === machines.length - 1}
+                  />
+                </div>
+                {index > 0 && (
+                  <Button
+                    aria-label={`Tirar a maquininha ${index + 1}`}
+                    onClick={() => {
+                      setMachines((current) => current.filter((_, position) => position !== index));
+                      setMachineError(null);
+                    }}
+                  >
+                    Tirar
+                  </Button>
+                )}
+              </div>
+            ))}
+            {machines.length < MAX_CARD_MACHINES && (
+              <Button onClick={() => setMachines((current) => [...current, ''])}>
+                + outra maquininha
+              </Button>
+            )}
+          </div>
+          <div className="max-w-md">
+            <MoneyInput
+              label="Total de Pix conferido no celular ou extrato (opcional)"
+              value={pixText}
+              onChange={(next) => {
+                setPixText(next);
+                setPixError(null);
+              }}
+              error={pixError}
+              hint="Some os Pix recebidos hoje. Se não conferiu, deixe em branco."
             />
           </div>
+        </StepCard>
+      )}
+
+      {step === 'review' && (
+        <StepCard
+          key="review"
+          title="4. Conferência"
+          back={backTo('card')}
+          next={
+            <Button
+              variant="primary"
+              size="xl"
+              disabled={preview.state !== 'ready'}
+              onClick={() => {
+                setFormError(null);
+                setConfirming(true);
+              }}
+            >
+              Fechar o dia
+            </Button>
+          }
+        >
+          {preview.state === 'loading' && <p className="text-lg text-muted">Somando as vendas…</p>}
+          {(preview.state === 'offline' || preview.state === 'failed') && (
+            <ServerUnreachable
+              offline={preview.state === 'offline'}
+              onRetry={() => void loadPreview()}
+            />
+          )}
+          {preview.state === 'ready' && (
+            <>
+              <ChecksPanel summary={preview.summary} />
+              {preview.summary.cash.level !== null && preview.summary.cash.level !== 'ok' && (
+                <Button onClick={recount}>Contar o dinheiro de novo</Button>
+              )}
+              <details className="rounded-lg border border-line p-3" open>
+                <summary className="cursor-pointer text-lg font-bold">Totais do dia</summary>
+                <div className="mt-2">
+                  <DaySummaryTable summary={preview.summary} showExpected={false} />
+                </div>
+              </details>
+              <div>
+                <h3 className="mb-1 text-lg font-bold">Por computador</h3>
+                <TerminalsTable summary={preview.summary} nameOf={nameOf} />
+              </div>
+              {behind.length > 0 && (
+                <p className="rounded-lg border-2 border-amber-600 bg-amber-50 px-3 py-2 text-lg text-amber-950">
+                  <span aria-hidden="true">⚠ </span>
+                  {behindNames} {behind.length === 1 ? 'ainda não enviou' : 'ainda não enviaram'}{' '}
+                  tudo. O que chegar depois entra no dia, marcado como “após o fechamento”.
+                </p>
+              )}
+              <div>
+                <label htmlFor={notesId} className="mb-1 block font-semibold">
+                  Observações (opcional)
+                </label>
+                <textarea
+                  id={notesId}
+                  rows={2}
+                  maxLength={CLOSING_NOTES_MAX}
+                  value={notes}
+                  onChange={(event) => setNotes(event.target.value)}
+                  className="w-full rounded-lg border-2 border-slate-400 px-3 py-2 text-lg focus:border-primary"
+                />
+              </div>
+            </>
+          )}
           {formError && (
             <p role="alert" className="font-semibold text-danger">
               {formError}
             </p>
           )}
-          <Button
-            variant="primary"
-            size="xl"
-            className="w-full"
-            disabled={load.state !== 'ready'}
-            onClick={askToClose}
-          >
-            Fechar o dia
-          </Button>
-        </div>
-      </div>
+        </StepCard>
+      )}
 
       {confirming && (
         <ConfirmDialog
@@ -321,7 +621,7 @@ function CloseForm({ day, defaultName }: { day: ServerCashDay; defaultName: stri
         >
           {behind.length > 0 && (
             <p className="mb-2 font-semibold text-amber-950">
-              {behind.map((status) => status.name).join(', ')}{' '}
+              {behindNames}{' '}
               {behind.length === 1 ? 'ainda não está em dia' : 'ainda não estão em dia'}. As vendas
               que chegarem depois entram no dia, marcadas como “após o fechamento”.
             </p>
@@ -385,7 +685,7 @@ export default function FecharCaixaPage() {
   }
 
   return (
-    <CloseForm
+    <CloseWizard
       key={day.id}
       day={day}
       defaultName={state.kind === 'selling' ? state.operator.name : ''}

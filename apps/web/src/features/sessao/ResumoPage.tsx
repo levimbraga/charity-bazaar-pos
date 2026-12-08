@@ -3,13 +3,14 @@ import { Link, useParams } from 'react-router';
 import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
 import { useToast } from '../../components/toastContext';
-import { isDayOpen } from '@caixa/domain/cashDay';
+import { MOVEMENT_LABEL, formatSaleNumber, isDayOpen } from '@caixa/domain/cashDay';
 import { dayKeyOfCashDay, formatDayKey, isCashDayId, weekdayName } from '@caixa/domain/dates';
 import { useDayView, useTerminals } from '../../hooks/useRegister';
 import { errorMessage } from '../../lib/errorMessages';
 import { formatBRL, formatDate, formatDateTime, formatTime } from '../../lib/format';
 import { downloadDayCsv } from '../backup/exportActions';
-import { DaySummaryTable, DifferenceMessage } from './DaySummaryTable';
+import { ChecksPanel, TerminalsTable } from './DayChecks';
+import { DaySummaryTable } from './DaySummaryTable';
 
 /** Printable summary of a closed cash day, all computers together. */
 export default function ResumoPage() {
@@ -46,6 +47,8 @@ export default function ResumoPage() {
   const nameOf = (terminalId: string, code: string) =>
     terminals.find((terminal) => terminal.id === terminalId)?.name ?? `Caixa ${code}`;
   const late = summary.late;
+  const lateSales = view.data.sales.filter((sale) => sale.lateAfterClose);
+  const lateMovements = view.data.movements.filter((movement) => movement.lateAfterClose);
   const lateCount = late.salesCount + late.cancelledCount + late.movementsCount;
 
   async function downloadCsv() {
@@ -73,10 +76,10 @@ export default function ResumoPage() {
         <p className="text-sm font-semibold tracking-wide text-muted uppercase">
           Bazar Casa Transitória — Fechamento do dia
         </p>
-        <h1 className="text-3xl font-bold">
+        <h1 className="text-3xl font-bold print:text-2xl">
           Resumo do dia {formatDayKey(dayKey)} ({weekdayName(dayKey)})
         </h1>
-        <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-1 text-lg">
+        <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-1 text-lg print:mt-1 print:text-base">
           <div>
             <dt className="inline font-semibold">Aberto: </dt>
             <dd className="inline">
@@ -124,70 +127,89 @@ export default function ResumoPage() {
           </p>
         )}
 
-        <div className="mt-4">
-          <DaySummaryTable summary={summary} />
+        <div className="mt-4 print:mt-2">
+          <DaySummaryTable summary={summary} showExpected={false} />
         </div>
 
-        <table className="mt-1 w-full border-collapse text-lg">
-          <tbody>
-            <tr className="border-b border-line text-xl font-bold">
-              <th scope="row" className="py-1.5 pr-4 text-left">
-                Dinheiro contado na gaveta
-              </th>
-              <td className="money py-1.5 text-right">
-                {summary.cash.informedCents === null
-                  ? 'Não contado'
-                  : formatBRL(summary.cash.informedCents)}
-              </td>
-            </tr>
-          </tbody>
-        </table>
-
-        {summary.cash.differenceCents !== null && (
-          <div className="mt-3">
-            <DifferenceMessage differenceCents={summary.cash.differenceCents} />
-          </div>
+        <h2 className="mt-5 mb-2 text-xl font-bold print:mt-3 print:mb-1 print:text-lg">
+          Conferência
+        </h2>
+        <ChecksPanel summary={summary} />
+        {day.recounts > 0 && (
+          <p className="mt-2 text-lg text-slate-700">
+            O dinheiro foi contado de novo {day.recounts === 1 ? '1 vez' : `${day.recounts} vezes`}{' '}
+            depois de a diferença aparecer.
+          </p>
+        )}
+        {day.openingConflicts.length > 0 && (
+          <p className="mt-2 rounded-lg border-2 border-amber-600 bg-amber-50 px-3 py-2 text-lg text-amber-950">
+            <strong>Abertura em mais de um computador:</strong> valeu o fundo de troco de{' '}
+            {formatBRL(day.openingFloatCents)} ({day.openedBy}).{' '}
+            {day.openingConflicts
+              .map(
+                (conflict) =>
+                  `${nameOf(conflict.terminalId, conflict.terminalCode)} informou ${formatBRL(conflict.openingFloatCents)} (${conflict.openedBy}).`,
+              )
+              .join(' ')}
+          </p>
         )}
 
-        {summary.byTerminal.length > 1 && (
-          <>
-            <h2 className="mt-5 mb-1 text-xl font-bold">Por computador</h2>
-            <table className="w-full border-collapse text-lg">
+        {lateSales.length + lateMovements.length > 0 && (
+          <section aria-labelledby="late-title" className="mt-5 break-inside-avoid">
+            <h2 id="late-title" className="mb-1 text-xl font-bold">
+              Chegou depois do fechamento
+            </h2>
+            <table
+              className="w-full border-collapse text-lg print:text-base"
+              data-testid="late-records"
+            >
               <thead className="text-left text-base text-muted">
                 <tr className="border-b border-line">
                   <th scope="col" className="py-1 font-semibold">
-                    Computador
+                    O quê
+                  </th>
+                  <th scope="col" className="py-1 font-semibold">
+                    Hora
+                  </th>
+                  <th scope="col" className="py-1 font-semibold">
+                    Quem
                   </th>
                   <th scope="col" className="py-1 text-right font-semibold">
-                    Vendas
-                  </th>
-                  <th scope="col" className="py-1 text-right font-semibold">
-                    Peças
-                  </th>
-                  <th scope="col" className="py-1 text-right font-semibold">
-                    Total
-                  </th>
-                  <th scope="col" className="py-1 text-right font-semibold">
-                    Dinheiro
+                    Valor
                   </th>
                 </tr>
               </thead>
               <tbody>
-                {summary.byTerminal.map((terminal) => (
-                  <tr key={terminal.terminalId} className="border-b border-line">
-                    <th scope="row" className="py-1.5 text-left font-semibold">
-                      {nameOf(terminal.terminalId, terminal.terminalCode)} ({terminal.terminalCode})
+                {lateSales.map((sale) => (
+                  <tr key={sale.id} className="border-b border-line bg-amber-50">
+                    <th scope="row" className="py-1.5 pl-1 text-left font-semibold">
+                      Venda {formatSaleNumber(sale)}
+                      {sale.status === 'cancelled' && ' (cancelada)'}
                     </th>
-                    <td className="py-1.5 text-right">{terminal.salesCount}</td>
-                    <td className="py-1.5 text-right">{terminal.itemsCount}</td>
-                    <td className="money py-1.5 text-right">{formatBRL(terminal.grossCents)}</td>
-                    <td className="money py-1.5 text-right">{formatBRL(terminal.byMethod.cash)}</td>
+                    <td className="py-1.5">{formatTime(sale.createdAt)}</td>
+                    <td className="py-1.5">{sale.operatorName}</td>
+                    <td className="money py-1.5 pr-1 text-right">{formatBRL(sale.totalCents)}</td>
+                  </tr>
+                ))}
+                {lateMovements.map((movement) => (
+                  <tr key={movement.id} className="border-b border-line bg-amber-50">
+                    <th scope="row" className="py-1.5 pl-1 text-left font-semibold">
+                      {MOVEMENT_LABEL[movement.type]}: {movement.reason}
+                    </th>
+                    <td className="py-1.5">{formatTime(movement.createdAt)}</td>
+                    <td className="py-1.5">{movement.operatorName}</td>
+                    <td className="money py-1.5 pr-1 text-right">
+                      {formatBRL(movement.amountCents)}
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
-          </>
+          </section>
         )}
+
+        <h2 className="mt-5 mb-1 text-xl font-bold print:mt-3 print:text-lg">Por computador</h2>
+        <TerminalsTable summary={summary} nameOf={nameOf} />
 
         {day.closingNotes && (
           <p className="mt-3 text-lg whitespace-pre-wrap">
@@ -195,7 +217,7 @@ export default function ResumoPage() {
           </p>
         )}
 
-        <p className="mt-10 hidden text-lg print:block">
+        <p className="mt-8 hidden text-lg print:block">
           Conferido por: ______________________________________
         </p>
       </div>
