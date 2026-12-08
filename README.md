@@ -1,38 +1,41 @@
 # Caixa do Bazar
 
-Caixa para o bazar beneficente da **Casa Transitória** (Jundiaí-SP). É uma página que se instala no computador do
-caixa e **funciona sem internet**: tudo fica guardado no próprio computador.
+Caixa para o bazar beneficente da **Casa Transitória** (Jundiaí-SP). Até três computadores vendem ao mesmo tempo, com uma
+gaveta só, e **continuam vendendo sem internet**. A responsável acompanha tudo pelo celular.
 
 ## 1. O que é e o que não é
 
 **É:**
 
-- um caixa simples para voluntários: ler a etiqueta da peça, somar, receber (dinheiro, débito, crédito, Pix ou
-  dividido) e mostrar o troco;
-- lista de vendas do dia, cancelamento com motivo e fechamento do caixa com conferência da gaveta;
-- impressão de etiquetas com preço e código de barras em folhas A4;
-- backup em arquivo e exportação das vendas para planilha (CSV).
+- um caixa simples para voluntários: ler a etiqueta da peça, somar, receber (dinheiro, débito, crédito, Pix ou dividido)
+  e mostrar o troco;
+- **um dia de caixa para todos os computadores**: cada venda fica gravada no computador na hora e vai para a nuvem sozinha
+  quando há internet;
+- retirada e reforço de dinheiro da gaveta, troca de operador, cancelamento com motivo e **um fechamento só**, com contagem
+  do dinheiro, da maquininha e do Pix;
+- um **painel da responsável**, no celular ou no computador: o dia, o mês (Excel, CSV e impressão), as faixas de preço e os
+  computadores;
+- a arte da tag para a gráfica, com valor e código de barras, e etiquetas em folha A4 como plano B.
 
 **Não é** (de propósito, para ficar simples e confiável):
 
-- não sincroniza com a nuvem, não tem login nem painel remoto, e não junta dois caixas;
-- não fala com a maquininha e não gera QR Code do Pix — a cobrança é feita na maquininha, e o caixa só registra;
+- não fala com a maquininha e não gera QR Code do Pix: a cobrança é feita na maquininha, e o caixa só registra;
 - não emite nota fiscal, não controla estoque e não guarda **nenhum dado de clientes**;
-- não tem descontos, promoções nem relatórios além do fechamento e da lista de vendas.
+- não tem descontos, promoções nem troca de peça em outro dia.
 
 ## 2. Telas
 
-|                                                                            |                                                                                            |
-| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| ![Venda em andamento](docs/screenshots/1366x768/04-venda-em-andamento.png) | ![Pagamento dividido com troco](docs/screenshots/1366x768/08-pagamento-dividido-troco.png) |
-| Venda em andamento                                                         | Parte no Pix, parte em dinheiro, com troco                                                 |
-| ![Vendas](docs/screenshots/1366x768/13-vendas.png)                         | ![Fechar caixa](docs/screenshots/1366x768/16-fechar-caixa.png)                             |
-| Vendas do caixa                                                            | Fechamento com conferência da gaveta                                                       |
-| ![Etiquetas](docs/screenshots/1366x768/22-etiquetas-fila-mista.png)        | ![Backup](docs/screenshots/1366x768/32-config-backup.png)                                  |
-| Fila de etiquetas com prévia da folha                                      | Backup e exportação                                                                        |
+|                                                                               |                                                                                            |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| ![Venda em andamento](docs/screenshots/1366x768/06-venda-em-andamento.png)    | ![Pagamento dividido com troco](docs/screenshots/1366x768/10-pagamento-dividido-troco.png) |
+| Venda em andamento                                                            | Parte no Pix, parte em dinheiro, com troco                                                 |
+| ![Vendas](docs/screenshots/1366x768/21-vendas-de-todos-os-computadores.png)   | ![Fechar o dia](docs/screenshots/1366x768/30-fechar-4-conferencia-diferenca.png)           |
+| Vendas de todos os computadores                                               | Fechar o dia, com a conferência                                                            |
+| ![Arte para a gráfica](docs/screenshots/1366x768/45b-arte-para-a-grafica.png) | ![Relatório do mês](docs/screenshots/painel-1366x768/05-mes.png)                           |
+| Arte da tag para a gráfica                                                    | Painel da responsável: o mês                                                               |
 
-Todas as telas e janelas, em 1366×768 e 1024×768, estão em [`docs/screenshots/`](docs/screenshots/). Elas são geradas
-por `pnpm screenshots`.
+Todas as telas estão em [`docs/screenshots/`](docs/screenshots/): o caixa em 1366×768 e 1024×768, o painel no celular
+(390×844) e no computador. Elas são geradas por `pnpm screenshots`.
 
 ## 3. Como rodar
 
@@ -88,15 +91,17 @@ hora, e a tela do caixa mostra um painel que simula o leitor.
 pnpm test
 ```
 
-Testes de unidade, de componentes e de banco (Vitest, com IndexedDB simulado).
+Testes das regras, do servidor (no ambiente da Cloudflare, local) e das telas. Um deles simula três computadores com a rede
+falhando e confere que nenhuma venda se perde nem se repete.
 
 ```bash
 pnpm test:e2e
 ```
 
-Testes de ponta a ponta no navegador (Playwright) sobre a versão de produção: venda completa, recarregar no meio do
-pagamento, etiquetas e tags medidas em milímetros e com o código de barras lido de volta, configurações, backup e restauração, funcionamento sem internet,
-acessibilidade e desempenho com 300 vendas. Na primeira vez, instale o navegador de teste com
+Testes de ponta a ponta no navegador (Playwright) sobre a versão de produção e o servidor local: venda completa, recarregar no meio do
+pagamento, três computadores vendendo ao mesmo tempo, fechamento com computador atrasado, painel no celular, etiquetas e tags
+medidas em milímetros e com o código de barras lido de volta, funcionamento sem internet, acessibilidade e desempenho com
+300 vendas. Na primeira vez, instale o navegador de teste com
 `pnpm exec playwright install chromium`.
 
 ```bash
@@ -117,11 +122,8 @@ pnpm screenshots
 pnpm build
 ```
 
-O resultado fica na pasta `dist/` (só arquivos estáticos, cerca de 800 kB). Para conferir no próprio computador:
-
-```bash
-pnpm preview
-```
+O resultado fica em `apps/web/dist/`. O servidor (`apps/api`) entrega esses arquivos e a API no mesmo endereço. Para
+conferir no próprio computador, veja "Como rodar" (seção 3).
 
 ## 6. Publicar (passo a passo para leigos)
 
@@ -139,7 +141,8 @@ Faça tudo primeiro no staging. Precisa de um computador com [Node.js](https://n
 
 ### Passo 1. Criar a conta (uma vez só)
 
-1. Use **o e-mail do bazar**, não o de um voluntário. Assim o sistema continua com a instituição quando as pessoas mudam.
+1. Use **o e-mail do bazar**, nunca o pessoal de um voluntário ou de quem programou. Assim o sistema continua com a
+   instituição quando as pessoas mudam.
 2. Crie a conta em <https://dash.cloudflare.com/sign-up> e confirme o e-mail. Não precisa de cartão de crédito.
 3. Ligue a verificação em duas etapas em _My Profile → Authentication_ e guarde os códigos de recuperação com a
    coordenação.
@@ -155,7 +158,13 @@ pnpm i
 pnpm cloudflare:login
 ```
 
-O navegador abre e pergunta se pode autorizar. Confira se a conta é a do bazar antes de aceitar.
+O navegador abre e pergunta se pode autorizar. Confira se a conta é **a do bazar** antes de aceitar. Se este computador já
+estava em outra conta, saia dela antes, com `pnpm --filter @caixa/api exec wrangler logout`, e entre no navegador com o
+e-mail do bazar. Para ver qual conta está em uso:
+
+```bash
+pnpm --filter @caixa/api exec wrangler whoami
+```
 
 ### Passo 3. Criar o banco de dados (uma vez por ambiente)
 
@@ -173,8 +182,8 @@ Aparece um número comprido (`database_id`). Se o comando perguntar se pode alte
 pnpm deploy:staging
 ```
 
-O comando mostra a conta que será usada, roda os testes, monta o aplicativo, cria as tabelas e as cinco faixas de preço
-oficiais (R$ 5, 10, 15, 20 e 30) e publica. No fim aparece o endereço, parecido com
+O comando mostra a conta que será usada: **confira que é a do bazar** e, se não for, aperte Ctrl+C. Depois ele roda os
+testes, monta o aplicativo, cria as tabelas e as cinco faixas de preço oficiais (R$ 5, 10, 15, 20 e 30) e publica. No fim aparece o endereço, parecido com
 `https://<your-worker>.workers.dev`. Ele pode levar alguns minutos para funcionar na primeira vez.
 
 ### Passo 5. Definir a senha do painel
@@ -203,6 +212,18 @@ processamento para a senha (1102)", repita; se continuar, veja "Problemas" abaix
 3. Em _Computadores → Adicionar computador do caixa_ aparece um código de 6 números, que vale por pouco tempo.
 4. No computador do caixa, abra o endereço (sem `/admin`), digite o código e um nome ("Caixa 1"). Repita para cada um.
 5. Instale o aplicativo em cada computador (seção 7).
+
+### Ensaio no bazar, com os três computadores (antes do passo 8)
+
+No endereço de teste (staging), com o leitor e uma etiqueta de cada valor:
+
+1. Um computador abre o caixa; os outros dois entram. Cada um faz 3 vendas: dinheiro com troco, cartão e Pix.
+2. Os três vendem ao mesmo tempo. Compare o total com o painel no celular.
+3. Desligue a internet de um deles, faça 2 vendas e ligue de novo. As duas têm que aparecer no painel, uma vez só.
+4. Com vendas por enviar, tente fechar a janela: o navegador tem que perguntar antes.
+5. Cancele uma venda, troque o operador e registre uma retirada em **Movimentar gaveta**.
+6. Feche o dia com um computador sem internet. Ligue-o depois: as vendas dele entram como "após o fechamento".
+7. No painel, abra o mês e baixe a planilha.
 
 ### Passo 8. Publicar de verdade
 
@@ -238,9 +259,11 @@ pnpm --filter @caixa/api exec wrangler rollback --env production
 
 - **"Ninguém entrou na conta":** repita o passo 2.
 - **"Falta o número do banco de dados":** repita o passo 3 e confira se o número foi colado no ambiente certo.
-- **Erro 1102 ao entrar no painel:** o plano gratuito dá pouco tempo de processamento por pedido, e conferir a senha usa
-  mais do que o resto do sistema. Isso ainda não foi medido na nuvem. Se acontecer com frequência, a saída simples é o
-  plano pago do Workers. As vendas não são afetadas.
+- **"Muitas tentativas com a senha errada":** depois de 5 erros no mesmo lugar, ou 15 no total, o painel espera até 1
+  hora. Para destravar na hora, rode de novo o comando do passo 5. As vendas não param.
+- **Erro 1102 ao entrar no painel:** o plano gratuito dá pouco processamento por pedido. A conta da senha foi ajustada para
+  caber nele (medição em [`notes/decisions.md`](notes/decisions.md)), mas só o uso na nuvem confirma. Tente de novo; se
+  aparecer com frequência, avise quem cuida do programa. As vendas não são afetadas.
 - **A Cloudflare fora do ar ou limite do dia atingido:** os caixas continuam vendendo e enviam depois.
 
 ## 7. Instalar no computador do caixa
@@ -257,10 +280,14 @@ pnpm --filter @caixa/api exec wrangler rollback --env production
 
 Cuidados:
 
-- **Não use janela anônima** e não mande "limpar dados de navegação" desse computador: isso apaga as vendas que ainda não
-  foram enviadas e desliga o computador do bazar.
+- **Nunca limpe os dados do navegador deste computador.** Isso apaga as vendas que ainda não foram enviadas e desliga o
+  computador do bazar. Também não use janela anônima, nem programas de "limpeza" que mexam no Chrome.
+- O "armazenamento protegido" impede o **navegador** de apagar os dados sozinho quando falta espaço. Não impede uma pessoa
+  de limpar.
 - Use sempre o mesmo navegador e o mesmo usuário do Windows; os dados ficam ligados a eles.
 - O caixa só funciona em uma aba por vez. Se abrir outra, ela avisa e não deixa vender.
+- Ao fechar a janela com vendas por enviar, o navegador pergunta antes. Depois de 5 minutos sem enviar, aparece o contador
+  amarelo no alto da tela.
 
 ## 8. Leitor de código de barras
 
@@ -353,35 +380,58 @@ lado, só tinta preta. As contas estão no começo de `packages/domain/src/tagAr
 **Mudou o valor de uma faixa?** As tags já impressas continuam com o valor antigo escrito. Crie uma faixa nova e mande
 fazer tags novas. A folha A4 de etiquetas continua como plano B, por exemplo enquanto a gráfica não entrega.
 
-## 10. Backup e restauração
+## 10. Dia do bazar, painel e cópias
 
-Os dados existem **só no computador do caixa**. Se o computador quebrar ou alguém limpar o navegador, o que não
-estiver em backup se perde.
+### Um dia com três computadores
 
-- **Fazer backup:** ao fechar o caixa (botão "Fazer backup agora") ou em _Configurações → Backup → Fazer backup
-  agora_. O arquivo `bazar-backup-AAAA-MM-DD-HHMM.json` vai para a pasta Downloads. Copie para um pen drive
-  ou mande por e-mail para a responsável.
-- **Lembrete:** depois de mais de 7 dias sem backup aparece um aviso amarelo no alto da tela.
-- **Restaurar:** _Configurações → Backup → Restaurar backup_, escolha o arquivo, confira o resumo ("1 abertura de caixa,
-  812 vendas…") e digite `RESTAURAR`. **Restaurar apaga o que está no computador e coloca o conteúdo do arquivo.** Um
-  arquivo inválido é recusado sem alterar nada.
-- **Planilha:** _Configurações → Backup → Baixar vendas (CSV)_ gera dois arquivos (vendas e itens) do período
-  escolhido, prontos para o Excel em português (separador `;`, vírgula decimal). Na primeira vez o Chrome pode
-  perguntar se o site pode baixar vários arquivos: responda "Permitir".
-- O PIN das Configurações (inicial: 1234) **só evita mudanças sem querer**. Não é proteção de segurança: quem usa o
-  computador consegue ver e alterar os dados.
+1. Um computador toca em **Abrir caixa**, confere a data e diz quanto dinheiro há na gaveta (nada é 0). Os outros tocam em **Entrar no caixa** e só dizem o nome.
+2. Todos vendem ao mesmo tempo. As vendas do primeiro computador são A-1, A-2…; as do segundo, B-1, B-2…
+3. Outra pessoa assumiu? **Trocar**, no alto da tela. O caixa continua aberto.
+4. Entrou ou saiu dinheiro da gaveta sem ser venda? **Movimentar gaveta** (F9).
+5. No fim, **uma** pessoa toca em **Fechar o dia** (precisa de internet): avisa os outros caixas para pararem de vender,
+   confere se todos enviaram as vendas, conta o dinheiro sem ver o valor esperado, digita o total de cada maquininha e, se quiser, o do Pix, e vê o que sobrou ou faltou.
+6. Um computador ficou sem internet e não dá para esperar? Dá para fechar mesmo assim. As vendas dele entram depois,
+   destacadas no resumo do dia. Quem estava com uma venda na tela toca em **Terminar esta venda**.
+7. Um computador não fez contato no dia? O fechamento pergunta se alguém vendeu nele.
 
-### Painel da responsável: cópia completa e planilha do mês
+Depois de fechado, o dia não reabre, e só se cancela venda feita depois do fechamento.
 
-No painel (`/admin`, com a senha):
+O passo a passo para deixar ao lado do caixa está no [guia do operador](docs/guia-do-operador.md)
+([PDF para imprimir](docs/guia-do-operador.pdf)), também dentro do aplicativo em _Ajuda (?) → Guia do operador_.
 
-- **Mês → Baixar Excel (.xlsx) / Baixar CSV / Imprimir ou salvar em PDF:** o relatório do mês, dia a dia. A
-  planilha do Excel tem os valores como números, a linha de total com fórmulas `SUM` e uma segunda aba com o
-  resumo por forma de pagamento. As colunas ficam em `packages/domain/src/reportLayout.ts` (um arquivo só, para
-  ajustar quando a diretoria mostrar a planilha que já usa).
-- **Mais → Cópia de segurança → Baixar cópia completa:** um arquivo `copia-completa-bazar-….json` com faixas,
-  computadores, todos os dias, vendas, peças, pagamentos, sangrias e reforços. Não leva senha, PIN nem as
-  chaves dos computadores. Vale baixar uma vez por mês e guardar fora do computador.
+### Painel da responsável
+
+No celular ou no computador, abra o endereço do sistema com `/admin` no fim e digite a senha. A entrada vale 12 horas.
+
+| Parte                              | Para quê                                                                                                      |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| **Hoje**                           | Total até agora, por forma de pagamento e por computador, e se algum computador está atrasado.                |
+| **Mês**                            | Dia a dia, com total e comparação com o mês anterior. Baixa Excel (`.xlsx`) e CSV, e imprime em uma folha.    |
+| **Dias**                           | Cada dia com as vendas, a conferência e os movimentos da gaveta. Fecha um dia que ficou esquecido aberto.     |
+| **Faixas**                         | Criar, mudar e desativar faixas de preço. Os computadores recebem sozinhos. O código da tag nunca é repetido. |
+| **Tags** (em _Mais_)               | Arte para a gráfica, contatos e medida da tag.                                                                |
+| **Computadores** (em _Mais_)       | Código para ligar um computador, mudar o nome e **retirar do bazar** um computador perdido ou roubado.        |
+| **Configurações** (em _Mais_)      | PIN dos computadores e senha do painel.                                                                       |
+| **Cópia de segurança** (em _Mais_) | Baixar tudo em um arquivo.                                                                                    |
+
+- **Computador perdido ou roubado:** primeiro, e na hora, retire-o em _Computadores → Retirar do bazar_. Se alguém já
+  entrou no painel por ele, troque também a senha do painel. Um computador retirado só volta com um código novo; as
+  vendas que ficaram nele vão junto.
+- As colunas do relatório do mês ficam em `packages/domain/src/reportLayout.ts` (um arquivo só, para ajustar quando a
+  diretoria mostrar a planilha que já usa).
+- O PIN das Configurações do caixa (inicial: 1234) **só evita mudanças sem querer**. Não é proteção de segurança.
+
+### Cópias
+
+- **A nuvem é a cópia principal.** Em _Configurações → Cópia e planilhas_, o caixa diz quando enviou pela última vez.
+- **Uma vez por mês**, baixe a cópia completa no painel (_Mais → Cópia de segurança_) e guarde fora do computador. Ela leva
+  faixas, computadores, dias, vendas, peças, pagamentos e movimentos da gaveta. Não leva senha, PIN nem as chaves dos
+  computadores.
+- **Computador que ficou muito tempo sem internet:** _Configurações → Cópia e planilhas → Fazer cópia deste computador_
+  salva um arquivo na pasta Downloads, com o que ainda não foi enviado. É uma garantia: para usar o arquivo é preciso a ajuda
+  de quem cuida do programa. O aviso para fazer a cópia aparece depois de uma semana sem nuvem.
+- **Planilha de um período:** na mesma tela, "Baixar vendas (CSV)" gera dois arquivos (vendas e itens) para o Excel em
+  português. Na primeira vez o Chrome pode perguntar se o site pode baixar vários arquivos: responda "Permitir".
 
 ### Recuperar dados
 
@@ -397,92 +447,97 @@ pnpm --filter @caixa/api exec wrangler d1 time-travel info caixa-bazar --env pro
 pnpm --filter @caixa/api exec wrangler d1 time-travel restore caixa-bazar --env production --timestamp=2026-12-15T17:30:00Z
 ```
 
-**Voltar o banco troca tudo o que está lá pelo que havia naquele instante.** O que foi vendido depois some do
-banco da nuvem; por isso, antes, baixe a cópia completa pelo painel. Os computadores do caixa continuam com as
-vendas deles guardadas e mandam de novo o que o servidor não tiver. O comando mostra o ponto anterior
-("previous bookmark"): `time-travel restore … --bookmark=<esse código>` desfaz a volta. Para algo mais antigo
-que 7 dias, só a cópia completa baixada pelo painel.
+**Voltar o banco troca tudo o que está lá pelo que havia naquele instante.** O que foi vendido depois some do banco da
+nuvem, e **os computadores do caixa não mandam de novo o que já tinham enviado**. Por isso:
+
+1. Pare as vendas e espere todos os computadores mostrarem "✓ Sincronizado".
+2. Baixe a cópia completa pelo painel: é dela que se recupera o que foi vendido depois.
+3. Só então volte o banco.
+
+Se o dia de hoje não existir no banco que voltou, os computadores abrem esse dia de novo sozinhos ao enviar a próxima
+venda. As vendas enviadas antes da volta continuam faltando.
+
+O comando mostra o ponto anterior ("previous bookmark"): `time-travel restore … --bookmark=<esse código>` desfaz a volta.
+Para algo mais antigo que 7 dias, só a cópia completa baixada pelo painel.
 
 ## 11. Estrutura do código e onde mora cada regra
 
 ```
-src/
-  domain/     Regras puras, sem navegador nem banco (tudo testado)
-  db/         Banco local (Dexie/IndexedDB): schema, dados iniciais e repositórios
-  lib/        Utilidades do navegador: leitor, som, download, PIN, Code 128
-  hooks/      Leitura reativa do banco e atalhos de teclado
-  components/ Peças de interface reutilizáveis (botão, janela, campo de dinheiro…)
-  features/   Uma pasta por tela: caixa, sessao, vendas, etiquetas, config, sobre, guia
-  app/        Rotas, barra do alto, carrinho, atualização do aplicativo
-e2e/          Testes de ponta a ponta e gerador de screenshots (Playwright)
-docs/         Guia do operador, exemplo de etiquetas e screenshots
-notes/        Progresso, decisões e perguntas em aberto
+apps/web/          O aplicativo (caixa e painel)
+  src/db/          Banco local (Dexie/IndexedDB): schema, migração e repositórios
+  src/sync/        Envio e recebimento em segundo plano
+  src/features/    Uma pasta por tela do caixa
+  src/admin/       Painel da responsável (/admin)
+  src/tagArt/      Arte da tag: PDF e prévia
+  src/lib/, hooks/, components/, app/
+  e2e/             Testes de ponta a ponta e gerador das telas (Playwright)
+apps/api/          O servidor (Cloudflare Worker + D1)
+  src/routes/      Pareamento, sincronização, fechamento e painel
+  migrations/      Tabelas e as cinco faixas oficiais
+  scripts/         Publicar, conferir, definir a senha e medir o login
+packages/domain/   As regras, sem navegador nem banco; usadas pelos dois lados
+docs/              Guia do operador, compras, exemplos e telas
+notes/             Progresso, decisões e perguntas em aberto
 ```
 
-| Regra                                                            | Onde                                                   |
-| ---------------------------------------------------------------- | ------------------------------------------------------ |
-| Dinheiro em centavos inteiros, ler e escrever "12,50"            | `src/domain/money.ts`                                  |
-| Carrinho (somar, juntar peças iguais, valor avulso)              | `src/domain/cart.ts`                                   |
-| Pagamento, divisão e troco                                       | `src/domain/payment.ts`                                |
-| Montar a venda, cancelar, desfazer (10 s)                        | `src/domain/sales.ts`                                  |
-| Fechamento: dinheiro esperado, diferença, conferência das vendas | `src/domain/closing.ts`                                |
-| Códigos das faixas (BZ001…) e leitura da etiqueta                | `src/domain/barcode.ts`, `src/domain/tiers.ts`         |
-| Medidas das etiquetas e do código de barras                      | `src/domain/labels.ts`, `src/lib/code128.ts`           |
-| CSV para Excel                                                   | `src/domain/csv.ts`                                    |
-| Formato e validação do backup                                    | `src/domain/backup.ts`                                 |
-| Dia local (America/Sao_Paulo) e nomes de arquivo                 | `src/domain/dates.ts`                                  |
-| Gravar a venda "tudo ou nada", numeração, cancelamento           | `src/db/repo/salesRepo.ts`                             |
-| Abrir e fechar caixa (um aberto por vez)                         | `src/db/repo/sessionsRepo.ts`                          |
-| Rascunho da venda em andamento                                   | `src/db/repo/draftRepo.ts`, `src/app/CartProvider.tsx` |
-| Reconhecer a leitura do leitor e proteger as janelas             | `src/lib/scanGuard.ts`, `src/hooks/useScanner.ts`      |
-| Atualização que nunca interrompe uma venda                       | `src/app/pwa.tsx`, `src/app/Layout.tsx`                |
-| Textos de erro em português                                      | `src/lib/errorMessages.ts`                             |
+| Regra                                                    | Onde                                                          |
+| -------------------------------------------------------- | ------------------------------------------------------------- |
+| Dinheiro em centavos inteiros, ler e escrever "12,50"    | `packages/domain/src/money.ts`                                |
+| Carrinho, pagamento, divisão e troco                     | `packages/domain/src/cart.ts`, `payment.ts`                   |
+| Montar a venda, cancelar, desfazer                       | `packages/domain/src/sales.ts`                                |
+| Dia de caixa, movimentos da gaveta, letra do computador  | `packages/domain/src/cashDay.ts`                              |
+| Fechamento: esperado × informado, total e por computador | `packages/domain/src/closing.ts`                              |
+| Relatório do mês e colunas                               | `packages/domain/src/monthReport.ts`, `reportLayout.ts`       |
+| O que o caixa e o servidor trocam, e a validação         | `packages/domain/src/sync.ts`, `schemas.ts`                   |
+| Códigos das faixas (BZ001…)                              | `packages/domain/src/barcode.ts`, `tiers.ts`                  |
+| Medidas das etiquetas e da tag                           | `packages/domain/src/labels.ts`, `tagArt.ts`                  |
+| Dia de São Paulo                                         | `packages/domain/src/dates.ts`                                |
+| Gravar a venda e a fila de envio juntas                  | `apps/web/src/db/repo/salesRepo.ts`, `outboxRepo.ts`          |
+| Enviar, receber, repetir                                 | `apps/web/src/sync/syncOnce.ts`, `engine.ts`                  |
+| Reconhecer o leitor e proteger as janelas                | `apps/web/src/lib/scanGuard.ts`                               |
+| Avisos de vendas por enviar                              | `apps/web/src/app/syncSummary.ts`, `hooks/useLeaveWarning.ts` |
+| Senha, sessão e limite de tentativas                     | `apps/api/src/crypto.ts`, `auth.ts`, `limits.ts`              |
 
-Duas regras de arquitetura são verificadas pelo lint: as telas não acessam o banco direto (só pelos repositórios em
-`src/db/repo/`), e nada em `src/domain/` depende do navegador.
+Duas regras de arquitetura são verificadas pelo lint: as telas não acessam o banco direto (só pelos repositórios), e nada
+em `packages/domain/` depende do navegador.
 
 ## 12. Como criar uma nova versão do banco
 
-O passo a passo completo está no topo de [`src/db/schema.ts`](src/db/schema.ts). Em resumo:
+**Banco do computador do caixa:** o passo a passo está no topo de
+[`apps/web/src/db/schema.ts`](apps/web/src/db/schema.ts). Nunca edite uma versão que já existe; acrescente a próxima e um
+teste que abre um banco da versão anterior.
 
-1. **Nunca edite** o bloco `version(1)`. Acrescente um `this.version(2).stores({...}).upgrade(...)` logo abaixo,
-   preenchendo os campos novos nos registros antigos.
-2. Aumente `DB_SCHEMA_VERSION` (em `src/db/schema.ts`) e `BACKUP_SCHEMA_VERSION` (em `src/domain/backup.ts`) para o
-   mesmo número — um teste confere que são iguais.
-3. Ensine `validateBackup` a aceitar arquivos da versão 1 e convertê-los, para que backups antigos continuem
-   funcionando. Arquivo de versão mais nova que o aplicativo é sempre recusado.
-4. Atualize os tipos em `src/domain/types.ts` e escreva um teste que abre um banco da versão 1 e confere o resultado.
+**Banco da nuvem:** crie o próximo arquivo em `apps/api/migrations/` (`0003_….sql`), sem editar os anteriores. O comando de
+publicar muda o banco **antes** do programa, então a mudança precisa funcionar também com a versão anterior do programa
+(acrescentar, nunca renomear ou apagar).
 
-## 13. Sincronização com a nuvem (futuro)
+## 13. Como funciona a sincronização
 
-Não está implementada, mas os dados já nascem preparados: todo registro tem `id` (UUID criado no próprio caixa),
-`createdAt`, `updatedAt` e `syncedAt` (hoje sempre `null`). A ideia, detalhada em
-[`notes/decisions.md`](notes/decisions.md):
+- Cada venda é gravada no computador junto com uma entrada na fila de envio. Se uma for gravada, a outra também é.
+- A fila é enviada em segundo plano, logo depois da venda e a cada 10 segundos. Sem internet, tenta de novo no máximo a cada
+  minuto. Nunca segura a venda.
+- A venda espera 15 segundos na fila, para o "Desfazer" apagar de verdade. Depois disso, só cancelamento.
+- Cada registro tem um código próprio criado no computador: reenviar não duplica.
+- O servidor nunca descarta: o que não aceitar fica na tela _Sincronização_, em "Vendas ou anotações que precisam de
+  atenção".
+- O fechamento é feito no servidor, que recusa se os totais mudaram desde a conferência na tela. O que chega depois entra no dia, marcado como "após o fechamento".
 
-- o caixa continua funcionando 100% sem internet; a nuvem seria só cópia e consulta;
-- quando houver internet, enviar em lote os registros com `syncedAt` vazio ou mais antigo que `updatedAt`;
-- o servidor grava por `id` (reenviar o mesmo lote não duplica nada);
-- não há conflito, porque cada caixa só cria os próprios registros e o cancelamento é uma marcação que nunca volta
-  atrás.
+O desenho completo está em [`PLAN-FASE2.md`](PLAN-FASE2.md), e os motivos, em [`notes/decisions.md`](notes/decisions.md).
 
 ## 14. Limitações conhecidas
 
-- **Um computador, um navegador.** Os dados não passam de um computador para outro sozinhos (só por backup).
-- **Sem backup, sem recuperação.** Limpar os dados do navegador ou trocar o computador apaga tudo.
-- **Dois caixas ao mesmo tempo** funcionam separados: cada um com a sua numeração, o seu fechamento e o seu backup.
-- **O relógio do computador manda.** Datas e horários das vendas vêm dele; confira se está certo.
-- **O PIN não é segurança**, é só uma trava contra toques sem querer.
-- **Cartão e Pix não são conferidos**: o caixa registra o que o operador informou.
-- **Impressão depende do navegador**: precisa imprimir em escala 100%; cada impressora tem margens um pouco
-  diferentes (por isso existe a folha de teste e o ajuste fino).
-- Testado no Chromium (Chrome/Edge). Firefox e Safari não foram testados e não instalam o aplicativo do mesmo jeito.
-- Os valores das faixas que vêm no aplicativo são **exemplos**; os reais precisam ser cadastrados em Configurações.
-- Não foi testado com o leitor e a impressora de verdade do bazar — veja o roteiro em
-  [`notes/open-questions.md`](notes/open-questions.md).
-
-Para quem opera o caixa há um guia de uma página: [`docs/guia-do-operador.md`](docs/guia-do-operador.md)
-([PDF para imprimir](docs/guia-do-operador.pdf), também disponível dentro do aplicativo em _Ajuda → Guia do
-operador_).
+- **Venda não enviada só existe no computador.** Se ele quebrar ou alguém limpar o navegador antes do envio, ela se perde.
+- **Fechar o dia precisa de internet.** Vender, não.
+- **O relógio do computador precisa estar certo.** Sem internet o caixa pede para conferir a data. Venda com data no
+  futuro, ou de mais de 60 dias atrás, não entra sozinha: fica guardada na tela _Sincronização_.
+- **O PIN não é segurança**, é só uma trava contra toques sem querer. Quem usa o computador do caixa vê as vendas do dia.
+- **Cartão e Pix não são conferidos com a maquininha nem com o banco:** o sistema compara com o que a pessoa digitou.
+- **Qualquer computador ligado ao bazar pode cancelar venda de outro** e fechar o dia. Fica registrado quem fez.
+- **Impressão depende do navegador**: precisa imprimir em escala 100%; cada impressora tem margens um pouco diferentes (por
+  isso existe a folha de teste e o ajuste fino).
+- Testado no Chromium (Chrome/Edge). Firefox e Safari não foram testados no caixa e não instalam o aplicativo do mesmo jeito.
+- **Ainda não foi publicado** nem testado com o leitor, a impressora e os computadores de verdade do bazar, nem com uma tag
+  impressa pela gráfica. Veja [`notes/open-questions.md`](notes/open-questions.md).
 
 ## 15. Licença
 

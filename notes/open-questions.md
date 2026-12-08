@@ -2,26 +2,30 @@
 
 ## Para a coordenação do bazar
 
-1. Quais são os valores padrão reais e o que define cada um?
-2. Qual é o hardware do caixa: computador, sistema, Chrome, leitor, impressora (cor ou P&B) e internet?
-3. Quantos caixas funcionam ao mesmo tempo?
-4. Como a etiqueta vai presa na peça (adesivo, tag com cordinha) e quem etiqueta?
-5. Existem descontos, promoções ou vendas especiais (colaboradores, famílias atendidas)?
-6. Qual folha de etiqueta eles compram (marca e modelo)?
-7. Quem faz o backup e onde guarda o arquivo?
-8. Troca de operador no meio do dia: fecha o caixa e abre outro, ou só troca a pessoa? (Hoje o nome do operador é
-   o de quem abriu.)
-9. Existe retirada de dinheiro da gaveta durante o dia (sangria)? Hoje não há essa função: a diferença apareceria
-   como "Faltou" no fechamento e teria de ir nas observações.
-10. Como o Pix é cobrado (chave fixa num cartaz, QR da maquininha) e quem confere se caiu?
-11. Há troca ou devolução de peça em outro dia? Hoje só existe cancelar a venda inteira, com o caixa ainda aberto.
-12. No fechamento, quem conta deve ver antes o valor que o sistema espera? Hoje a tela mostra ("O sistema espera
-    R$ X"), o que facilita mas permite copiar o número em vez de contar.
-13. O caixa tem tela de toque ou só mouse e teclado? (Os textos dizem "Toque"; dá para trocar por "Clique".)
-14. Tag da gráfica: a linha pontilhada vermelha da arte atual é onde a tag é cortada ou só o limite do que pode ser
-    impresso? (O sistema trata como limite; nada importante passa dela.)
-15. Os contatos da tag estão certos e atuais (WhatsApp, Facebook, Instagram)?
-16. Quantas tags de cada valor pedir na primeira vez? (Sugestão: pedir uma de cada para testar antes do lote.)
+1. As três operadoras usam a **mesma maquininha** ou cada uma tem a sua? (O fechamento aceita mais de uma.)
+2. Pode mandar uma foto da planilha mensal que a diretoria usa, para ajustar o relatório?
+3. O Pix cai num celular ou numa conta que alguém confere no fim do dia? Como é cobrado (cartaz, QR da maquininha)?
+4. Qual e-mail do bazar vai ser o dono das contas (Cloudflare, GitHub)?
+5. Qual é o equipamento de cada caixa: computador, sistema, Chrome, leitor e internet?
+6. Como a tag vai presa na peça e quem coloca?
+7. Existem descontos, promoções ou vendas especiais (colaboradores, famílias atendidas)? Hoje não há desconto.
+8. Há troca ou devolução de peça em outro dia? Hoje só existe cancelar a venda inteira.
+9. Quem baixa a cópia completa uma vez por mês e onde guarda?
+10. Os contatos da tag estão certos e atuais (WhatsApp, Facebook, Instagram)?
+11. Quantas tags de cada valor pedir na primeira vez? (Sugestão: pedir uma de cada para testar antes do lote.)
+12. Se usarem etiquetas em folha A4 (plano B): qual folha compram (marca e modelo)?
+
+## Para a gráfica
+
+1. Consegue imprimir o verso em lotes diferentes por valor? Qual o prazo e o custo comparado ao de hoje?
+2. A linha pontilhada vermelha da arte atual é onde a tag é cortada ou só o limite do que pode ser impresso? (O sistema
+   trata como limite; nada importante passa dela.)
+
+## Respondidas pela Fase 2
+
+- **Valores das faixas:** R$ 5, 10, 15, 20 e 30. **Quantos caixas:** três, com uma gaveta só.
+- **Troca de operador:** só troca a pessoa; o dia continua aberto. **Retirada de dinheiro:** "Movimentar gaveta".
+- **Quem conta vê o valor esperado?** Não: a contagem é às cegas.
 
 ## Surgidas durante a construção
 
@@ -36,7 +40,28 @@
 - **Computador lento:** medido com o processador 4 vezes mais lento (ver `notes/progress.md`, F2-M8). Falta medir no
   computador de verdade do bazar.
 
-### Achados dos revisores que ficaram sem correção (de propósito)
+### A conferir no staging
+
+- **Erro 1102** (processamento do plano gratuito): entrar no painel com o servidor frio e abrir um dia com 300 vendas. As
+  medições daqui estão em `notes/decisions.md`.
+- **Três computadores de verdade** na mesma internet do bazar, um deles desligado no meio de uma venda.
+
+### Achados da revisão da Fase 2 que ficaram sem correção (de propósito)
+
+- **Computador roubado, antes de ser retirado,** pode criar vendas falsas, cancelar vendas do dia aberto e fechar o dia. Não há
+  limite de vendas por computador: um limite também barraria um dia bom. Solução: retirar na hora, pelo celular.
+- **Qualquer pessoa na internet pode gastar a cota diária de pedidos** do plano gratuito. Os caixas continuam vendendo e
+  enviam no dia seguinte. Se acontecer: domínio próprio com as regras de bloqueio da Cloudflare.
+- **`pnpm admin:set-password` passa o resumo da senha (não a senha) na linha de comando.** Outro usuário do mesmo computador
+  poderia ver. Rode num computador de confiança.
+- **Valores originais do fechamento:** quando chega uma venda atrasada, o resumo mostra os totais novos. Os do momento do
+  fechamento ficam só no histórico interno do servidor.
+- **Venda feita com a data do computador errada** fica na lista de problemas daquele computador. Não há botão para mudar a data
+  dela: anote e faça a venda de novo.
+- **Corrigir o fundo de troco** com o dia aberto não existe: use as observações do fechamento ou "Movimentar gaveta".
+- **Avisos que cobrem o menu** por alguns segundos: ficam no alto para não cobrir o leitor nem os botões de valor.
+
+### Achados da revisão da Fase 1 que ficaram sem correção (de propósito)
 
 - **Código curto (até 7 caracteres) que não é do bazar, lido por leitor lento** (mais de 35 ms entre teclas) com uma
   janela aberta, não é reconhecido como leitura: nessa velocidade ele se confunde com uma pessoa digitando um valor.

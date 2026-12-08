@@ -32,11 +32,11 @@ tela Sincronização (não travam o resto). Tudo é _upsert por id_: reenviar n�
 
 **Pull** — `GET /api/sync/pull?since=<server_seq>`: faixas de preço, configurações, dias de caixa recentes e as
 vendas e movimentos **de todos os terminais** nesses dias (para o resumo do dia e para cancelar venda de outro
-caixa). Até 500 linhas por resposta, com `hasMore`. A resposta traz a hora do servidor; o terminal guarda a
+caixa). Até 100 linhas por resposta, com `hasMore`. A resposta traz a hora do servidor; o terminal guarda a
 diferença e passa a usar a hora corrigida.
 
 **Gatilhos.** Push logo depois de cada operação; ciclo push+pull a cada 10 s quando online; ao voltar a conexão e
-ao voltar o foco; recuo exponencial (10 s → 5 min) em erro. Um ciclo por vez (Web Lock). Nunca bloqueia a venda.
+ao voltar o foco; recuo exponencial (10 s → 60 s) em erro. Um ciclo por vez (Web Lock). Nunca bloqueia a venda.
 
 **Por que não há conflito.** Cada terminal só cria registros próprios (ids UUID gerados nele; número da venda por
 terminal, exibido `B-17`). As únicas mudanças posteriores são de mão única: venda `completed → cancelled` e dia

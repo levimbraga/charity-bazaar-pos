@@ -334,20 +334,15 @@ Versões: Hono 4.13.24, Wrangler 4.171.1 (workerd 1.20261203), `@cloudflare/vite
   vindo de outro terminal = `conflict`, e o servidor fica com o que tinha.
 - **Cancelamento:** qualquer terminal pareado cancela venda de qualquer caixa; vale o primeiro, os seguintes
   respondem `ok` sem mudar nada. Todo cancelamento vai para o `audit_log`.
-- **Senha do admin:** PBKDF2-SHA256 com 100.000 iterações, que é o teto do Cloudflare (acima disso o Worker
-  publicado recusa com `NotSupportedError`; o runtime local não recusa — conferido). O hash fica em `settings`
-  e nunca sai do servidor (nem no backup). É criado por script (`admin:set-password`, senha digitada ou por
-  stdin, sem aparecer em arquivo) e pode ser trocado no painel; trocar derruba as outras sessões.
-  **Risco anotado para o deploy:** no plano gratuito cada execução tem ~10 ms de CPU e o PBKDF2 gasta mais que
-  isso; o login é raro e costuma passar, mas precisa ser medido no staging (se falhar com erro 1102, as opções
-  são o plano pago de US$ 5 ou menos iterações).
+- **Senha do admin:** PBKDF2-SHA256 com **10.000 iterações** (era 100.000; a medição está em "Senha do painel no plano
+  gratuito", abaixo). O hash fica em `settings` e nunca sai do servidor (nem no backup). É criado por script
+  (`admin:set-password`, senha digitada ou por stdin, sem aparecer em arquivo) e pode ser trocado no painel; trocar
+  derruba as outras sessões.
 - **Cookie do admin:** `__Host-caixa_admin` (o prefixo obriga `Secure`, `Path=/` e nenhum `Domain`), `HttpOnly`,
   `SameSite=Strict`, 12 h. No ambiente local o nome é `caixa_admin` e sem `Secure`, porque o `wrangler dev` é
   http. Toda requisição do painel que altera algo exige `Origin` igual ao do próprio site (fora do local).
-- **Limites de tentativa (janela de 15 min):** senha — 5 erradas por endereço, 50 no total; código de
-  pareamento — 10 por endereço, 30 no total, e ao atingir o total os códigos ainda válidos são cancelados. Login
-  certo zera os erros daquele endereço. O limite total existe para frear ataque vindo de muitos endereços; o
-  custo é que um atacante pode travar o login da coordenadora por 15 min (aceito: senha de 10+ caracteres).
+- **Limites de tentativa:** senha — 5 erradas por endereço e 15 na conta, em 1 hora; código de pareamento — 10 por
+  endereço e 30 no total, em 15 minutos, e ao atingir o total os códigos ainda válidos são cancelados.
 - **PIN de configurações:** definido no painel, guardado como SHA-256 com o mesmo sal da fase 1 e enviado aos
   terminais. Enquanto ninguém definir, cada terminal usa o padrão. (O PIN só evita mexer sem querer.)
 - **Backup pelo painel em partes:** `/api/admin/backup` traz o índice (faixas, computadores, configurações e
@@ -530,3 +525,116 @@ Versões: Hono 4.13.24, Wrangler 4.171.1 (workerd 1.20261203), `@cloudflare/vite
   plano gratuito aguenta o cálculo (o risco do erro 1102). Manda um `User-Agent` próprio, porque o `workers.dev`
   recusa o padrão de alguns programas (erro 1010).
 - **Seed de produção é a migration 0002** (as cinco faixas oficiais): entra junto com as tabelas e só uma vez.
+
+## Senha do painel no plano gratuito (F2-M10)
+
+- **O limite:** 10 ms de CPU por pedido (documentação conferida em 08/12/2026). Passou disso com frequência: erro 1102. O
+  `wrangler dev` não aplica o limite, nem com `limits.cpu_ms` na configuração (testado). Por isso
+  `apps/api/scripts/measure-login.mjs` lê o perfilador de CPU do Worker a cada pedido e compara com os 10 ms.
+- **Medido** neste computador (Ryzen 7 7735HS), 60 entradas por rodada, servidor aquecido:
+
+  | Iterações | Entrar, mediana | p95        | Entradas acima de 10 ms |
+  | --------- | --------------- | ---------- | ----------------------- |
+  | 100.000   | 12,9 ms         | 15,8 ms    | 60 de 60                |
+  | 20.000    | 4,5 a 4,7 ms    | 7,8–8,3 ms | 0 de 180                |
+  | 10.000    | 3,5 a 4,3 ms    | 5,8–7,8 ms | 0 de 300                |
+
+  O perfilador oscila uns 3 ms, até num pedido que não faz nada; o p95 inclui essa oscilação. Com 10.000, o cálculo da
+  senha em si custa 1,2 a 1,4 ms.
+
+- **Escolha: 10.000.** Um servidor com metade da velocidade ainda cabe. A diferença de segurança para 20.000 é pequena.
+- **Primeira entrada com o servidor frio:** 11,7 a 13,1 ms no perfilador, com blocos de uns 5 ms em chamadas ao banco e à
+  rede locais. Não dá para separar aqui quanto disso contaria na nuvem. A Cloudflare tolera excesso raro. **Conferir no
+  staging** (o `pnpm smoke` avisa do 1102).
+- **Trocar a senha são dois pedidos** (entrar com a atual, gravar a nova): nenhum pedido faz dois cálculos. A senha nova só é
+  aceita até 1 minuto depois de digitar a atual.
+- **O que compensa o cálculo mais leve:** 5 erros por endereço e 15 na conta, por hora (eram 5 e 50 a cada 15 minutos). Cabem
+  no máximo 360 palpites por dia, contra 4.800 antes. No IPv6 conta o bloco /64, porque uma conexão tem muitos endereços.
+- **A tentativa é gravada antes de conferir a senha**, em um comando só do banco. Antes, pedidos simultâneos passavam juntos
+  do limite. Vale também para o código de pareamento.
+- **Custo aceito:** alguém de fora pode travar a entrada no painel por até 1 hora com 15 senhas erradas. Quem já entrou
+  continua, as vendas não param, e `pnpm admin:set-password` destrava na hora.
+- **O que o cálculo leve não cobre:** se alguém copiar o banco inteiro, adivinhar uma senha fraca fica uns 10 vezes mais
+  barato. Por isso o mínimo de 10 caracteres e a sugestão de usar uma frase.
+
+## Vendas ainda não enviadas (F2-M10)
+
+- **Aviso ao fechar a janela** com algo por enviar. A pergunta é do navegador, que não deixa escolher o texto; quem cancela
+  vê logo depois a explicação do sistema.
+- **Depois de 5 minutos sem enviar**, o contador do alto fica amarelo e grande, e uma faixa diz o que fazer. Sem internet, ela
+  diz "Sem internet" e que pode continuar vendendo. Antes disso, só um contador discreto: 15 segundos de espera são normais.
+- **O que o servidor recusou também conta como "a enviar"**, porque só existe naquele computador.
+- **Armazenamento persistente:** pedido ao abrir o aplicativo e de novo pelo botão. A resposta aparece em _Sincronização_,
+  _Configurações_ e _Sobre_. Ela impede o navegador de apagar sozinho, não uma pessoa de limpar; a tela diz isso.
+- **Em 1024 px o aviso do alto usa menos palavras**, para os nomes do computador e de quem opera caberem.
+
+## Revisão independente da Fase 2 (F2-M10)
+
+Três revisores (subagentes): envio e dados, segurança da API (inclusive um computador roubado) e uso das telas. O que mudou:
+
+**Envio e dados**
+
+- **Servidor fora do ar não é culpa da venda.** Antes de contar uma falha contra um registro, o caixa manda um envio vazio. Se
+  esse também falhar, a fila só espera.
+- **O banco voltou no tempo (Time Travel):** se o servidor está atrás do que o computador conhece, o computador recebe tudo de
+  novo. Se o dia não existe mais lá, a abertura é enviada de novo, uma vez, antes das vendas.
+- **Data errada:** o servidor recusa dia no futuro (com 2 horas de tolerância perto da meia-noite) e com mais de 60 dias. A
+  venda fica guardada no computador, na lista de problemas. Por isso, sem internet, a abertura pede para conferir a data.
+- **Um dia fechado nunca reabre no computador**, mesmo que uma resposta velha chegue depois.
+- **Depois do fechamento só se cancela venda feita depois dele.** As outras já foram contadas e assinadas.
+
+**Fechamento**
+
+- **O fechamento confere os totais que a pessoa viu.** Se entrou uma venda no meio, o servidor recusa, e a tela mostra os
+  valores novos. Um dia fechado não reabre, então vale perguntar de novo.
+- **Computador sem contato desde antes da abertura** não bloqueia como um atrasado, mas a pessoa precisa marcar que ninguém
+  vendeu nele. Só ela sabe.
+- **Mudou a contagem depois de ver a diferença?** Conta como recontagem, mesmo voltando pelos passos.
+- **Sair da tela no meio pergunta antes**, porque a contagem seria perdida.
+- **O dia foi fechado com uma venda na tela de outro computador:** o botão principal é "Terminar esta venda", com o mesmo
+  operador. A venda entra como "após o fechamento".
+
+**Segurança**
+
+- **O computador do caixa só vê os últimos dias.** Dias fechados há mais de 3 dias respondem "não existe".
+- **Computador retirado não volta.** Só com um código novo, que cria outra chave. O botão chama "Retirar do bazar"; "Desligar"
+  se confundia com desligar o computador no fim do dia.
+- **As rotas de teste exigem endereço local**, além da configuração. O corpo do pedido é cortado pelo tamanho real, não pelo
+  que o pedido declara.
+
+**Telas**
+
+- **Fundo de troco obrigatório** (nada é 0). Em branco virava zero e aparecia como sobra no fechamento.
+- **O nome do operador começa vazio a cada dia.** O de ontem ia para todas as vendas sem ninguém notar.
+- **Pagamento dividido:** escolher outra forma guarda a parte que já estava digitada; antes ela sumia.
+- **Cancelar e desfazer dizem o que devolver**, por forma de pagamento.
+- **O botão da faixa sempre mostra o preço**; o nome, se houver, fica embaixo. Ao criar a faixa do preço novo, o painel oferece
+  tirar o botão antigo. As etiquetas antigas continuam valendo.
+- **"Registro" virou "venda ou anotação"** nas telas do caixa.
+
+**Processamento por pedido** (plano gratuito, 10 ms)
+
+Medido no `wrangler dev` com o perfilador do Worker, 44 dias fechados de 100 vendas e o dia de hoje com 300. O `wrangler dev`
+não corta em 10 ms, e o computador daqui não é o da Cloudflare: os números servem para comparar, não como garantia.
+
+| Pedido                                          | Mediana | p95     |
+| ----------------------------------------------- | ------- | ------- |
+| Caixa pergunta se há novidade                   | 1,7 ms  | 4,3 ms  |
+| Caixa envia 1 venda                             | 1,9 ms  | 5,2 ms  |
+| Caixa envia 50 vendas de 3 peças (o máximo)     | 4,3 ms  | 7,4 ms  |
+| Computador novo recebe a 1ª página (100 linhas) | 5,9 ms  | 10,5 ms |
+| Prévia do fechamento, 300 vendas                | 4,0 ms  | 5,5 ms  |
+| Painel: hoje, 300 vendas                        | 4,2 ms  | 7,0 ms  |
+| Painel: uma página de 100 vendas                | 3,4 ms  | 7,8 ms  |
+| Painel: mês, totais já guardados                | 5,2 ms  | 8,8 ms  |
+| Painel: mês, recalculando um dia antigo         | 3,2 ms  | 6,1 ms  |
+| Envio de 250 KB (8 vendas com 200 linhas cada)  | 11,2 ms | 14,4 ms |
+
+- **Respostas grandes saem em pedaços:** 100 linhas por leitura, 100 vendas por página do painel e um dia recalculado por
+  pedido do mês (eram dois). O caixa e o painel pedem de novo sozinhos até terminar.
+- **Dois casos ainda podem passar.** A primeira leitura de um computador novo passou em 2 de 25 medidas; o ponto já lido fica
+  guardado e a próxima tentativa continua dali. O mês que recalcula um dia e monta o relatório no mesmo pedido teve
+  mediana de 6,8 ms e máximo de 15,1 ms; o dia recalculado fica guardado.
+- **O envio de 250 KB não é um caso real** (200 linhas por venda). Se o servidor recusar, o caixa reenvia a metade, até uma
+  venda por vez, e nada sai da fila sem confirmação.
+- **Falta conferir no staging**, com o limite de verdade (`notes/open-questions.md`).

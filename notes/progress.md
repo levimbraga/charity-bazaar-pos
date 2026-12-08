@@ -332,3 +332,19 @@
   `pnpm smoke` contra o servidor local.
 - **Não foi feito:** conta, banco na nuvem e publicação. Dependem da autorização no chat.
 - Verificação: typecheck, lint, 647 testes (1 pulado), build e 36 testes de ponta a ponta passando.
+
+## F2-M10 — Revisão independente, senha no plano gratuito e documentos (concluído; nada publicado)
+
+- **Senha do painel:** PBKDF2 com 10.000 voltas, medido em cerca de 4 ms de processamento (eram 13). Compensação: limite de
+  erros por endereço e por conta, com bloqueio temporário. Números em `notes/decisions.md`.
+- **Vendas por enviar:** o navegador pergunta antes de fechar, o contador fica em destaque depois de 5 minutos, e a tela
+  Sincronização mostra se o armazenamento está protegido.
+- **Revisão independente** com três subagentes. Corrigido o que era relevante no envio, no fechamento, na segurança e nas
+  telas (lista em `notes/decisions.md`). O que ficou está em `notes/open-questions.md`.
+- **Processamento por pedido** medido nas rotas do caixa e do painel; respostas grandes saem em pedaços. Dois casos raros
+  ainda podem passar de 10 ms: conferir no staging.
+- **Documentos:** guia do operador (uma folha A4), README com o ensaio para três computadores, "Publicar" com a conta do bazar.
+- **Teste instável corrigido:** "a computer that has been a long time without the cloud" falhava em 4 de 60 repetições por uma
+  corrida no próprio teste; depois da correção, 120 de 120.
+- **Não foi feito:** conta da Cloudflare, banco na nuvem e publicação. Aguardam o aviso de que a conta do bazar está pronta.
+- Verificação: typecheck, lint, 699 testes (1 pulado), build, 39 testes de ponta a ponta e 12 roteiros de capturas passando.
