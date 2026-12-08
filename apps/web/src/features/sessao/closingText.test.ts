@@ -18,6 +18,8 @@ const status = (overrides: Partial<TerminalStatus> = {}): TerminalStatus => ({
   lastSeenAt: T0,
   pendingCount: 0,
   leftAt: null,
+  active: true,
+  absent: false,
   ...overrides,
 });
 
@@ -52,22 +54,38 @@ describe('describeTerminal', () => {
   it('something still to send: says how many and since when it is silent', () => {
     expect(describeTerminal(status({ pendingCount: 1 }), after(2))).toEqual({
       ok: false,
-      text: '1 registro para enviar · em contato agora',
+      text: '1 venda ou anotação para enviar · em contato agora',
     });
     expect(describeTerminal(status({ pendingCount: 4 }), after(6 * 60))).toEqual({
       ok: false,
-      text: '4 registros para enviar · sem contato há 6 min',
+      text: '4 vendas ou anotações para enviar · sem contato há 6 min',
     });
   });
 
   it('silent for a long time: nobody knows what it holds', () => {
     expect(describeTerminal(status(), after(10 * 60))).toEqual({
       ok: false,
-      text: 'sem contato há 10 min (pode ter vendas que ainda não chegaram)',
+      text: 'sem contato há 10 min. Veja se ele está com internet.',
     });
     expect(describeTerminal(status({ lastSeenAt: null }), after(0))).toEqual({
       ok: false,
       text: 'ainda não fez contato',
+    });
+  });
+});
+
+describe('computers that were not part of the day', () => {
+  it('without contact since before the opening: says since when', () => {
+    const line = describeTerminal(status({ absent: true }), after(3 * 24 * 3600));
+    expect(line.ok).toBe(false);
+    expect(line.text).toMatch(/^sem contato desde \d{2}\/\d{2}\/\d{4} às \d{2}:\d{2}$/);
+  });
+
+  it('removed with something to send: it only arrives after a new code', () => {
+    const line = describeTerminal(status({ active: false, pendingCount: 2 }), after(5));
+    expect(line).toEqual({
+      ok: false,
+      text: 'foi retirado do bazar com 2 vendas ou anotações para enviar. Só chegam se ele for ligado de novo com um código.',
     });
   });
 });

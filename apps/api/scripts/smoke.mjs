@@ -5,7 +5,7 @@
 //
 // One check tries a wrong panel password on purpose: it proves that the server
 // has enough processing time for the password calculation. It counts as one of
-// the 5 wrong attempts allowed every 15 minutes.
+// the 5 wrong attempts allowed every hour.
 import { pathToFileURL } from 'node:url';
 
 // Cloudflare refuses the default names of some programs (error 1010).
@@ -91,7 +91,7 @@ export async function smoke(address, request = fetch) {
     const response = await post('/api/admin/login', { password: 'conferencia-senha-errada' });
     if (response.status === 401) return null;
     const text = (await response.text()).slice(0, 200);
-    if (response.status === 429) return 'muitas tentativas seguidas; espere 15 minutos e repita';
+    if (response.status === 429) return 'muitas tentativas seguidas; espere 1 hora e repita';
     if (text.includes('admin_not_configured')) {
       return 'falta definir a senha do painel (README, "Publicar")';
     }

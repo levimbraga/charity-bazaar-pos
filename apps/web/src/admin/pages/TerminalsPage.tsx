@@ -48,9 +48,9 @@ function RenameModal({
       onClose={onClose}
       size="sm"
       onKeyDown={(event) => {
-        if (event.key === 'Enter') {
+        if (event.key === 'Enter' && event.target instanceof HTMLInputElement) {
           event.preventDefault();
-          void save();
+          if (!event.repeat) void save();
         }
       }}
       footer={
@@ -93,14 +93,14 @@ function RenameModal({
   );
 }
 
-/** The computers of the cash register: link a new one, rename, switch off a lost one. */
+/** The computers of the cash register: link a new one, rename, remove a lost one. */
 export default function TerminalsPage() {
   const toast = useToast();
   const query = useAdminData('terminals', adminApi.terminals, 30_000);
   const [code, setCode] = useState<{ code: string; expiresAt: ISODateTime } | null>(null);
   const [creating, setCreating] = useState(false);
   const [renaming, setRenaming] = useState<AdminTerminal | null>(null);
-  const [switching, setSwitching] = useState<AdminTerminal | null>(null);
+  const [removing, setRemoving] = useState<AdminTerminal | null>(null);
   const [busy, setBusy] = useState(false);
 
   async function createCode() {
@@ -114,17 +114,15 @@ export default function TerminalsPage() {
     }
   }
 
-  async function setActive(terminal: AdminTerminal, active: boolean) {
+  async function remove(terminal: AdminTerminal) {
     setBusy(true);
     try {
-      await adminApi.updateTerminal(terminal.id, { active });
+      await adminApi.updateTerminal(terminal.id, { active: false });
       toast.show({
         kind: 'success',
-        message: active
-          ? `${terminal.name} ligado de novo.`
-          : `${terminal.name} desligado. Ele não envia nem recebe mais nada.`,
+        message: `${terminal.name} retirado do bazar. Ele não envia nem recebe mais nada.`,
       });
-      setSwitching(null);
+      setRemoving(null);
       await query.reload();
     } catch (error) {
       toast.show({ kind: 'error', message: adminErrorMessage(error) });
@@ -208,7 +206,7 @@ export default function TerminalsPage() {
                           {line.text}
                         </>
                       ) : (
-                        <strong>Desligado: não envia nem recebe vendas.</strong>
+                        <strong>Retirado do bazar: não envia nem recebe vendas.</strong>
                       )}{' '}
                       · ligado ao bazar em {formatDate(terminal.pairedAt)}
                     </p>
@@ -219,20 +217,12 @@ export default function TerminalsPage() {
                       >
                         Mudar o nome
                       </Button>
-                      {terminal.active ? (
+                      {terminal.active && (
                         <Button
-                          aria-label={`Desligar o ${terminal.name}`}
-                          onClick={() => setSwitching(terminal)}
+                          aria-label={`Retirar o ${terminal.name} do bazar`}
+                          onClick={() => setRemoving(terminal)}
                         >
-                          Desligar
-                        </Button>
-                      ) : (
-                        <Button
-                          aria-label={`Ligar de novo o ${terminal.name}`}
-                          disabled={busy}
-                          onClick={() => void setActive(terminal, true)}
-                        >
-                          Ligar de novo
+                          Retirar do bazar
                         </Button>
                       )}
                     </div>
@@ -255,22 +245,23 @@ export default function TerminalsPage() {
           }}
         />
       )}
-      {switching && (
+      {removing && (
         <ConfirmDialog
-          title={`Desligar o ${switching.name}?`}
-          confirmLabel="Desligar"
+          title={`Retirar o ${removing.name} do bazar?`}
+          confirmLabel="Retirar do bazar"
           danger
           busy={busy}
-          onConfirm={() => void setActive(switching, false)}
-          onCancel={() => setSwitching(null)}
+          onConfirm={() => void remove(removing)}
+          onCancel={() => setRemoving(null)}
         >
           <p>
             Use quando um computador foi perdido, roubado ou não vai mais ser usado. Ele para de
-            enviar e receber vendas na hora.
+            enviar e receber vendas na hora. Para desligar o computador no fim do dia, não precisa
+            disto.
           </p>
           <p className="mt-2">
-            As vendas que ele já enviou continuam guardadas. Vendas que estiverem só nele, sem
-            enviar, não chegam enquanto ele estiver desligado.
+            As vendas que ele já enviou continuam guardadas. Para ele voltar, e para enviar o que
+            ficou só nele, é preciso ligar de novo com um código novo.
           </p>
         </ConfirmDialog>
       )}

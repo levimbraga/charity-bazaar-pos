@@ -1,5 +1,6 @@
 import { SYNC_WARNING_AFTER_MS } from '@caixa/domain/sync';
 import type { SyncInfo } from '../hooks/useSync';
+import { records } from '../lib/format';
 import type { SyncStatus } from '../sync/engine';
 
 /** `late`: something has been waiting for too long and only exists on this computer. */
@@ -9,6 +10,8 @@ export interface SyncSummary {
   tone: SyncTone;
   /** Short text for the header. Never only a colour. */
   text: string;
+  /** The same in fewer words, for a small screen: the names of the computer and operator must fit. */
+  compact?: string;
   /** How long, when that is too long. A small screen has no room for it in the header. */
   since?: string;
 }
@@ -22,11 +25,14 @@ export function lateMinutes(
 ): number | null {
   if (info.pending === 0 || info.pendingSince === null) return null;
   const waiting = nowMs - Date.parse(info.pendingSince);
+  // Recorded "in the future": the clock was corrected since, so nobody knows how long it has been.
+  if (waiting < -60_000) return 0;
   return waiting >= SYNC_WARNING_AFTER_MS ? Math.floor(waiting / 60_000) : null;
 }
 
 /** "12 min", "3 h", "2 dias" */
 export function waitingText(minutes: number): string {
+  if (minutes < 1) return 'algum tempo';
   if (minutes < 60) return `${minutes} min`;
   if (minutes < 48 * 60) return `${Math.floor(minutes / 60)} h`;
   return `${Math.floor(minutes / (24 * 60))} dias`;
@@ -44,22 +50,29 @@ export function syncSummary(
     return {
       tone: 'problem',
       text:
-        pending > 0
-          ? `⚠ Desligado do bazar · ${toSend(pending)}`
-          : '⚠ Computador desligado do bazar',
+        pending > 0 ? `⚠ Retirado do bazar · ${toSend(pending)}` : '⚠ Computador retirado do bazar',
+      compact: pending > 0 ? `⚠ Retirado · ${toSend(pending)}` : '⚠ Retirado',
     };
   }
   const late = lateMinutes(info, nowMs);
+  const offline = !online || status.state === 'offline';
   if (late !== null) {
-    return { tone: 'late', text: `⚠ ${toSend(pending)}`, since: ` há ${waitingText(late)}` };
+    return {
+      tone: 'late',
+      text: offline ? `⚠ Sem internet · ${toSend(pending)}` : `⚠ ${toSend(pending)}`,
+      // The line below the header already says "Sem internet" and for how long.
+      ...(offline ? { compact: `⚠ ${toSend(pending)}` } : {}),
+      since: ` há ${waitingText(late)}`,
+    };
   }
-  if (!online || status.state === 'offline') {
+  if (offline) {
     return {
       tone: 'offline',
       text:
         pending > 0
           ? `● Funcionando sem internet · ${toSend(pending)}`
           : '● Funcionando sem internet',
+      compact: pending > 0 ? `● Sem internet · ${toSend(pending)}` : '● Sem internet',
     };
   }
   if (status.state === 'error') {
@@ -71,7 +84,8 @@ export function syncSummary(
   if (info.problems.length > 0) {
     return {
       tone: 'problem',
-      text: `⚠ ${info.problems.length} ${info.problems.length === 1 ? 'registro precisa' : 'registros precisam'} de atenção`,
+      text: `⚠ ${records(info.problems.length)} ${info.problems.length === 1 ? 'precisa' : 'precisam'} de atenção`,
+      compact: `⚠ ${info.problems.length} com problema`,
     };
   }
   if (pending > 0) return { tone: 'busy', text: `↑ ${toSend(pending)}` };

@@ -8,6 +8,7 @@ export function LoginPage({ expired, onSignedIn }: { expired: boolean; onSignedI
   const passwordId = useId();
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
 
   async function submit(event: FormEvent) {
@@ -54,8 +55,10 @@ export function LoginPage({ expired, onSignedIn }: { expired: boolean; onSignedI
           </label>
           <input
             id={passwordId}
-            type="password"
+            type={visible ? 'text' : 'password'}
             autoComplete="current-password"
+            autoCapitalize="none"
+            spellCheck={false}
             autoFocus
             value={password}
             aria-invalid={error ? true : undefined}
@@ -71,6 +74,15 @@ export function LoginPage({ expired, onSignedIn }: { expired: boolean; onSignedI
               {error}
             </p>
           )}
+          <label className="mt-1 inline-flex min-h-11 items-center gap-2">
+            <input
+              type="checkbox"
+              className="size-5"
+              checked={visible}
+              onChange={(event) => setVisible(event.target.checked)}
+            />
+            Mostrar o que digitei
+          </label>
         </div>
         <Button type="submit" variant="primary" size="xl" className="w-full" disabled={busy}>
           {busy ? 'Entrando…' : 'Entrar'}

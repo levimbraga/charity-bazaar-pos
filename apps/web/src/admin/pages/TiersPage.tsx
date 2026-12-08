@@ -47,6 +47,7 @@ function TierFormModal({
   const [colorKey, setColorKey] = useState<TierColorKey>(tier?.colorKey ?? firstFreeColor);
   const [error, setError] = useState<string | null>(null);
   const [askPriceChange, setAskPriceChange] = useState(false);
+  const [removeOld, setRemoveOld] = useState(true);
   const [busy, setBusy] = useState(false);
 
   const price = parseBRLDetailed(priceText);
@@ -65,6 +66,33 @@ function TierFormModal({
       setError(adminErrorMessage(failure));
       setAskPriceChange(false);
       setBusy(false);
+    }
+  }
+
+  /** A new tier for the new price. The old labels keep their price; its button may leave the screen. */
+  async function replaceTier(old: PriceTier, cents: number) {
+    setBusy(true);
+    try {
+      await adminApi.createTier({ priceCents: cents, colorKey, label });
+    } catch (failure) {
+      setError(adminErrorMessage(failure));
+      setAskPriceChange(false);
+      setBusy(false);
+      return;
+    }
+    const kept = 'As etiquetas antigas continuam valendo com o preço antigo.';
+    if (!removeOld) {
+      onSaved(`Faixa nova criada. ${kept} ${REACHES_TERMINALS}`);
+      return;
+    }
+    try {
+      await adminApi.updateTier(old.id, { active: false });
+      onSaved(`Faixa nova criada e botão antigo retirado. ${kept} ${REACHES_TERMINALS}`);
+    } catch (failure) {
+      console.error('The new tier exists but the old one is still active', failure);
+      onSaved(
+        `Faixa nova criada, mas o botão antigo continua na tela. Desative a faixa ${old.code} na lista.`,
+      );
     }
   }
 
@@ -110,12 +138,7 @@ function TierFormModal({
               <Button
                 variant="primary"
                 disabled={busy}
-                onClick={() =>
-                  void run(
-                    () => adminApi.createTier({ priceCents: cents, colorKey, label }),
-                    `Faixa nova criada. A antiga continua valendo para as etiquetas já impressas. ${REACHES_TERMINALS}`,
-                  )
-                }
+                onClick={() => void replaceTier(tier, cents)}
               >
                 Criar faixa nova
               </Button>
@@ -146,6 +169,20 @@ function TierFormModal({
           <strong>{tier.code}</strong>, mesmo as antigas. Troque as etiquetas ou crie uma faixa
           nova.
         </p>
+        {tier.active && (
+          <label className="mt-2 flex min-h-12 items-center gap-3 text-lg">
+            <input
+              type="checkbox"
+              className="size-6 shrink-0"
+              checked={removeOld}
+              onChange={(event) => setRemoveOld(event.target.checked)}
+            />
+            <span>
+              Ao criar a faixa nova, tirar o botão de{' '}
+              <span className="money">{formatBRL(tier.priceCents)}</span> da tela de venda
+            </span>
+          </label>
+        )}
       </Modal>
     );
   }

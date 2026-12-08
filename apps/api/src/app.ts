@@ -20,7 +20,7 @@ export function createApp(options: AppOptions = {}): Hono<AppEnv> {
 
   app.use('*', async (c, next) => {
     let now = options.now?.() ?? new Date().toISOString();
-    if (isTestMode(c.env)) {
+    if (isTestMode(c.env, c.req.url)) {
       // e2e tests run with a fixed date in the browser; the server follows it.
       const forced = Date.parse(c.req.header('x-test-now') ?? '');
       if (!Number.isNaN(forced)) now = new Date(forced).toISOString();

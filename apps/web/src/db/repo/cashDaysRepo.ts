@@ -154,5 +154,10 @@ export async function getDayView(
 
 /** Records what the server says about a day (after closing it, for instance). */
 export async function storeServerDay(day: ServerCashDay): Promise<void> {
-  await db.cashDays.put(day);
+  await db.transaction('rw', db.cashDays, async () => {
+    const local = await db.cashDays.get(day.id);
+    // A closed day never reopens: this answer left the server before the closing did.
+    if (local && local.closedAt !== null && day.closedAt === null) return;
+    await db.cashDays.put(day);
+  });
 }

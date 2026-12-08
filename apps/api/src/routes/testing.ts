@@ -61,7 +61,7 @@ export async function resetDatabase(db: D1Like): Promise<void> {
 export const testing = new Hono<AppEnv>();
 
 testing.use('*', async (c, next) => {
-  if (!isTestMode(c.env)) return fail(c, 404, 'not_found');
+  if (!isTestMode(c.env, c.req.url)) return fail(c, 404, 'not_found');
   await next();
 });
 

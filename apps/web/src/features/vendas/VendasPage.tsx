@@ -113,9 +113,11 @@ export default function VendasPage() {
   const day = view?.day;
   const summary = view?.summary;
   const dayOpen = day ? isDayOpen(day) : false;
-  // Same rule as the repository: an open day, or the closed day this computer keeps selling on.
+  // Same rule as the repository: after the closing, only what was sold after it.
   const selling = register.state.kind === 'selling' ? register.state : null;
-  const canChange = selling !== null && day !== undefined && (dayOpen || day.id === selling.day.id);
+  const sellingLateHere = selling !== null && !dayOpen && day?.id === selling.day.id;
+  const canChange = (sale: Sale) =>
+    selling !== null && (dayOpen || (sellingLateHere && sale.lateAfterClose));
   const terminalsOfDay = summary?.byTerminal ?? [];
   const filterValid =
     terminalFilter === ALL || terminalsOfDay.some((t) => t.terminalId === terminalFilter);
@@ -194,11 +196,13 @@ export default function VendasPage() {
           </dl>
 
           <p className="text-muted">
-            {canChange
+            {dayOpen && selling
               ? 'Toque numa venda para ver os detalhes ou cancelar. Dá para cancelar venda feita em outro computador.'
-              : dayOpen
-                ? 'Para cancelar uma venda, entre no caixa primeiro.'
-                : 'Dia fechado: as vendas só podem ser consultadas.'}
+              : sellingLateHere
+                ? 'Dia fechado: só dá para cancelar as vendas feitas depois do fechamento.'
+                : dayOpen
+                  ? 'Para cancelar uma venda, entre no caixa primeiro.'
+                  : 'Dia fechado: as vendas só podem ser consultadas.'}
             {totals.cancelledCount > 0 && (
               <span>
                 {' '}
@@ -210,8 +214,9 @@ export default function VendasPage() {
             {lateCount > 0 && (
               <span className="font-semibold text-amber-900">
                 {' '}
-                · {lateCount} {lateCount === 1 ? 'registro chegou' : 'registros chegaram'} depois do
-                fechamento.
+                · {lateCount}{' '}
+                {lateCount === 1 ? 'venda ou anotação chegou' : 'vendas ou anotações chegaram'}{' '}
+                depois do fechamento.
               </span>
             )}
             {!dayOpen && (
@@ -398,9 +403,9 @@ export default function VendasPage() {
           terminalName={nameOf(openSale.terminalId, openSale.terminalCode)}
           items={itemsBySale.get(openSale.id) ?? []}
           payments={paymentsBySale.get(openSale.id) ?? []}
-          canCancel={canChange && openSale.status === 'completed'}
+          canCancel={canChange(openSale) && openSale.status === 'completed'}
           whyNot={
-            openSale.status !== 'completed' || canChange
+            openSale.status !== 'completed' || canChange(openSale)
               ? null
               : dayOpen
                 ? 'Para cancelar esta venda, entre no caixa primeiro.'
@@ -413,9 +418,10 @@ export default function VendasPage() {
       {openSale && cancelling && (
         <CancelSaleModal
           sale={openSale}
+          payments={paymentsBySale.get(openSale.id) ?? []}
           terminalName={
             selling && openSale.terminalId !== register.identity?.terminal.id
-              ? nameOf(openSale.terminalId, openSale.terminalCode)
+              ? `${nameOf(openSale.terminalId, openSale.terminalCode)} (${openSale.terminalCode})`
               : null
           }
           onClose={() => setCancelling(false)}

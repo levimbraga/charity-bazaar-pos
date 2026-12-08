@@ -27,7 +27,14 @@ export function SyncIndicator() {
       data-sync={summary.tone}
       className={`inline-flex min-h-10 shrink-0 items-center rounded-lg border px-2.5 whitespace-nowrap hover:underline ${summary.tone === 'late' ? '' : 'text-sm font-semibold'} ${TONE_CLASS[summary.tone]}`}
     >
-      {summary.text}
+      {summary.compact ? (
+        <>
+          <span className="hidden xl:inline">{summary.text}</span>
+          <span className="xl:hidden">{summary.compact}</span>
+        </>
+      ) : (
+        summary.text
+      )}
       {summary.since && <span className="hidden whitespace-pre xl:inline">{summary.since}</span>}
     </Link>
   );

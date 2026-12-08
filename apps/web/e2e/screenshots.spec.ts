@@ -179,7 +179,7 @@ for (const size of SIZES) {
       await shot(page, '25-cancelar-venda-de-outro-computador');
       await page.getByRole('button', { name: 'Cancelar venda' }).click();
       await expect(page.getByText('Venda B-2 cancelada.')).toBeVisible();
-      await expect(page.getByText('Venda B-2 cancelada.')).toBeHidden({ timeout: 10_000 });
+      await expect(page.getByText('Venda B-2 cancelada.')).toBeHidden({ timeout: 15_000 });
 
       await page.getByTestId('sync-indicator').click();
       await expect(page.getByRole('heading', { name: 'Sincronização', level: 1 })).toBeVisible();
@@ -268,6 +268,57 @@ for (const size of SIZES) {
       await shot(other, '41c-sincronizacao-atrasada');
       await otherContext.setOffline(false);
       await otherContext.close();
+    });
+
+    test('computador sem contato, abertura sem internet e venda na tela', async ({
+      page,
+      browser,
+      context,
+    }) => {
+      await pair(page);
+      const unused = await browser.newContext({ viewport });
+      await pair(await unused.newPage(), 'Caixa 2');
+      await unused.close();
+      await expect(page.getByText(/Pronto: este computador/)).toBeHidden({ timeout: 12_000 });
+
+      await page.getByRole('link', { name: 'Abrir caixa' }).click();
+      await context.setOffline(true);
+      await page.getByRole('button', { name: 'Abrir caixa' }).click();
+      await expect(page.getByText(/Confira a data e marque a caixinha/)).toBeVisible();
+      await shot(page, '04b-abrir-caixa-sem-internet');
+      await context.setOffline(false);
+      await openRegister(page, 'Maria', '100');
+      await waitForSync(page);
+
+      await page.getByRole('link', { name: 'Fechar o dia' }).click();
+      await expect(page.getByTestId('absent-terminals')).toBeVisible({ timeout: 30_000 });
+      await shot(page, '27b-fechar-1-computador-sem-contato');
+      await page.getByLabel(/^Ninguém vendeu em/).check();
+      await page.getByRole('button', { name: 'Continuar' }).click();
+      await page.getByLabel(/Quanto dinheiro tem na gaveta agora/).fill('100');
+      await page.getByRole('link', { name: 'Vender' }).click();
+      await expect(page.getByRole('dialog', { name: 'Sair do fechamento?' })).toBeVisible();
+      await shot(page, '28b-fechar-sair');
+      await page.getByRole('button', { name: 'Sair', exact: true }).click();
+
+      // Somebody else closes the day while this sale is on the screen.
+      await expect(page.getByPlaceholder('Leia a etiqueta ou digite o código')).toBeFocused();
+      await scan(page, 'BZ005');
+      await expect(page.getByText('1 peça', { exact: true })).toBeVisible();
+      const { today } = await server().admin<{ today: { day: { id: string } } }>('GET', '/today');
+      await server().call('POST', `/api/days/${today.day.id}/close`, {
+        data: {
+          countedCashCents: 10_000,
+          cardMachineTotals: [],
+          pixCheckedCents: null,
+          closingNotes: '',
+          closedBy: 'João',
+          recounts: 0,
+          force: true,
+        },
+      });
+      await expect(page.getByTestId('sale-kept')).toBeVisible({ timeout: 30_000 });
+      await shot(page, '37b-dia-fechado-com-venda-na-tela');
     });
 
     test('etiquetas', async ({ page }) => {

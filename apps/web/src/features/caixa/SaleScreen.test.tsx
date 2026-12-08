@@ -56,6 +56,15 @@ const plain = (text: string | null | undefined) => (text ?? '').replace(/\s/g, '
 const totalText = () => plain(screen.getByTestId('cart-total').textContent);
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+describe('price buttons', () => {
+  it('a tier with a name of its own still shows the price', async () => {
+    tiers = tiers.map((tier) => (tier.code === 'BZ003' ? { ...tier, label: 'Calças' } : tier));
+    await renderScreen();
+    const button = screen.getByRole('button', { name: /Calças/ });
+    expect(plain(button.textContent)).toBe('R$ 10Calças');
+  });
+});
+
 describe('scanner on the Caixa screen', () => {
   it('adds the piece when a label is read', async () => {
     await renderScreen();
@@ -328,6 +337,25 @@ describe('scanner while the payment window is open', () => {
     });
   });
 
+  it('choosing another form in a split payment keeps the part already typed', async () => {
+    const { user, dialog, received } = await openPaymentInCash();
+    await user.click(within(dialog).getByRole('button', { name: 'Dividir pagamento' }));
+    await user.type(received, '4');
+    await user.click(within(dialog).getByRole('button', { name: /^Pix/ }));
+    const pix = await within(dialog).findByLabelText<HTMLInputElement>('Pix — valor desta parte');
+    expect(pix.value).toBe('6,00');
+    expect((await getDraft()).payments).toMatchObject([{ method: 'cash', amountCents: 400 }]);
+
+    // An amount that does not fit is not thrown away either: it says what is wrong.
+    await user.clear(pix);
+    await user.type(pix, '9');
+    await user.click(within(dialog).getByRole('button', { name: /^Débito/ }));
+    expect(plain(within(dialog).getByRole('alert').textContent)).toContain(
+      'O valor não pode passar de R$ 6,00',
+    );
+    expect(pix.value).toBe('9');
+  });
+
   // UX review finding: after a click on a quick value the amount field closes,
   // the focus fell to the page body and Enter/Esc did nothing.
   it('Enter finalizes after a quick value was clicked', async () => {
@@ -418,6 +446,33 @@ describe('drawer movements on the Caixa screen', () => {
       operatorName: 'Maria',
       terminalCode: 'A',
     });
+  });
+
+  it('holding Enter, or Enter on "Corrigir", does not confirm the movement', async () => {
+    await renderScreen();
+    const user = userEvent.setup();
+    await user.keyboard('{F9}');
+    const dialog = await screen.findByRole('dialog', { name: 'Movimentar gaveta' });
+    await user.click(within(dialog).getByRole('button', { name: /^Retirar dinheiro/ }));
+    await user.type(within(dialog).getByLabelText('Valor'), '50');
+    await user.click(within(dialog).getByRole('button', { name: 'Guardar no cofre' }));
+    await user.click(within(dialog).getByRole('button', { name: /^Anotar/ }));
+    await screen.findByTestId('movement-confirm');
+
+    const held = new KeyboardEvent('keydown', {
+      key: 'Enter',
+      repeat: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    screen.getByRole('button', { name: /^Confirmar/ }).dispatchEvent(held);
+    expect(held.defaultPrevented).toBe(true);
+
+    screen.getByRole('button', { name: /^Corrigir/ }).focus();
+    await pause(80);
+    await user.keyboard('{Enter}');
+    expect(await screen.findByLabelText('Valor')).toBeTruthy();
+    expect((await dayData()).movements).toHaveLength(0);
   });
 
   it('asks for the type, the amount and the reason before writing anything', async () => {

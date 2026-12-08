@@ -4,10 +4,12 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { D1Like } from '../src/d1';
 import { PAIRING_CODE_MS } from '../src/routes/pair';
 import {
+  ADMIN_PASSWORD,
   CLOSING,
   DAY,
   T0,
   cancelOp,
+  cookieFrom,
   makeApi,
   movementOp,
   newId,
@@ -274,9 +276,9 @@ export function syncSuite(getDb: () => D1Like): void {
       ]);
       expect(different.body.results[0]).toMatchObject({ status: 'conflict' });
       expect(different.body.results[0].current.totalCents).toBe(1000);
-      // the same content from another terminal is not "the same sale" either
+      // a computer paired again resends what had arrived under its old name: nothing changes
       const fromOther = await api.push(b.token, [{ ...original, opId: newId('op') }]);
-      expect(fromOther.body.results[0].status).toBe('conflict');
+      expect(fromOther.body.results[0].status).toBe('ok');
       const stored = await api.db.prepare('SELECT total_cents, terminal_code FROM sales').all();
       expect(stored.results).toEqual([{ total_cents: 1000, terminal_code: 'A' }]);
     });
@@ -391,10 +393,70 @@ export function syncSuite(getDb: () => D1Like): void {
         'unknown_day',
         'unknown_sale',
         'future_day',
-        // tomorrow is tolerated (a clock a little ahead around midnight); the past is fine
-        'ok',
+        // tomorrow is not today yet; the recent past is fine
+        'future_day',
         'ok',
       ]);
+      // close to midnight a clock a little ahead is tolerated (22:30 in São Paulo)
+      api.clock.now = '2026-12-16T01:30:00.000Z';
+      const late = await api.push(token, [openOp({ dayId: 'day-2026-12-16' })]);
+      expect(late.body.results[0].status).toBe('ok');
+    });
+
+    it('a date that is not a date is refused: it would break every screen that shows it', async () => {
+      const { token } = await api.pair('Caixa 1');
+      const bad = '2026-12-15T10:00:00+00';
+      const result = await api.push(token, [
+        openOp({ openedAt: bad }),
+        openOp(),
+        saleOp({ createdAt: bad }),
+      ]);
+      expect(
+        result.body.results.map((r: { status: string; reason?: string }) => r.reason ?? r.status),
+      ).toEqual(['invalid', 'ok', 'invalid']);
+    });
+
+    it('a terminal cannot rewrite the distant past', async () => {
+      const { token } = await api.pair('Caixa 1');
+      const cookie = await api.login();
+      const sale = saleOp();
+      await api.push(token, [openOp(), sale]);
+      await api.call('POST', `/api/days/${DAY}/close`, { cookie, body: CLOSING });
+      const reasons = async (ops: Parameters<typeof api.push>[1]) =>
+        (await api.push(token, ops)).body.results.map(
+          (r: { status: string; reason?: string }) => r.reason ?? r.status,
+        );
+      // a computer put away for a month still delivers its sale, but cancels nothing any more
+      api.advance(30 * 24 * 60 * MINUTE);
+      expect(await reasons([saleOp({ number: 2 }), cancelOp(sale.sale.id)])).toEqual([
+        'ok',
+        'old_day',
+      ]);
+      api.advance(31 * 24 * 60 * MINUTE);
+      expect(
+        await reasons([
+          saleOp({ number: 3 }),
+          movementOp('withdrawal', 1000),
+          openOp(),
+          openOp({ dayId: 'day-2018-01-01' }),
+          // what had already arrived is still a harmless repeat
+          sale,
+        ]),
+      ).toEqual(['old_day', 'old_day', 'old_day', 'old_day', 'ok']);
+    });
+
+    it('a body without an announced size stops being read at the limit', async () => {
+      let sent = 0;
+      const body = new ReadableStream<Uint8Array>({
+        pull(controller) {
+          sent += 1;
+          if (sent > 1000) controller.close();
+          else controller.enqueue(new Uint8Array(16 * 1024).fill(32));
+        },
+      });
+      const result = await api.call('POST', '/api/admin/login', { stream: body });
+      expect(result.status).toBe(413);
+      expect(sent).toBeLessThan(20);
     });
 
     it('two terminals open the same day: the first one stands and the difference is shown', async () => {
@@ -587,6 +649,70 @@ export function syncSuite(getDb: () => D1Like): void {
     });
   });
 
+  describe('a terminal that was away', () => {
+    it('learns that an old day was closed, without its amounts', async () => {
+      const a = await api.pair('Caixa 1');
+      const b = await api.pair('Caixa 2');
+      await api.push(a.token, [openOp(), saleOp()]);
+      const before = (await api.pull(b.token)).body.cursor;
+      const cookie = await api.login();
+      await api.call('POST', `/api/days/${DAY}/close`, { cookie, body: CLOSING });
+      api.advance(10 * 24 * 60 * MINUTE);
+      const back = (await api.pull(b.token, before)).body;
+      expect(back.days).toEqual([]);
+      expect(back.closedBefore).toEqual([{ id: DAY, closedAt: T0, closedBy: 'Maria' }]);
+      // a terminal that starts from zero does not need the history
+      expect((await api.pull(b.token)).body.closedBefore).toEqual([]);
+    });
+
+    it('starts over when the database went back to an earlier point', async () => {
+      const { token } = await api.pair('Caixa 1');
+      await api.push(token, [openOp(), saleOp()]);
+      const { cursor } = (await api.pull(token)).body;
+      const again = (await api.pull(token, cursor + 500)).body;
+      expect(again.cursor).toBe(cursor);
+      expect(again.sales).toHaveLength(1);
+      expect(again.config).not.toBeNull();
+    });
+
+    it('cannot read or close days outside its reach', async () => {
+      const { token } = await api.pair('Caixa 1');
+      const cookie = await api.login();
+      await api.push(token, [openOp(), saleOp()]);
+      await api.call('POST', `/api/days/${DAY}/close`, { cookie, body: CLOSING });
+      const status = (as: { token: string } | { cookie: string }) =>
+        api.call('GET', `/api/days/${DAY}/status`, as);
+      expect((await status({ token })).status).toBe(200);
+      api.advance(4 * 24 * 60 * MINUTE);
+      expect((await status({ token })).status).toBe(404);
+      const counts = { countedCashCents: 0, cardMachineTotals: [], pixCheckedCents: null };
+      for (const [path, body] of [
+        ['preview', counts],
+        ['close', CLOSING],
+      ] as const) {
+        const refused = await api.call('POST', `/api/days/${DAY}/${path}`, { token, body });
+        expect(refused.status).toBe(404);
+        expect(JSON.stringify(refused.body)).not.toContain('countedCash');
+      }
+      const login = await api.call('POST', '/api/admin/login', {
+        body: { password: ADMIN_PASSWORD },
+      });
+      expect((await status({ cookie: cookieFrom(login) })).status).toBe(200);
+    });
+
+    it('nobody closes a day that has not started', async () => {
+      const { token } = await api.pair('Caixa 1');
+      api.clock.now = '2026-12-16T01:30:00.000Z';
+      const tomorrow = 'day-2026-12-16';
+      await api.push(token, [openOp({ dayId: tomorrow })]);
+      const closed = await api.call('POST', `/api/days/${tomorrow}/close`, {
+        token,
+        body: { ...CLOSING, force: true },
+      });
+      expect(closed).toMatchObject({ status: 400, body: { error: 'future_day' } });
+    });
+  });
+
   describe('closing the day', () => {
     async function dayWithSales() {
       const a = await api.pair('Caixa 1');
@@ -748,6 +874,75 @@ export function syncSuite(getDb: () => D1Like): void {
       });
       expect(closed.status).toBe(200);
       expect(closed.body.day.forcedClose).toBe(false);
+    });
+
+    it('asks about every computer: not seen today, or removed with something to send', async () => {
+      const away = await api.pair('Caixa guardado');
+      await api.call('POST', '/api/sync/bye', { token: away.token, body: { pending: 0 } });
+      api.advance(3 * 60 * MINUTE);
+      const a = await api.pair('Caixa 1');
+      const b = await api.pair('Caixa 2');
+      await api.push(a.token, [openOp()]);
+      await api.push(b.token, [], 2);
+      api.advance(1000);
+      await api.call('PATCH', `/api/admin/terminals/${b.terminal.id}`, {
+        cookie: await api.login(),
+        body: { active: false },
+      });
+      const { body } = await api.call('GET', `/api/days/${DAY}/status`, { token: a.token });
+      expect(
+        body.terminals.map(
+          (t: { shortCode: string; absent: boolean; active: boolean; pendingCount: number }) => [
+            t.shortCode,
+            t.absent,
+            t.active,
+            t.pendingCount,
+          ],
+        ),
+      ).toEqual([
+        ['A', true, true, 0],
+        ['B', false, true, 0],
+        ['C', false, false, 2],
+      ]);
+    });
+
+    it('does not close over totals different from the ones on the screen', async () => {
+      const { a, b } = await dayWithSales();
+      const { summary } = (
+        await api.call('POST', `/api/days/${DAY}/preview`, {
+          token: a.token,
+          body: { countedCashCents: 9500, cardMachineTotals: [], pixCheckedCents: null },
+        })
+      ).body;
+      const seen = {
+        grossCents: summary.grossCents,
+        expectedCashCents: summary.cash.expectedCents,
+        salesCount: summary.salesCount,
+      };
+      await api.push(b.token, [saleOp({ number: 3, prices: [1000] })]);
+      const close = (body: object) =>
+        api.call('POST', `/api/days/${DAY}/close`, {
+          token: a.token,
+          body: { ...CLOSING, countedCashCents: 9500, ...body },
+        });
+      const refused = await close({ seen });
+      expect(refused).toMatchObject({ status: 409, body: { error: 'totals_changed' } });
+      expect((await api.pull(a.token)).body.days[0].closedAt).toBeNull();
+      const closed = await close({
+        seen: {
+          grossCents: seen.grossCents + 1000,
+          expectedCashCents: seen.expectedCashCents + 1000,
+          salesCount: seen.salesCount + 1,
+        },
+      });
+      expect(closed.status).toBe(200);
+      expect(closed.body.summary.cash.differenceCents).toBe(-1000);
+      // written together with the closing
+      const row = await api.db
+        .prepare('SELECT closing_summary FROM cash_days WHERE id = ?1')
+        .bind(DAY)
+        .first<{ closing_summary: string }>();
+      expect(JSON.parse(row?.closing_summary ?? 'null')).toEqual(closed.body.summary);
     });
 
     it('a forced closing is recorded as such', async () => {

@@ -8,7 +8,7 @@ import {
   type PushResponse,
 } from '@caixa/domain/sync';
 import type { ISODateTime, Sale } from '@caixa/domain/types';
-import { applyPushResults, pendingCount, readyBatch, recordFailure } from '../db/repo/outboxRepo';
+import { applyPushResults, readyBatch, recordFailure, unsentCount } from '../db/repo/outboxRepo';
 import { SETTING_KEYS, getSetting } from '../db/repo/settingsRepo';
 import { getIdentity, type Identity } from '../db/repo/terminalRepo';
 import { db } from '../db/schema';
@@ -85,6 +85,13 @@ export async function applyPull(response: PullResponse, now: ISODateTime): Promi
         await db.cashDays.put(day);
       }
 
+      for (const closed of response.closedBefore) {
+        const local = await db.cashDays.get(closed.id);
+        if (local?.closedAt === null) {
+          await db.cashDays.put({ ...local, closedAt: closed.closedAt, closedBy: closed.closedBy });
+        }
+      }
+
       for (const bundle of response.sales) {
         const { sale, items, payments } = recordsFromBundle(bundle);
         await db.sales.put(mergeSale(await db.sales.get(sale.id), sale));
@@ -104,15 +111,37 @@ export async function applyPull(response: PullResponse, now: ISODateTime): Promi
   );
 }
 
-/** The server's answer is about the batch as a whole, not about the connection. */
-const isBatchRefusal = (status: number) => status === 400 || status === 413 || status === 500;
+/**
+ * The answer may be about what is in the batch. On the free plan a batch too
+ * heavy ends in a 5xx of Cloudflare itself, not of our code. A 400 counts only
+ * when it is ours: a proxy on the way says nothing about the operations.
+ */
+function mayBeTheBatch(error: unknown): error is ApiError {
+  if (!(error instanceof ApiError)) return false;
+  if (error.status >= 500 || error.status === 413) return true;
+  return error.status === 400 && (error.code === 'invalid' || error.code === 'invalid_json');
+}
+
+/** Does the server accept a push with nothing in it? If not, the problem is not the operation. */
+async function serverIsHealthy(identity: Identity, deps: SyncDeps): Promise<boolean> {
+  try {
+    const response = await api.push(identity.token, {
+      ops: [],
+      pending: await unsentCount(),
+      clientTime: deps.now(),
+    });
+    return Array.isArray(response.results);
+  } catch {
+    return false;
+  }
+}
 
 async function pushAll(identity: Identity, deps: SyncDeps): Promise<void> {
   let size = PUSH_MAX_OPS;
   for (;;) {
     const batch = await readyBatch(deps.now(), size);
     if (batch.length === 0) return;
-    const waiting = await pendingCount();
+    const waiting = await unsentCount();
     let response: PushResponse;
     try {
       response = await api.push(identity.token, {
@@ -121,19 +150,23 @@ async function pushAll(identity: Identity, deps: SyncDeps): Promise<void> {
         clientTime: deps.now(),
       });
     } catch (error) {
-      if (error instanceof ApiError && isBatchRefusal(error.status)) {
+      if (mayBeTheBatch(error)) {
         // Find the operation the server chokes on: send half as many, down to one.
         if (batch.length > 1) {
           size = Math.max(1, Math.floor(batch.length / 2));
           continue;
         }
-        const outcome = await recordFailure(
-          batch[0]!,
-          `${error.status} ${error.code}`,
-          deps.now(),
-          error.status !== 500,
-        );
-        if (outcome === 'set-aside') continue;
+        // During an outage everything fails: that must never count against a sale.
+        const tooLarge = error.status === 413 && error.code === 'too_large';
+        if (tooLarge || (await serverIsHealthy(identity, deps))) {
+          const outcome = await recordFailure(
+            batch[0]!,
+            `${error.status} ${error.code}`,
+            deps.now(),
+            tooLarge,
+          );
+          if (outcome === 'set-aside') continue;
+        }
       }
       throw error;
     }
@@ -147,11 +180,12 @@ async function pullAll(identity: Identity, deps: SyncDeps): Promise<void> {
   // The limit only exists so that a faulty server cannot keep us here forever.
   for (let round = 0; round < 500; round += 1) {
     const cursor = await getSetting(SETTING_KEYS.syncCursor, 0);
-    const response = await api.pull(identity.token, cursor, await pendingCount());
+    const response = await api.pull(identity.token, cursor, await unsentCount());
     deps.onServerTime?.(response.serverTime);
     await applyPull(response, deps.now());
     if (!response.hasMore) return;
-    if (response.cursor <= cursor) throw new Error('The server did not advance the cursor');
+    // Going back is fine: the server's database was restored to an earlier point and starts over.
+    if (response.cursor === cursor) throw new Error('The server did not advance the cursor');
   }
 }
 

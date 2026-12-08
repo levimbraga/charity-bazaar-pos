@@ -14,7 +14,7 @@ import { addCustom, addTier, cartTotal, emptyCart } from '@caixa/domain/cart';
 import { checkSalesIntegrity, type DaySummary } from '@caixa/domain/closing';
 import { SessionClosedError } from '@caixa/domain/errors';
 import { addPayment } from '@caixa/domain/payment';
-import { SALE_HOLD_MS, type SaleBundle } from '@caixa/domain/sync';
+import { SALE_HOLD_MS } from '@caixa/domain/sync';
 import { DAY_ID, T0 } from '@caixa/domain/test/factories';
 import type { Cart, CashMovement, PaymentMethod, Sale } from '@caixa/domain/types';
 import { getDayView, joinDay, openDay } from '../db/repo/cashDaysRepo';
@@ -297,10 +297,12 @@ async function run(seed: number): Promise<Scenario> {
       }
     } else if (roll < 0.86) {
       // Cancels any sale it knows about, including another terminal's.
+      // After the closing only what was sold after it can still be cancelled.
+      const dayOpen = (await db.cashDays.get(DAY_ID))?.closedAt === null;
       const known = await db.sales
         .where('cashDayId')
         .equals(DAY_ID)
-        .filter((sale) => sale.status === 'completed')
+        .filter((sale) => sale.status === 'completed' && (dayOpen || sale.lateAfterClose))
         .toArray();
       if (known.length > 0) {
         // Sometimes the sale just made here, which may still be held in the outbox.
@@ -345,12 +347,12 @@ async function check(scenario: Scenario): Promise<void> {
   const { server, databases } = scenario;
   const detail = await server.call<{
     summary: DaySummary;
-    sales: SaleBundle[];
     movements: CashMovement[];
     day: { closedAt: string | null };
   }>('GET', `/api/admin/days/${DAY_ID}`, { admin: true });
   expect(detail.status).toBe(200);
-  const serverSales = new Map(detail.body.sales.map((bundle) => [bundle.sale.id, bundle.sale]));
+  const allSales = await server.salesOf(DAY_ID);
+  const serverSales = new Map(allSales.map((bundle) => [bundle.sale.id, bundle.sale]));
 
   // 1. Every sale made is on the server exactly once, as it was made; nothing else is there.
   expect([...serverSales.keys()].sort()).toEqual([...scenario.sales.keys()].sort());

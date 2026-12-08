@@ -1,10 +1,10 @@
 // Keeps the terminal in step with the server in the background: right after
 // each operation, every few seconds, and when the internet or the window comes
-// back. One round at a time; failures back off up to five minutes.
+// back. One round at a time; failures back off up to one minute.
 import { liveQuery, type Subscription } from 'dexie';
 import { SYNC_BACKOFF_MAX_MS, SYNC_INTERVAL_MS } from '@caixa/domain/sync';
 import type { ISODateTime } from '@caixa/domain/types';
-import { nextReleaseAt, pendingCount } from '../db/repo/outboxRepo';
+import { nextReleaseAt, pendingCount, unsentCount } from '../db/repo/outboxRepo';
 import { SETTING_KEYS, setSetting } from '../db/repo/settingsRepo';
 import { getIdentity } from '../db/repo/terminalRepo';
 import { clockOffsetFrom, getClockOffset, nowIso, setClockOffset } from '../lib/clock';
@@ -51,7 +51,7 @@ export class SyncEngine {
   private started = false;
   private outboxWatch: Subscription | null = null;
   /** What `pagehide` needs, kept in memory: there is no time to read the database then. */
-  private farewell: { token: string; pending: number } | null = null;
+  private farewell: { token: string; waiting: number; setAside: number } | null = null;
 
   readonly subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);
@@ -77,7 +77,8 @@ export class SyncEngine {
   private readonly onPageHide = (): void => {
     if (!this.farewell) return;
     // Tells the closing screen that this terminal left, and with how much still to send.
-    void api.bye(this.farewell.token, this.farewell.pending).catch(() => undefined);
+    const { token, waiting, setAside } = this.farewell;
+    void api.bye(token, waiting + setAside).catch(() => undefined);
   };
 
   start(): void {
@@ -91,7 +92,7 @@ export class SyncEngine {
     let known = -1;
     this.outboxWatch = liveQuery(pendingCount).subscribe({
       next: (count) => {
-        if (this.farewell) this.farewell = { ...this.farewell, pending: count };
+        if (this.farewell) this.farewell = { ...this.farewell, waiting: count };
         if (count > known && known !== -1) this.wake();
         known = count;
       },
@@ -156,7 +157,9 @@ export class SyncEngine {
   private async remember(): Promise<void> {
     try {
       const identity = await getIdentity();
-      this.farewell = identity ? { token: identity.token, pending: await pendingCount() } : null;
+      const waiting = await pendingCount();
+      const setAside = Math.max(0, (await unsentCount()) - waiting);
+      this.farewell = identity ? { token: identity.token, waiting, setAside } : null;
     } catch {
       // The database is closing: nothing to remember.
     }

@@ -103,10 +103,10 @@ describe('who is at the register', () => {
     pwa.needRefresh = false;
     await setSetting(SETTING_KEYS.syncBlocked, 'terminal_revoked');
     renderLayout();
-    expect(await screen.findByText(/foi desligado do bazar/)).toBeTruthy();
+    expect(await screen.findByText(/foi retirado do bazar/)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Ligar de novo com um código' })).toBeTruthy();
     expect((await screen.findByTestId('sync-indicator')).textContent).toContain(
-      'Desligado do bazar · 1 a enviar',
+      'Retirado do bazar · 1 a enviar',
     );
   });
 });
@@ -124,7 +124,7 @@ describe('records that were not sent yet', () => {
     await screen.findByText(/1 a enviar/);
     await waitFor(() => expect(leave()).toBe(true));
     expect(
-      (await screen.findAllByText(/Falta enviar 1 registro\. Espere aparecer/)).length,
+      (await screen.findAllByText(/Falta enviar 1 venda ou anotação\. Espere aparecer/)).length,
     ).toBeGreaterThan(0);
   });
 
@@ -141,7 +141,7 @@ describe('records that were not sent yet', () => {
     await ageOutbox(6);
     renderLayout();
     expect((await screen.findByTestId('late-notice')).textContent).toContain(
-      '1 a enviar há 6 min, guardado só aqui. Não limpe os dados do navegador.',
+      '1 venda ou anotação só neste computador há 6 min. Não limpe os dados do navegador.',
     );
     const indicator = screen.getByTestId('sync-indicator');
     expect(indicator.dataset.sync).toBe('late');

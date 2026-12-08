@@ -13,6 +13,11 @@ export const PAYMENT_LABEL: Record<PaymentMethod, string> = {
   pix: 'Pix',
 };
 
+/** "1 venda ou anotação" / "4 vendas ou anotações": what a computer sends (a movement is an "anotação"). */
+export function records(count: number): string {
+  return count === 1 ? '1 venda ou anotação' : `${count} vendas ou anotações`;
+}
+
 /** "1 peça" / "4 peças" */
 export function pieces(count: number): string {
   return `${count} ${count === 1 ? 'peça' : 'peças'}`;

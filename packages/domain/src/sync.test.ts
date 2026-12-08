@@ -25,6 +25,8 @@ function status(overrides: Partial<TerminalStatus> = {}): TerminalStatus {
     lastSeenAt: T0,
     pendingCount: 0,
     leftAt: null,
+    active: true,
+    absent: false,
     ...overrides,
   };
 }
@@ -54,6 +56,15 @@ describe('terminalReadiness', () => {
     // it came back after leaving: the old goodbye no longer counts
     const back = status({ leftAt: at(1_000), lastSeenAt: at(60_000) });
     expect(terminalReadiness(back, at(3 * 3_600_000))).toBe('stale');
+  });
+
+  it('absent: no contact on this day, even after leaving cleanly the day before', () => {
+    const left = status({ leftAt: at(1_000), lastSeenAt: at(1_000), absent: true });
+    expect(terminalReadiness(left, at(3 * 3_600_000))).toBe('absent');
+    // what it said it still had to send matters more
+    expect(terminalReadiness({ ...left, pendingCount: 2 }, at(0))).toBe('pending');
+    // a question for the person, not a closing with something pending
+    expect(closeBlockers([left], at(3 * 3_600_000))).toEqual([]);
   });
 
   it('closeBlockers lists who is not ready', () => {

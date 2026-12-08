@@ -13,8 +13,8 @@ function Row({ label, value, strong }: { label: string; value: string; strong?: 
   );
 }
 
-const countAndValue = (count: number, cents: number) =>
-  count === 0 ? 'Nenhuma' : `${count} (${formatBRL(cents)})`;
+const countAndValue = (count: number, cents: number, none = 'Nenhuma') =>
+  count === 0 ? none : `${count} (${formatBRL(cents)})`;
 
 /**
  * The numbers of a cash day, all computers together. `showExpected` is off
@@ -47,7 +47,7 @@ export function DaySummaryTable({
         <Row label="Fundo de troco (abertura)" value={formatBRL(summary.openingFloatCents)} />
         <Row
           label="Reforços de troco"
-          value={countAndValue(summary.depositsCount, summary.depositsCents)}
+          value={countAndValue(summary.depositsCount, summary.depositsCents, 'Nenhum')}
         />
         <Row
           label="Sangrias (retiradas)"

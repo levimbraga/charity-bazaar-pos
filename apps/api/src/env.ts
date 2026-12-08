@@ -25,7 +25,14 @@ export function isLocal(env: Env): boolean {
   return env.ENVIRONMENT === 'local';
 }
 
-/** Test helpers exist only when both are set, which never happens in a published environment. */
-export function isTestMode(env: Env): boolean {
-  return isLocal(env) && env.ALLOW_TEST_RESET === '1';
+/** This computer, or the made-up names the test runners use. Never a published address. */
+const LOCAL_HOST = /^(localhost|127\.0\.0\.1|\[::1\]|[a-z0-9.-]+\.(localhost|test))$/;
+
+/**
+ * Test helpers exist only with both variables set (never in a published
+ * environment) and only on a local address: publishing the local configuration
+ * by mistake must not open the door to erasing everything.
+ */
+export function isTestMode(env: Env, url: string): boolean {
+  return isLocal(env) && env.ALLOW_TEST_RESET === '1' && LOCAL_HOST.test(new URL(url).hostname);
 }

@@ -11,14 +11,14 @@ import { ChecksPanel } from '../../features/sessao/DayChecks';
 import { DaySummaryTable } from '../../features/sessao/DaySummaryTable';
 import { LateBadge, StatusBadge } from '../../features/vendas/StatusBadge';
 import { PAYMENT_LABEL, formatBRL, formatDateTime, formatTime } from '../../lib/format';
-import { adminApi, type DayDetailResponse } from '../adminApi';
+import { adminApi, type DayDetail } from '../adminApi';
 import { dayState } from '../adminText';
 import { TerminalStatusList, TerminalsBreakdown } from '../parts';
 import { Card, DayStateBadge, Notice, PageTitle, QueryView } from '../ui';
 import { useAdminData } from '../useAdminData';
 import { CloseDayForm } from './CloseDayForm';
 
-function Sales({ data }: { data: DayDetailResponse }) {
+function Sales({ data }: { data: DayDetail }) {
   if (data.sales.length === 0) return <p className="text-muted">Nenhuma venda neste dia.</p>;
   return (
     <ul className="divide-y divide-line" data-testid="day-sales">
@@ -62,7 +62,7 @@ function Sales({ data }: { data: DayDetailResponse }) {
   );
 }
 
-function Movements({ data }: { data: DayDetailResponse }) {
+function Movements({ data }: { data: DayDetail }) {
   if (data.movements.length === 0) {
     return <p className="text-muted">Nenhuma sangria ou reforço neste dia.</p>;
   }
@@ -87,7 +87,7 @@ function Movements({ data }: { data: DayDetailResponse }) {
   );
 }
 
-function DayDetail({ data, onChanged }: { data: DayDetailResponse; onChanged: () => void }) {
+function DayDetail({ data, onChanged }: { data: DayDetail; onChanged: () => void }) {
   const { day, summary } = data;
   const key = dayKeyOfCashDay(day.id);
   const open = day.closedAt === null;

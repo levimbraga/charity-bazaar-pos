@@ -5,10 +5,11 @@ import { MoneyInput } from '../../components/MoneyInput';
 import { useToast } from '../../components/toastContext';
 import { getDay, joinDay, openDay } from '../../db/repo/cashDaysRepo';
 import { getOperator, type RegisterState } from '../../db/repo/terminalRepo';
-import { cashDayIdFor, dayKeyOfCashDay, formatDayKey } from '@caixa/domain/dates';
+import { cashDayIdFor, dayKeyOfCashDay, formatDayKey, weekdayName } from '@caixa/domain/dates';
 import { SessionAlreadyOpenError } from '@caixa/domain/errors';
 import { MAX_DRAWER_CENTS, parseBRLDetailed } from '@caixa/domain/money';
 import { OPERATOR_NAME_MAX, OPERATOR_NAME_MIN } from '@caixa/domain/sales';
+import { useOnline } from '../../hooks/useOnline';
 import { useRegister } from '../../hooks/useRegister';
 import { errorMessage } from '../../lib/errorMessages';
 import { formatBRL, formatTime, nowIso } from '../../lib/format';
@@ -67,11 +68,26 @@ function AbrirCaixaForm({ state, defaultName }: { state: FormState; defaultName:
   const [floatError, setFloatError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const dateId = useId();
+  const online = useOnline();
+  const [dateChecked, setDateChecked] = useState(false);
+  const [dateError, setDateError] = useState(false);
+  /** The server did not answer: nobody but the person can tell whether the date is right. */
+  const [noAnswer, setNoAnswer] = useState(false);
+  const askDate = !online || noAnswer;
+  const today = dayKeyOfCashDay(cashDayIdFor(nowIso()));
   const opening = state.kind === 'needs-open';
 
-  async function open(openingFloatCents: number): Promise<void> {
+  /** False when the date has to be confirmed first. */
+  async function open(openingFloatCents: number): Promise<boolean> {
     // Another computer may have opened the day a moment ago: ask the server first, without insisting.
     await Promise.race([syncEngine.request(), wait(CHECK_TIMEOUT_MS)]);
+    // A day opened with a wrong date does not join the others and is refused later.
+    if (syncEngine.getStatus().state !== 'idle' && !dateChecked) {
+      setNoAnswer(true);
+      setDateError(true);
+      return false;
+    }
     try {
       await openDay({ operatorName, openingFloatCents }, nowIso());
     } catch (error) {
@@ -87,6 +103,7 @@ function AbrirCaixaForm({ state, defaultName }: { state: FormState; defaultName:
         durationMs: 10_000,
       });
     }
+    return true;
   }
 
   async function submit(event: FormEvent) {
@@ -95,22 +112,27 @@ function AbrirCaixaForm({ state, defaultName }: { state: FormState; defaultName:
     setFormError(null);
     const nameOk = operatorName.trim().length >= OPERATOR_NAME_MIN;
     setNameError(nameOk ? null : 'Escreva o seu nome (pelo menos 2 letras).');
-    const float =
-      !opening || floatText.trim() === ''
-        ? ({ ok: true, cents: 0 } as const)
-        : parseBRLDetailed(floatText, MAX_DRAWER_CENTS);
+    const float = opening
+      ? parseBRLDetailed(floatText, MAX_DRAWER_CENTS)
+      : ({ ok: true, cents: 0 } as const);
     setFloatError(
       float.ok
         ? null
         : float.reason === 'too_large'
           ? 'O valor máximo é R$ 99.999,99.'
-          : 'Digite um valor em reais, por exemplo 50,00.',
+          : 'Digite quanto tem na gaveta. Se não tiver nada, digite 0.',
     );
-    if (!nameOk || !float.ok) return;
+    const dateOk = !opening || !askDate || dateChecked;
+    setDateError(!dateOk);
+    if (!nameOk || !float.ok || !dateOk) return;
     setBusy(true);
     try {
-      if (state.kind === 'needs-open') await open(float.cents);
-      else await joinDay(state.day.id, operatorName, { late: state.kind === 'closed-today' });
+      if (state.kind === 'needs-open') {
+        if (!(await open(float.cents))) {
+          setBusy(false);
+          return;
+        }
+      } else await joinDay(state.day.id, operatorName, { late: state.kind === 'closed-today' });
       await navigate('/');
     } catch (error) {
       console.error('Could not open or join the cash day', error);
@@ -121,6 +143,11 @@ function AbrirCaixaForm({ state, defaultName }: { state: FormState; defaultName:
 
   return (
     <form onSubmit={(event) => void submit(event)} noValidate className="space-y-5">
+      {opening && (
+        <p className="text-2xl" data-testid="opening-date">
+          Dia: <strong>{formatDayKey(today)}</strong> ({weekdayName(today)})
+        </p>
+      )}
       <div>
         <label htmlFor={operatorId} className="mb-1 block font-semibold">
           Seu nome
@@ -146,11 +173,38 @@ function AbrirCaixaForm({ state, defaultName }: { state: FormState; defaultName:
       {opening && (
         <MoneyInput
           label="Dinheiro de troco no caixa (fundo de troco)"
-          hint="Quanto tem na gaveta agora, antes da primeira venda. Pode ser zero. Vale para todos os computadores."
+          hint="Quanto tem na gaveta agora, antes da primeira venda. Se não tiver nada, digite 0. Vale para todos os computadores."
           value={floatText}
-          onChange={setFloatText}
+          onChange={(text) => {
+            setFloatText(text);
+            setFloatError(null);
+          }}
           error={floatError}
         />
+      )}
+      {opening && askDate && (
+        <div className="rounded-lg border-2 border-amber-600 bg-amber-50 px-4 py-2 text-lg text-amber-950">
+          <p>Sem internet, o sistema não consegue conferir a data deste computador.</p>
+          <label htmlFor={dateId} className="flex min-h-12 items-center gap-3 font-semibold">
+            <input
+              id={dateId}
+              type="checkbox"
+              className="size-6 shrink-0"
+              checked={dateChecked}
+              aria-describedby={dateError ? `${dateId}-error` : undefined}
+              onChange={(event) => {
+                setDateChecked(event.target.checked);
+                setDateError(false);
+              }}
+            />
+            Hoje é mesmo {weekdayName(today)}, {formatDayKey(today)}
+          </label>
+          {dateError && (
+            <p id={`${dateId}-error`} role="alert" className="font-semibold text-danger">
+              Confira a data e marque a caixinha. Se estiver errada, acerte o relógio do computador.
+            </p>
+          )}
+        </div>
       )}
       {formError && (
         <p
@@ -174,9 +228,10 @@ export default function AbrirCaixaPage() {
 
   useEffect(() => {
     let alive = true;
-    // Whoever used this computer last is the most likely person to be here again.
+    // The name is only a suggestion on the same day: yesterday's would go on every sale unnoticed.
     getOperator().then(
-      (operator) => alive && setDefaultName(operator?.name ?? ''),
+      (operator) =>
+        alive && setDefaultName(operator?.dayId === cashDayIdFor(nowIso()) ? operator.name : ''),
       () => alive && setDefaultName(''),
     );
     // The freshest picture of the day before asking anything.

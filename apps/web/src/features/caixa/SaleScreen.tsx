@@ -20,12 +20,13 @@ import { formatSaleNumber } from '@caixa/domain/cashDay';
 import { CartNotEmptyError } from '@caixa/domain/errors';
 import { remaining, totalChange } from '@caixa/domain/payment';
 import { UNDO_WINDOW_MS } from '@caixa/domain/sales';
-import type { Cart, PriceTier } from '@caixa/domain/types';
+import type { Cart, DraftPayment, PriceTier } from '@caixa/domain/types';
 import { useBeep } from '../../hooks/useBeep';
 import { useHotkeys } from '../../hooks/useHotkeys';
 import { useScanner } from '../../hooks/useScanner';
 import { errorMessage } from '../../lib/errorMessages';
 import { PAYMENT_LABEL, formatBRL, nowIso, pieces } from '../../lib/format';
+import { refundText } from '../vendas/refundText';
 import { SCAN_FIELD_ATTR } from '../../lib/scanGuard';
 import { CartList } from './CartList';
 import { CustomAmountModal } from './CustomAmountModal';
@@ -66,6 +67,7 @@ export function SaleScreen({ tiers }: { tiers: PriceTier[] }) {
   const [notice, setNotice] = useState<Notice | null>(null);
   const [flash, setFlash] = useState<{ lineId: string; key: number } | null>(null);
   const [lastSale, setLastSale] = useState<LastSale | null>(null);
+  const [lastPayments, setLastPayments] = useState<readonly DraftPayment[]>([]);
   const [canUndo, setCanUndo] = useState(false);
   const [busy, setBusy] = useState(false);
   const [saveError, setSaveError] = useState(false);
@@ -190,6 +192,7 @@ export function SaleScreen({ tiers }: { tiers: PriceTier[] }) {
       setNotice(null);
       beep.saleDone();
       setLastSale({ saleId: sale.id, label: formatSaleNumber(sale), changeCents, paidWithCash });
+      setLastPayments(finalCart.payments);
       setCanUndo(true);
       clearTimeout(timers.current.undo);
       clearTimeout(timers.current.lastSale);
@@ -213,7 +216,8 @@ export function SaleScreen({ tiers }: { tiers: PriceTier[] }) {
       await undo(lastSale.saleId, nowIso());
       toast.show({
         kind: 'info',
-        message: `Venda ${lastSale.label} desfeita. As peças voltaram para a tela.`,
+        message: `Venda ${lastSale.label} desfeita. As peças voltaram para a tela. ${refundText(lastPayments)}`,
+        durationMs: 10_000,
       });
       setLastSale(null);
       setCanUndo(false);

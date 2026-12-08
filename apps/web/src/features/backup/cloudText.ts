@@ -1,7 +1,7 @@
 import type { ISODateTime } from '@caixa/domain/types';
 import { BACKUP_REMINDER_DAYS } from '../../db/repo/backupRepo';
 import type { SyncInfo } from '../../hooks/useSync';
-import { formatDateTime } from '../../lib/format';
+import { formatDateTime, records } from '../../lib/format';
 
 const REMINDER_MS = BACKUP_REMINDER_DAYS * 24 * 60 * 60 * 1000;
 
@@ -29,7 +29,7 @@ export function cloudText(info: SyncInfo, nowMs: number): { safe: boolean; text:
   if (waiting > 0) {
     return {
       safe: false,
-      text: `${waiting === 1 ? 'Falta enviar 1 registro' : `Faltam enviar ${waiting} registros`}. O resto está guardado na nuvem (${last(info.lastSyncAt)}).`,
+      text: `${waiting === 1 ? 'Falta' : 'Faltam'} enviar ${records(waiting)}. O resto está guardado na nuvem (${last(info.lastSyncAt)}).`,
     };
   }
   return {

@@ -42,7 +42,13 @@ test('opens and sells with no internet; closing waits for the internet to come b
   // Open the day with no internet (it is sent later).
   await page.getByRole('link', { name: 'Abrir caixa' }).click();
   await page.getByLabel('Seu nome').fill('Maria');
+  // The drawer must be counted, and without the server only a person can check the date.
+  await page.getByRole('button', { name: 'Abrir caixa' }).click();
+  await expect(page.getByText(/Se não tiver nada, digite 0\.$/)).toBeVisible();
   await page.getByLabel(/fundo de troco/).fill('50');
+  await page.getByRole('button', { name: 'Abrir caixa' }).click();
+  await expect(page.getByText(/Confira a data e marque a caixinha/)).toBeVisible();
+  await page.getByLabel(/^Hoje é mesmo/).check();
   await page.getByRole('button', { name: 'Abrir caixa' }).click();
   await expect(page.getByPlaceholder('Leia a etiqueta ou digite o código')).toBeFocused({
     timeout: 15_000,
@@ -134,7 +140,7 @@ test('closing the window with records to send asks first; the storage answer is 
   const dialog = await question;
   expect(dialog.type()).toBe('beforeunload');
   await dialog.dismiss();
-  await expect(page.getByText(/Falta enviar 1 registro\. Espere aparecer/)).toBeVisible();
+  await expect(page.getByText(/Falta enviar 1 venda ou anotação\. Espere aparecer/)).toBeVisible();
 
   // Sent: the window closes without a question.
   await context.setOffline(false);

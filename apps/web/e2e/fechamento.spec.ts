@@ -10,6 +10,7 @@ import {
   openRegister,
   pair,
   quickSale,
+  scan,
   waitForSync,
 } from './helpers';
 
@@ -180,7 +181,9 @@ test('a computer is offline at closing: closed anyway on purpose, and its sale a
   await a.getByRole('link', { name: 'Fechar o dia' }).click();
   const status = a.getByTestId('terminal-status');
   await expect(status).toContainText('Caixa 1 (A): em dia', { timeout: 30_000 });
-  await expect(status).toContainText('Caixa 2 (B): 1 registro para enviar', { timeout: 30_000 });
+  await expect(status).toContainText('Caixa 2 (B): 1 venda ou anotação para enviar', {
+    timeout: 30_000,
+  });
   const go = a.getByRole('button', { name: 'Continuar' });
   await expect(go).toBeDisabled();
   await a.getByLabel(/Fechar mesmo assim/).check();
@@ -236,4 +239,109 @@ test('a computer is offline at closing: closed anyway on purpose, and its sale a
 
   await contextA.close();
   await contextB.close();
+});
+
+test('a sale that arrives during the check stops the closing; what was typed is not lost by accident', async ({
+  browser,
+}) => {
+  test.setTimeout(180_000);
+  const contextA = await browser.newContext();
+  const a = await contextA.newPage();
+  await pair(a, 'Caixa 1');
+  await openRegister(a, 'Maria', '50');
+  await waitForSync(a);
+  const contextB = await browser.newContext();
+  const b = await contextB.newPage();
+  await pair(b, 'Caixa 2');
+  await joinRegister(b, 'João');
+  await waitForSync(b);
+
+  await closingToReview(a, { cash: '50', terminals: ['Caixa 1 (A)', 'Caixa 2 (B)'] });
+  await expect(a.getByTestId('cash-difference')).toContainText('confere!');
+  await expect(a.getByRole('region', { name: 'Dinheiro na gaveta' })).toContainText(
+    brl('Fundo de troco R$ 50,00 \\+ vendas em dinheiro R$ 0,00'),
+  );
+
+  // Computer 2 did not stop selling. The totals on computer 1's screen are now old.
+  await quickSale(b, ['BZ002'], 'Dinheiro', '10');
+  await waitForSync(b);
+  await a.getByRole('button', { name: 'Fechar o dia' }).click();
+  await a
+    .getByRole('dialog', { name: 'Fechar o dia?' })
+    .getByRole('button', { name: 'Fechar o dia' })
+    .click();
+  await expect(a.getByText(/Entrou uma venda ou anotação enquanto você conferia/)).toBeVisible();
+  await expect(a.getByTestId('cash-difference')).toContainText(brl('Dinheiro: faltou R$ 10,00'));
+
+  // A click on the menu asks before throwing away what was typed.
+  await a.getByRole('link', { name: 'Vendas', exact: true }).click();
+  const leave = a.getByRole('dialog', { name: 'Sair do fechamento?' });
+  await leave.getByRole('button', { name: 'Continuar o fechamento' }).click();
+  await expect(a.getByTestId('cash-difference')).toBeVisible();
+
+  // Going back step by step and changing the count is a recount too.
+  await a.getByRole('button', { name: 'Voltar' }).click();
+  await a.getByRole('button', { name: 'Voltar' }).click();
+  await a.getByLabel(/Quanto dinheiro tem na gaveta agora/).fill('60');
+  await a.keyboard.press('Enter');
+  await expect(a.getByLabel('Total de cartão na maquininha', { exact: true })).toBeFocused();
+  await a.keyboard.press('Enter');
+  await expect(a.getByTestId('cash-difference')).toContainText('confere!');
+
+  // Computer 2 has a customer at the moment the day is closed.
+  await scan(b, 'BZ004');
+  await confirmClosing(a);
+  await expect(a.getByRole('main')).toContainText('O dinheiro foi contado de novo 1 vez');
+  await expect(b.getByTestId('sale-kept')).toContainText(brl('R$ 20,00'), { timeout: 30_000 });
+  await b.getByRole('button', { name: 'Terminar esta venda' }).click();
+  await expect(b.getByText('1 peça', { exact: true })).toBeVisible();
+  await b.keyboard.press('F4');
+  const payment = b.getByRole('dialog', { name: 'Pagamento' });
+  await payment.getByRole('button', { name: /^Pix/ }).click();
+  await payment.getByRole('button', { name: /FINALIZAR/ }).click();
+  await expect(b.getByText('Venda B-2 registrada')).toBeVisible();
+
+  // After the closing only the late sale can be cancelled, not the ones already counted.
+  await b.getByRole('link', { name: 'Vendas', exact: true }).click();
+  await b.getByRole('button', { name: 'Ver venda B-2' }).click();
+  const late = b.getByRole('dialog', { name: /^Venda B-2/ });
+  await expect(late.getByRole('button', { name: 'Cancelar venda' })).toBeVisible();
+  await late.getByRole('button', { name: 'Fechar' }).click();
+  await b.getByRole('button', { name: 'Ver venda B-1' }).click();
+  const counted = b.getByRole('dialog', { name: /^Venda B-1/ });
+  await expect(counted.getByText(/Este dia já foi fechado/)).toBeVisible();
+  await expect(counted.getByRole('button', { name: 'Cancelar venda' })).toHaveCount(0);
+
+  await contextA.close();
+  await contextB.close();
+});
+
+test('a computer without contact since before the opening: the closing asks whether it was used', async ({
+  browser,
+  page,
+}) => {
+  // Computer 2 was linked, then switched off before the day started.
+  await pair(page, 'Caixa 1');
+  const contextB = await browser.newContext();
+  const b = await contextB.newPage();
+  await pair(b, 'Caixa 2');
+  await contextB.close();
+  await page.waitForTimeout(1500);
+
+  await openRegister(page, 'Maria', '0');
+  await waitForSync(page);
+  await page.getByRole('link', { name: 'Fechar o dia' }).click();
+  await expect(page.getByTestId('absent-terminals')).toContainText('Caixa 2 não fez contato', {
+    timeout: 30_000,
+  });
+  const go = page.getByRole('button', { name: 'Continuar' });
+  await expect(go).toBeDisabled();
+  await page.getByLabel('Ninguém vendeu em Caixa 2 hoje.').check();
+  await go.click();
+  await page.getByLabel(/Quanto dinheiro tem na gaveta agora/).fill('0');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('cash-difference')).toContainText('confere!');
+  await confirmClosing(page);
+  await expect(page.getByText('Fechado com computador pendente.')).toHaveCount(0);
 });

@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { useToast } from '../components/toastContext';
+import { records } from '../lib/format';
 import { isLeavingOnPurpose } from '../lib/leaving';
 
 /**
@@ -19,8 +20,8 @@ export function useLeaveWarning(pending: number): void {
         toast.show({
           kind: 'warn',
           message: `${
-            pending === 1 ? 'Falta enviar 1 registro' : `Faltam enviar ${pending} registros`
-          }. Espere aparecer “✓ Sincronizado” antes de fechar. Sem internet, pode fechar: fica guardado aqui e vai quando o caixa abrir de novo.`,
+            pending === 1 ? 'Falta' : 'Faltam'
+          } enviar ${records(pending)}. Espere aparecer “✓ Sincronizado” antes de fechar. Sem internet, pode fechar: fica guardado aqui e vai quando o caixa abrir de novo.`,
           durationMs: 12_000,
         });
       }, 300);

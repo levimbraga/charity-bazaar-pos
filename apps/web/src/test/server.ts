@@ -5,6 +5,7 @@ import { createApp } from '@caixa/api/app';
 import type { Env } from '@caixa/api/env';
 import { createSqliteD1, type SqliteD1 } from '@caixa/api/testing/sqliteD1';
 import { T0 } from '@caixa/domain/test/factories';
+import type { SaleBundle } from '@caixa/domain/sync';
 import type { FetchLike } from '../sync/api';
 
 export const ADMIN_PASSWORD = 'senha-de-teste-123';
@@ -22,6 +23,8 @@ export interface TestServer {
     path: string,
     options?: { body?: unknown; token?: string; admin?: boolean },
   ): Promise<{ status: number; body: T }>;
+  /** Every sale of a day as the panel reads it, page by page. */
+  salesOf(dayId: string): Promise<SaleBundle[]>;
   /** A fresh pairing code, created as the administrator. */
   pairingCode(): Promise<string>;
   /**
@@ -82,6 +85,21 @@ export async function startTestServer(): Promise<TestServer> {
       const response = await app.fetch(new Request(`https://caixa.test${path}`, init), env);
       const text = await response.text();
       return { status: response.status, body: (text === '' ? null : JSON.parse(text)) as T };
+    },
+    async salesOf(dayId) {
+      const sales: SaleBundle[] = [];
+      for (let query = ''; ;) {
+        const page = await server.call<{ sales: SaleBundle[]; hasMore: boolean }>(
+          'GET',
+          `/api/admin/days/${dayId}/sales${query}`,
+          { admin: true },
+        );
+        if (page.status !== 200) throw new Error(`sales failed: ${page.status}`);
+        sales.push(...page.body.sales);
+        const last = sales.at(-1)?.sale;
+        if (!page.body.hasMore || !last) return sales;
+        query = `?afterAt=${last.createdAt}&afterId=${last.id}`;
+      }
     },
     browser(options = {}) {
       // Its own entry, as another device would have: made at the first request.

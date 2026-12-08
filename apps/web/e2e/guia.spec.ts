@@ -6,7 +6,7 @@ test('the operator guide prints on a single A4 page', async ({ page }) => {
   // The guide opens even on a computer that was not linked yet: it is what explains how.
   await page.goto('/guia');
   await expect(page.getByRole('heading', { name: 'Guia do operador', level: 1 })).toBeVisible();
-  await expect(page.getByRole('heading', { name: '7. Fazer o backup' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '8. Fechar o dia' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Imprimir o guia' })).toBeVisible();
 
   const pdf = await page.pdf({ preferCSSPageSize: true });

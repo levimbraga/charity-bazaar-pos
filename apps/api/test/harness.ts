@@ -13,6 +13,8 @@ export const ADMIN_PASSWORD = 'senha-de-teste-123';
 
 export interface CallOptions {
   body?: unknown;
+  /** A body sent in pieces, without Content-Length. */
+  stream?: ReadableStream<Uint8Array>;
   token?: string;
   cookie?: string;
   headers?: Record<string, string>;
@@ -67,6 +69,7 @@ export function makeApi(db: D1Like): Api {
         headers.set('Content-Type', 'application/json');
         init.body = typeof options.body === 'string' ? options.body : JSON.stringify(options.body);
       }
+      if (options.stream) Object.assign(init, { body: options.stream, duplex: 'half' });
       const env: Env = { DB: db, ENVIRONMENT: 'local', ALLOW_TEST_RESET: '1', ...options.env };
       const response = await app.fetch(new Request(`https://caixa.test${path}`, init), env);
       const text = await response.text();

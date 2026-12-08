@@ -22,10 +22,12 @@ describe('where the data is', () => {
   });
 
   it('partly here while something waits to be sent', () => {
-    expect(cloudText(info({ pending: 1 }), now).text).toMatch(/^Falta enviar 1 registro\./);
+    expect(cloudText(info({ pending: 1 }), now).text).toMatch(
+      /^Falta enviar 1 venda ou anotação\./,
+    );
     expect(cloudText(info({ pending: 3 }), now)).toMatchObject({
       safe: false,
-      text: expect.stringMatching(/^Faltam enviar 3 registros\./) as string,
+      text: expect.stringMatching(/^Faltam enviar 3 vendas ou anotações\./) as string,
     });
   });
 

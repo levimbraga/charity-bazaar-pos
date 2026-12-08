@@ -25,6 +25,7 @@ describe('what the header says about sending', () => {
     expect(syncSummary(status('offline'), waiting, false, NOW)).toEqual({
       tone: 'offline',
       text: '● Funcionando sem internet · 3 a enviar',
+      compact: '● Sem internet · 3 a enviar',
     });
   });
 
@@ -32,14 +33,18 @@ describe('what the header says about sending', () => {
     const waiting = info({ pending: 3, pendingSince: ago(5) });
     const expected = { tone: 'late', text: '⚠ 3 a enviar', since: ' há 5 min' };
     expect(syncSummary(status(), waiting, true, NOW)).toEqual(expected);
-    expect(syncSummary(status('offline'), waiting, false, NOW)).toEqual(expected);
+    expect(syncSummary(status('offline'), waiting, false, NOW)).toEqual({
+      ...expected,
+      text: '⚠ Sem internet · 3 a enviar',
+      compact: '⚠ 3 a enviar',
+    });
     expect(syncSummary(status('error'), waiting, true, NOW)).toEqual(expected);
   });
 
-  it('a computer switched off in the panel also says how much it keeps', () => {
+  it('a computer removed in the panel also says how much it keeps', () => {
     const blocked = info({ pending: 2, pendingSince: ago(60), blocked: 'terminal_revoked' });
     expect(syncSummary(status('blocked'), blocked, true, NOW).text).toBe(
-      '⚠ Desligado do bazar · 2 a enviar',
+      '⚠ Retirado do bazar · 2 a enviar',
     );
   });
 

@@ -176,6 +176,16 @@
   margin: 0;
 }
 
+/* The operator guide is one sheet next to each register: narrower margins keep the letters readable. */
+@page guide {
+  size: A4;
+  margin: 10mm;
+}
+
+.guide {
+  page: guide;
+}
+
 /* The monthly report of the panel has many columns: it prints lying down. */
 @page report {
   size: A4 landscape;

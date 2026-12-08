@@ -1,4 +1,4 @@
-import { NavLink, Outlet } from 'react-router';
+import { NavLink, Outlet, useLocation } from 'react-router';
 import { useAdminSession } from './sessionContext';
 
 interface NavItem {
@@ -33,6 +33,9 @@ const itemClass = ({ isActive }: { isActive: boolean }) =>
  */
 export function AdminLayout() {
   const { signOut } = useAdminSession();
+  const { pathname } = useLocation();
+  // On a phone the other sections are reached through "Mais", so that is where the person is.
+  const underMore = NAV.some((item) => item.secondary && pathname.startsWith(item.to));
   return (
     <div className="flex min-h-screen flex-col">
       <header className="no-print bg-primary text-white">
@@ -57,7 +60,12 @@ export function AdminLayout() {
                 {item.label}
               </NavLink>
             ))}
-            <NavLink to="/mais" className={(state) => `inline-flex md:hidden ${itemClass(state)}`}>
+            <NavLink
+              to="/mais"
+              className={({ isActive }) =>
+                `inline-flex md:hidden ${itemClass({ isActive: isActive || underMore })}`
+              }
+            >
               Mais
             </NavLink>
           </nav>

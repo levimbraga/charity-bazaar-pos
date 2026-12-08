@@ -135,7 +135,8 @@ export function terminalFromRow(row: TerminalRow): Terminal {
   };
 }
 
-export function statusFromRow(row: TerminalRow): TerminalStatus {
+/** `since`: when the day in question reached the server, or null when there is no day in question. */
+export function statusFromRow(row: TerminalRow, since: string | null = null): TerminalStatus {
   return {
     terminalId: row.id,
     name: row.name,
@@ -143,6 +144,8 @@ export function statusFromRow(row: TerminalRow): TerminalStatus {
     lastSeenAt: row.last_seen_at,
     pendingCount: row.pending_count,
     leftAt: row.left_at,
+    active: row.active === 1,
+    absent: since !== null && (row.last_seen_at === null || row.last_seen_at < since),
   };
 }
 

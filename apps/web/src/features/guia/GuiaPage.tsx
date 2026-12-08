@@ -40,7 +40,7 @@ function BlockView({ block }: { block: Block }) {
       return (
         <ol className="list-decimal space-y-0.5 pl-6">
           {block.items.map((item, index) => (
-            <li key={index}>
+            <li key={index} className="break-inside-avoid">
               <Text inline={item} />
             </li>
           ))}
@@ -50,7 +50,7 @@ function BlockView({ block }: { block: Block }) {
       return (
         <ul className="mt-1 list-disc space-y-0.5 pl-6">
           {block.items.map((item, index) => (
-            <li key={index}>
+            <li key={index} className="break-inside-avoid">
               <Text inline={item} />
             </li>
           ))}
@@ -79,10 +79,10 @@ export default function GuiaPage() {
           </Button>
         </div>
       </div>
-      <div className="mt-3 columns-2 gap-8 text-lg print:gap-[8mm] print:text-[10.5pt] print:leading-snug">
+      <div className="mt-3 columns-2 gap-8 text-lg print:gap-[8mm] print:text-[10pt] print:leading-snug">
         {sections.map((section, index) => (
-          <section key={index} className="mb-4 break-inside-avoid print:mb-[4mm]">
-            <h2 className="mb-1 border-b-2 border-slate-400 text-xl font-bold print:text-[12.5pt]">
+          <section key={index} className="mb-4 break-inside-avoid print:mb-[3mm]">
+            <h2 className="mb-1 break-after-avoid border-b-2 border-slate-400 text-xl font-bold print:text-[12.5pt]">
               {section.heading && <Text inline={section.heading} />}
             </h2>
             {section.blocks.map((block, blockIndex) => (

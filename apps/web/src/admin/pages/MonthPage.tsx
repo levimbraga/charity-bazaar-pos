@@ -16,7 +16,7 @@ import { formatBRL, formatDateTime, nowIso } from '../../lib/format';
 import { adminApi } from '../adminApi';
 import { changeText, differenceText } from '../adminText';
 import { MonthSwitcher } from '../parts';
-import { Figure, PageTitle, QueryView } from '../ui';
+import { Figure, Notice, PageTitle, QueryView } from '../ui';
 import { useAdminData } from '../useAdminData';
 
 const numeric = (column: ReportColumn) =>
@@ -229,6 +229,7 @@ export default function MonthPage() {
       <QueryView query={query}>
         {({ report, serverTime }) => {
           const best = report.bestDay;
+          const openDays = report.rows.filter((row) => !row.closed);
           return (
             <>
               <h2 className="mb-1 hidden text-xl font-bold print:block">{report.title}</h2>
@@ -263,6 +264,20 @@ export default function MonthPage() {
                   detail={changeText(report.changeFromPreviousPct)}
                 />
               </div>
+              {openDays.length > 0 && (
+                <div className="no-print mb-3">
+                  <Notice>
+                    <p data-testid="month-open-days">
+                      <strong>
+                        {openDays.length === 1
+                          ? `O dia ${openDays[0]?.date ?? ''} ainda não foi fechado.`
+                          : `${openDays.length} dias ainda não foram fechados: ${openDays.map((row) => row.date.slice(0, 5)).join(', ')}.`}
+                      </strong>{' '}
+                      Feche antes de mandar o relatório: os valores ainda podem mudar.
+                    </p>
+                  </Notice>
+                </div>
+              )}
               <ExportButtons report={report} serverTime={serverTime} />
               {report.rows.length === 0 ? (
                 <p className="rounded-lg border border-line bg-white px-4 py-6 text-center text-lg text-slate-700">
@@ -274,10 +289,6 @@ export default function MonthPage() {
                   <MonthCards report={report} />
                 </>
               )}
-              <p className="no-print mt-2 text-sm text-muted">
-                O formato do relatório é provisório: as colunas podem ser ajustadas para ficar igual
-                à planilha que a diretoria já usa.
-              </p>
             </>
           );
         }}

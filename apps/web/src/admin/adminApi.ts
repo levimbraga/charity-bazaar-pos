@@ -3,8 +3,10 @@
 import type {
   AdminTerminal,
   BackupIndexResponse,
-  DayDetailResponse,
+  DayHeadResponse,
+  MonthPreparing,
   MonthResponse,
+  SalesPageResponse,
   TodayResponse,
 } from '@caixa/api/routes/admin';
 import type { MonthKey } from '@caixa/domain/dates';
@@ -15,14 +17,13 @@ import type {
   TierCreateRequest,
   TierUpdateRequest,
 } from '@caixa/domain/schemas';
-import type { DaySummaryResponse, SharedSettings } from '@caixa/domain/sync';
+import type { DaySummaryResponse, SaleBundle, SharedSettings } from '@caixa/domain/sync';
 import type { CashDayId, ISODateTime, PriceTier } from '@caixa/domain/types';
 import { ApiError, apiRequest } from '../sync/api';
 
 export type {
   AdminTerminal,
   BackupIndexResponse,
-  DayDetailResponse,
   DayWithSummary,
   MonthResponse,
   TodayResponse,
@@ -51,6 +52,36 @@ async function call<T>(
   }
 }
 
+export interface DayDetail extends DayHeadResponse {
+  sales: SaleBundle[];
+}
+
+/** More pages or rounds than this is a server gone wrong, not a busy bazaar. */
+const MAX_ROUNDS = 200;
+
+/** The server answers in small pieces (the free plan gives each request 10 ms); they are put together here. */
+async function fetchDay(dayId: CashDayId): Promise<DayDetail> {
+  const head = await call<DayHeadResponse>('GET', `/days/${dayId}`);
+  const sales: SaleBundle[] = [];
+  let query = '';
+  for (let round = 0; round < MAX_ROUNDS; round += 1) {
+    const page = await call<SalesPageResponse>('GET', `/days/${dayId}/sales${query}`);
+    sales.push(...page.sales);
+    const last = page.sales.at(-1)?.sale;
+    if (!page.hasMore || !last) return { ...head, sales };
+    query = `?afterAt=${encodeURIComponent(last.createdAt)}&afterId=${encodeURIComponent(last.id)}`;
+  }
+  throw new Error('The sales of the day never ended');
+}
+
+async function fetchMonth(month: MonthKey): Promise<MonthResponse> {
+  for (let round = 0; round < MAX_ROUNDS; round += 1) {
+    const answer = await call<MonthResponse | MonthPreparing>('GET', `/month?month=${month}`);
+    if (!('preparing' in answer)) return answer;
+  }
+  throw new Error('The month never got ready');
+}
+
 type ClosingCounts = Pick<
   ClosingRequest,
   'countedCashCents' | 'cardMachineTotals' | 'pixCheckedCents'
@@ -72,8 +103,8 @@ export const adminApi = {
   },
 
   today: () => call<TodayResponse>('GET', '/today'),
-  month: (month: MonthKey) => call<MonthResponse>('GET', `/month?month=${month}`),
-  day: (dayId: CashDayId) => call<DayDetailResponse>('GET', `/days/${dayId}`),
+  month: fetchMonth,
+  day: fetchDay,
 
   tiers: () => call<{ tiers: PriceTier[] }>('GET', '/tiers'),
   createTier: (tier: TierCreateRequest) => call<{ tier: PriceTier }>('POST', '/tiers', tier),

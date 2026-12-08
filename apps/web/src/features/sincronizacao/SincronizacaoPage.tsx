@@ -9,7 +9,7 @@ import { useNow } from '../../hooks/useNow';
 import { useOnline } from '../../hooks/useOnline';
 import { useRegister } from '../../hooks/useRegister';
 import { useSyncInfo, useSyncStatus } from '../../hooks/useSync';
-import { formatDateTime, nowIso } from '../../lib/format';
+import { formatDateTime, nowIso, records } from '../../lib/format';
 import { syncEngine } from '../../sync/engine';
 import { describeOp, describeProblem } from './problemText';
 
@@ -67,7 +67,7 @@ export default function SincronizacaoPage() {
   async function retry(opId: string) {
     await retryProblem(opId, nowIso());
     void syncEngine.request();
-    toast.show({ kind: 'info', message: 'O registro voltou para a fila de envio.' });
+    toast.show({ kind: 'info', message: 'Voltou para a fila de envio.' });
   }
 
   return (
@@ -96,11 +96,7 @@ export default function SincronizacaoPage() {
             </Row>
             <Row label="A enviar">
               <span data-testid="sync-pending">
-                {info.pending === 0
-                  ? 'Nada: está tudo enviado'
-                  : info.pending === 1
-                    ? '1 registro'
-                    : `${info.pending} registros`}
+                {info.pending === 0 ? 'Nada: está tudo enviado' : records(info.pending)}
               </span>
               {info.pending > 0 && (
                 <span className="text-muted">
@@ -142,16 +138,16 @@ export default function SincronizacaoPage() {
 
       {info.blocked && (
         <p className="rounded-lg border-2 border-danger bg-red-50 px-4 py-3 text-lg text-red-950">
-          Este computador foi desligado do bazar no painel. Nada foi apagado: as vendas feitas aqui
+          Este computador foi retirado do bazar no painel. Nada foi apagado: as vendas feitas aqui
           continuam guardadas e serão enviadas assim que ele for ligado de novo com um código novo.
         </p>
       )}
 
       {info.problems.length > 0 && (
         <div className="rounded-lg border-2 border-amber-600 bg-white p-4">
-          <h2 className="text-xl font-bold">Registros que precisam de atenção</h2>
+          <h2 className="text-xl font-bold">Vendas ou anotações que precisam de atenção</h2>
           <p className="text-slate-700">
-            O servidor não aceitou estes registros. Nada foi apagado: eles continuam guardados neste
+            O servidor não aceitou o que está nesta lista. Nada foi apagado: continua guardado neste
             computador. Avise a responsável.
           </p>
           <ul className="mt-2 divide-y divide-line">
@@ -169,7 +165,9 @@ export default function SincronizacaoPage() {
                     <span className="text-muted">({formatDateTime(problem.at)})</span>
                   </p>
                   {problem.detail && (
-                    <p className="text-sm break-words text-muted">Detalhe: {problem.detail}</p>
+                    <p className="text-sm break-words text-muted">
+                      Detalhe técnico, para quem instalou o sistema: {problem.detail}
+                    </p>
                   )}
                 </div>
                 <Button onClick={() => void retry(problem.opId)}>Tentar enviar de novo</Button>

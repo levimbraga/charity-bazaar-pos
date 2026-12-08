@@ -36,7 +36,13 @@ const text = (min: number, max: number) =>
   v.pipe(v.string(), v.trim(), v.minLength(min), v.maxLength(max));
 
 export const IdSchema = v.pipe(v.string(), v.regex(/^[A-Za-z0-9-]{8,64}$/));
-export const IsoSchema = v.pipe(v.string(), v.maxLength(30), v.isoTimestamp());
+/** The app always sends `toISOString()`; a text that is not an instant would break every screen that shows it. */
+export const IsoSchema = v.pipe(
+  v.string(),
+  v.maxLength(30),
+  v.isoTimestamp(),
+  v.check((value: string) => Number.isFinite(Date.parse(value)), 'not an instant'),
+);
 export const CashDayIdSchema = v.pipe(
   v.string(),
   v.check((value: string) => isCashDayId(value), 'not a cash day id'),
@@ -126,13 +132,16 @@ export const SyncOpSchema = v.variant('type', [
   }),
 ]);
 
+/** Largest number of waiting operations a terminal may report. */
+export const PENDING_MAX = 1_000_000;
+
 /**
  * The envelope of a push. Each operation is validated on its own afterwards
  * (SyncOpSchema), so one bad operation is rejected without stopping the others.
  */
 export const PushEnvelopeSchema = v.object({
   ops: v.pipe(v.array(v.unknown()), v.maxLength(PUSH_MAX_OPS)),
-  pending: int(0, 1_000_000),
+  pending: int(0, PENDING_MAX),
   clientTime: IsoSchema,
 });
 
@@ -164,7 +173,11 @@ export const TierUpdateSchema = v.object({
 
 export const TerminalUpdateSchema = v.object({
   name: v.optional(text(TERMINAL_NAME_MIN, TERMINAL_NAME_MAX)),
-  active: v.optional(v.boolean()),
+  /**
+   * One way only: a computer that was removed never gets its old access back
+   * (it may be in somebody else's hands). If it comes back, it is paired again.
+   */
+  active: v.optional(v.literal(false)),
 });
 
 const CardMachineSchema = v.object({
@@ -181,6 +194,18 @@ export const ClosingSchema = v.object({
   recounts: int(0, 99),
   /** Close even though some terminal still has operations to send. */
   force: v.boolean(),
+  /**
+   * The totals the person was looking at when they confirmed. If something
+   * arrived meanwhile the server refuses (`totals_changed`), because a closed
+   * day never reopens.
+   */
+  seen: v.optional(
+    v.object({
+      grossCents: int(0, Number.MAX_SAFE_INTEGER),
+      expectedCashCents: int(-Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER),
+      salesCount: int(0, 1_000_000),
+    }),
+  ),
 });
 
 export const TAG_CONTACT_MAX = 60;

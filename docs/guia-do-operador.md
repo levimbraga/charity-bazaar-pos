@@ -1,23 +1,25 @@
 # Guia do operador
 
-Caixa do Bazar — Casa Transitória. Deixe esta folha ao lado do caixa.
+Caixa do Bazar — Casa Transitória. Deixe esta folha ao lado de cada caixa.
 
-## 1. Abrir o caixa
+## Atenção
+
+- **Nunca limpe os dados do navegador deste computador.** As vendas que ainda não foram enviadas se perdem.
+
+## 1. Começar o dia
 
 1. Abra o **Caixa do Bazar** (ícone na área de trabalho).
-2. Toque em **Abrir caixa**.
-3. Escreva seu nome e quanto dinheiro de troco há na gaveta.
-4. Toque em **Abrir caixa**.
+2. No **primeiro** computador: toque em **Abrir caixa**, confira a data, escreva seu nome e quanto dinheiro há na gaveta (se não tiver nada, digite 0).
+3. Nos **outros** computadores: toque em **Entrar no caixa** e escreva só o seu nome.
 
 ## 2. Vender
 
 1. Leia a etiqueta de cada peça com o leitor. A peça aparece na lista.
-2. Confira o **TOTAL** com o cliente.
-3. Toque em **PAGAR** (ou aperte F4).
-4. Escolha **Dinheiro**, **Débito**, **Crédito** ou **Pix**.
-5. Dinheiro: digite quanto o cliente entregou. A tela mostra o **TROCO**.
-6. Cartão ou Pix: cobre na maquininha antes de continuar.
-7. Toque em **FINALIZAR**.
+2. Confira o **TOTAL** com o cliente e toque em **PAGAR** (ou F4).
+3. Escolha **Dinheiro**, **Débito**, **Crédito** ou **Pix**.
+4. Dinheiro: digite quanto o cliente entregou. A tela mostra o **TROCO**.
+5. Cartão ou Pix: cobre na maquininha antes de continuar.
+6. Toque em **FINALIZAR**.
 
 ## 3. A etiqueta não lê
 
@@ -28,35 +30,43 @@ Caixa do Bazar — Casa Transitória. Deixe esta folha ao lado do caixa.
 
 1. Toque em **PAGAR** e depois em **Dividir pagamento**.
 2. Toque em **Pix**, digite o valor do Pix e toque em **Adicionar Pix**.
-3. Toque em **Dinheiro** e digite quanto o cliente entregou.
-4. Confira o troco e toque em **FINALIZAR**.
+3. Toque em **Dinheiro**, digite quanto o cliente entregou e toque em **FINALIZAR**.
 
 ## 5. Errei a venda
 
 1. Acabou de finalizar? Toque em **Desfazer** (aparece por 10 segundos).
-2. Passou o tempo? Abra **Vendas**, toque na venda e em **Cancelar venda**.
-3. Faça a venda de novo, do jeito certo.
+2. Passou o tempo? Abra **Vendas**, toque na venda e em **Cancelar venda** (vale para qualquer computador).
+3. Devolva ao cliente o que a tela mostrar e faça a venda de novo, do jeito certo.
 
-- A venda cancelada não some: fica marcada como cancelada e não entra na soma.
+## 6. Trocar operador
 
-## 6. Fechar o caixa
+1. Outra pessoa vai atender? Toque em **Trocar**, no alto da tela.
+2. Escreva o nome de quem chegou. O caixa continua aberto.
 
-1. Termine a venda que estiver na tela.
-2. Toque em **Fechar caixa**.
+## 7. Movimentar gaveta
+
+1. Vai tirar ou pôr dinheiro sem ser venda? Toque em **Movimentar gaveta** (F9).
+2. Escolha **Retirar dinheiro** ou **Colocar dinheiro**, digite o valor e o motivo.
+3. Toque em **Anotar**, confira e toque em **Confirmar**.
+
+## 8. Fechar o dia
+
+Uma pessoa fecha por todos os computadores. Precisa de internet.
+
+1. Avise os outros caixas: terminem a venda da tela, parem de vender e deixem o computador ligado.
+2. Toque em **Fechar o dia** e espere todos ficarem **em dia**.
 3. Conte todo o dinheiro da gaveta, com o troco do início, e digite o valor.
-4. A tela mostra se confere, se sobrou ou se faltou.
-5. Toque em **Fechar caixa** e confirme.
-
-## 7. Fazer o backup
-
-1. Depois de fechar, toque em **Fazer backup agora**.
-2. O arquivo vai para a pasta **Downloads**. Copie para o pen drive do bazar.
-
-- Faça o backup todo dia de bazar. Os dados ficam só neste computador.
+4. Digite o total de cartão de cada maquininha e, se alguém conferiu, o total do Pix.
+5. Veja se confere, sobrou ou faltou. Se precisar, toque em **Contar o dinheiro de novo**.
+6. Toque em **Fechar o dia** e confirme.
 
 ## Se algo der errado
 
-- A tela travou ou fechou? Abra de novo: a venda que estava na tela volta sozinha.
-- Sem internet? O caixa funciona do mesmo jeito.
-- Leu a etiqueta errada? Toque no **−** ou no **✕** vermelho ao lado da peça.
-- Dúvida? Toque no **?** no alto da tela.
+- **Sem internet?** Continue vendendo: as vendas são enviadas sozinhas depois. Veja se o cabo ou o Wi-Fi está ligado.
+- **Aviso amarelo "a enviar"?** Há vendas só neste computador. Veja a internet e avise a responsável.
+- **O navegador perguntou se quer sair?** Cancele e espere **✓ Sincronizado**. Sem internet, pode fechar: as vendas ficam guardadas.
+- **Fecharam o dia com uma venda na sua tela?** Toque em **Terminar esta venda**: ela não se perde.
+- **A tela travou ou fechou?** Abra de novo: a venda que estava na tela volta sozinha.
+- **Leu a etiqueta errada?** Toque no **−** ou no **✕** vermelho ao lado da peça.
+- **Preço, relatório do mês ou computador novo?** É no painel da responsável.
+- **Dúvida?** Toque no **?** no alto da tela.

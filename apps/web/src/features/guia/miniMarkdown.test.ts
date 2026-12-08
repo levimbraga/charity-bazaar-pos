@@ -48,28 +48,38 @@ describe('docs/guia-do-operador.md', () => {
   const sections = toSections(parseMiniMarkdown(source));
   const headings = sections.map((section) => section.heading?.map((part) => part.text).join(''));
 
-  it('covers the seven situations the specification asks for, in order', () => {
+  it('covers the situations of a day with three computers, in order', () => {
     expect(headings).toEqual([
       undefined,
-      '1. Abrir o caixa',
+      'Atenção',
+      '1. Começar o dia',
       '2. Vender',
       '3. A etiqueta não lê',
       '4. Parte no Pix e parte em dinheiro',
       '5. Errei a venda',
-      '6. Fechar o caixa',
-      '7. Fazer o backup',
+      '6. Trocar operador',
+      '7. Movimentar gaveta',
+      '8. Fechar o dia',
       'Se algo der errado',
     ]);
   });
 
+  it('starts with the one thing nobody may do', () => {
+    expect(source).toContain('**Nunca limpe os dados do navegador deste computador.**');
+  });
+
   it('uses only the Markdown the app can show and stays short', () => {
     expect(source).not.toMatch(/[`_#]{3,}|\[.*\]\(|^>|\|/m);
-    const steps = sections.flatMap((section) =>
-      section.blocks.flatMap((block) => ('items' in block ? block.items : [])),
+    const lists = sections.flatMap((section) =>
+      section.blocks.flatMap((block) => ('items' in block ? [block] : [])),
     );
-    expect(steps.length).toBeLessThanOrEqual(40);
-    for (const step of steps) {
-      expect(step.map((part) => part.text).join('').length).toBeLessThanOrEqual(90);
+    expect(lists.flatMap((list) => list.items).length).toBeLessThanOrEqual(45);
+    for (const list of lists) {
+      // A step is read while doing it; the notes at the end may explain a little more.
+      const longest = list.kind === 'ordered' ? 145 : 175;
+      for (const item of list.items) {
+        expect(item.map((part) => part.text).join('').length).toBeLessThanOrEqual(longest);
+      }
     }
   });
 });

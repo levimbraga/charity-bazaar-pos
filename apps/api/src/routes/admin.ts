@@ -31,15 +31,13 @@ import { clientIp, fail, readBody } from '../http';
 import { addressKey, releaseAttempt, takeAttempt } from '../limits';
 import {
   SETTING_KEYS,
-  bundlesFrom,
   configFrom,
   configStatements,
   daySummaries,
   daysFrom,
   openingsStatement,
   participantsStatement,
-  recordStatements,
-  recordsFrom,
+  salesPage,
   setSettingStatement,
   statusesFrom,
   type SettingRow,
@@ -52,6 +50,7 @@ import {
   terminalFromRow,
   tierFromRow,
   type DayRow,
+  type MovementRow,
   type OpeningRow,
   type TerminalRow,
   type TierRow,
@@ -59,6 +58,9 @@ import {
 import { PAIRING_CODE_MS, pairingCodeHash } from './pair';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+/** Each request has 10 ms of CPU on the free plan: big answers come in pieces. */
+const SALES_PER_PAGE = 100;
+const SUMMARIES_PER_REQUEST = 1;
 /** The current password must have been typed this recently to set a new one. */
 const PASSWORD_CHANGE_MS = 60 * 1000;
 const later = (now: string, ms: number): string => new Date(Date.parse(now) + ms).toISOString();
@@ -74,7 +76,7 @@ export interface TodayResponse {
   today: DayWithSummary | null;
   /** Days before today that were left open. */
   forgotten: DayWithSummary[];
-  terminals: (TerminalStatus & { active: boolean })[];
+  terminals: TerminalStatus[];
 }
 
 export interface MonthResponse {
@@ -83,11 +85,21 @@ export interface MonthResponse {
   days: DayWithSummary[];
 }
 
-export interface DayDetailResponse extends DayWithSummary {
+/** Answer instead of the month while old totals are being computed again: ask once more. */
+export interface MonthPreparing {
+  preparing: number;
+}
+
+/** One day without its sales, which come in pages (GET /days/:id/sales). */
+export interface DayHeadResponse extends DayWithSummary {
   serverTime: ISODateTime;
   terminals: TerminalStatus[];
-  sales: SaleBundle[];
   movements: CashMovement[];
+}
+
+export interface SalesPageResponse {
+  sales: SaleBundle[];
+  hasMore: boolean;
 }
 
 export interface AdminTerminal extends Terminal, TerminalStatus {}
@@ -235,6 +247,8 @@ admin.post('/pairing-codes', async (c) => {
            expires_at = excluded.expires_at, used_at = NULL, used_by_terminal_id = NULL`,
       )
       .bind(await pairingCodeHash(code), now, expiresAt),
+    // Somebody guessing codes must not keep the coordinator from linking a computer.
+    db.prepare("DELETE FROM login_attempts WHERE kind = 'pair'"),
     auditStatement(db, now, 'admin', 'pairing_code.created', { expiresAt }),
   ]);
   return c.json({ code, expiresAt });
@@ -259,10 +273,11 @@ admin.patch('/terminals/:id', async (c) => {
     .first<TerminalRow>();
   if (!row) return fail(c, 404, 'unknown_terminal');
   const name = body.value.name === undefined ? row.name : validateTerminalName(body.value.name);
-  const active = body.value.active ?? row.active === 1;
+  const active = row.active === 1 && body.value.active !== false;
   const [, updated] = await db.batch([
     bumpSeq(db),
-    // Switching a terminal off revokes its token at once: authentication requires active = 1.
+    // Removing a terminal revokes its token at once (authentication requires active = 1)
+    // and for good: nothing sets `active` back to 1.
     db
       .prepare(
         `UPDATE terminals SET name = ?1, active = ?2,
@@ -453,10 +468,7 @@ admin.get('/today', async (c) => {
     todayId,
     today: all.find((entry) => entry.day.id === todayId) ?? null,
     forgotten: all.filter((entry) => entry.day.id < todayId),
-    terminals: rowsOf<TerminalRow>(terminalRows).map((row) => ({
-      ...statusFromRow(row),
-      active: row.active === 1,
-    })),
+    terminals: rowsOf<TerminalRow>(terminalRows).map((row) => statusFromRow(row)),
   };
   return c.json(response);
 });
@@ -470,6 +482,15 @@ admin.get('/month', async (c) => {
   )
     .bind(`${previous}-01`, `${month}-31`)
     .all<DayRow>();
+  // Late records erase a day's stored totals. Many of them at once are computed
+  // again one per request; each one is stored, so the panel only has to insist.
+  const stale = rows.results.filter(
+    (row) => row.closed_at !== null && row.closing_summary === null,
+  );
+  if (stale.length > SUMMARIES_PER_REQUEST) {
+    await daySummaries(c.env.DB, stale.slice(0, SUMMARIES_PER_REQUEST));
+    return c.json({ preparing: stale.length - SUMMARIES_PER_REQUEST } satisfies MonthPreparing);
+  }
   const all = await withSummaries(c, rows.results);
   const inMonth = (entry: DayWithSummary, key: string): boolean =>
     entry.day.id.includes(`-${key}-`);
@@ -489,7 +510,7 @@ admin.get('/month', async (c) => {
   return c.json(response);
 });
 
-/** Everything of one day: the day screen of the panel and one piece of a full backup. */
+/** One day: the day screen of the panel and one piece of a full backup. The sales come apart. */
 admin.get('/days/:id', async (c) => {
   const id = c.req.param('id');
   if (!isCashDayId(id)) return fail(c, 400, 'invalid', { detail: 'day id' });
@@ -500,17 +521,29 @@ admin.get('/days/:id', async (c) => {
   const results = await db.batch([
     openingsStatement(db, ids),
     participantsStatement(db, row),
-    ...recordStatements(db, ids, true),
+    db
+      .prepare('SELECT * FROM cash_movements WHERE cash_day_id = ?1 ORDER BY created_at, id')
+      .bind(id),
   ]);
-  const records = recordsFrom(results, 2);
-  const response: DayDetailResponse = {
+  const response: DayHeadResponse = {
     serverTime: c.get('now'),
     day: dayFromRow(row, rowsOf<OpeningRow>(results[0])),
     summary: (await daySummaries(db, [row])).get(id) as DaySummary,
-    terminals: statusesFrom(results[1]),
-    sales: bundlesFrom(records),
-    movements: records.movements.map(movementFromRow),
+    terminals: statusesFrom(results[1], row),
+    movements: rowsOf<MovementRow>(results[2]).map(movementFromRow),
   };
+  return c.json(response);
+});
+
+/** `afterAt` and `afterId`: the last sale of the page before. */
+admin.get('/days/:id/sales', async (c) => {
+  const id = c.req.param('id');
+  if (!isCashDayId(id)) return fail(c, 400, 'invalid', { detail: 'day id' });
+  const afterId = c.req.query('afterId');
+  const createdAt = c.req.query('afterAt');
+  const after =
+    afterId === undefined || createdAt === undefined ? null : { id: afterId, createdAt };
+  const response: SalesPageResponse = await salesPage(c.env.DB, id, after, SALES_PER_PAGE);
   return c.json(response);
 });
 
@@ -550,7 +583,10 @@ admin.get('/backup', async (c) => {
 
 admin.get('/audit', async (c) => {
   const before = Number(c.req.query('before') ?? String(Number.MAX_SAFE_INTEGER));
-  const limit = Math.min(200, Math.max(1, Number(c.req.query('limit') ?? '100') || 100));
+  const limit = Math.min(
+    200,
+    Math.max(1, Math.trunc(Number(c.req.query('limit') ?? '100')) || 100),
+  );
   if (!Number.isInteger(before)) return fail(c, 400, 'invalid', { detail: 'before' });
   const result = await c.env.DB.prepare(
     'SELECT id, at, actor, action, detail FROM audit_log WHERE id < ?1 ORDER BY id DESC LIMIT ?2',

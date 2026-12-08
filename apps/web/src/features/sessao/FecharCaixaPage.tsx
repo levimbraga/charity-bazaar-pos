@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useBlocker, useNavigate, useParams } from 'react-router';
 import { useCart } from '../../app/cartContext';
 import { Button } from '../../components/Button';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
@@ -13,13 +13,25 @@ import type { DaySummary } from '@caixa/domain/closing';
 import { cashDayIdFor, dayKeyOfCashDay, formatDayKey, isCashDayId } from '@caixa/domain/dates';
 import { MAX_DRAWER_CENTS, parseBRLDetailed } from '@caixa/domain/money';
 import { OPERATOR_NAME_MAX, OPERATOR_NAME_MIN } from '@caixa/domain/sales';
-import type { ServerCashDay, TerminalStatus } from '@caixa/domain/sync';
-import type { CashDayId, ISODateTime } from '@caixa/domain/types';
+import {
+  closeBlockers,
+  terminalReadiness,
+  type ServerCashDay,
+  type TerminalStatus,
+} from '@caixa/domain/sync';
+import type { CashDayId, Cents, ISODateTime } from '@caixa/domain/types';
 import { useDayIntegrity, useDays, useRegister, useTerminals } from '../../hooks/useRegister';
 import { formatBRL, formatTime, nowIso } from '../../lib/format';
 import { ApiError, NetworkError } from '../../sync/api';
 import { syncEngine } from '../../sync/engine';
-import { describeTerminal, joinNames, parseMachines, parseOptionalAmount } from './closingText';
+import {
+  TOTALS_CHANGED,
+  describeTerminal,
+  joinNames,
+  parseMachines,
+  parseOptionalAmount,
+  seenTotals,
+} from './closingText';
 import { ChecksPanel, TerminalsTable } from './DayChecks';
 import { DaySummaryTable } from './DaySummaryTable';
 
@@ -140,6 +152,7 @@ function CloseWizard({ day, defaultName }: { day: ServerCashDay; defaultName: st
   const nameId = useId();
   const notesId = useId();
   const acceptId = useId();
+  const unusedId = useId();
   const knownTerminals = useTerminals();
   const issues = useDayIntegrity(day.id);
 
@@ -147,6 +160,8 @@ function CloseWizard({ day, defaultName }: { day: ServerCashDay; defaultName: st
   const [load, setLoad] = useState<StatusLoad>({ state: 'loading' });
   /** The computers that were behind when the person ticked "fechar mesmo assim". */
   const [acceptedBehind, setAcceptedBehind] = useState<string | null>(null);
+  /** The computers without contact on this day that the person said were not used. */
+  const [confirmedUnused, setConfirmedUnused] = useState<string | null>(null);
 
   const [closedBy, setClosedBy] = useState(defaultName);
   const [nameError, setNameError] = useState<string | null>(null);
@@ -154,6 +169,8 @@ function CloseWizard({ day, defaultName }: { day: ServerCashDay; defaultName: st
   const [countError, setCountError] = useState<string | null>(null);
   const [notCounted, setNotCounted] = useState(false);
   const [recounts, setRecounts] = useState(0);
+  /** The count that was already compared with the expected amount, on the last step. */
+  const [comparedCount, setComparedCount] = useState<{ cents: Cents | null } | null>(null);
 
   const [machines, setMachines] = useState<string[]>(['']);
   const [machineError, setMachineError] = useState<{ index: number; message: string } | null>(null);
@@ -165,6 +182,7 @@ function CloseWizard({ day, defaultName }: { day: ServerCashDay; defaultName: st
   const [formError, setFormError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
+  const closed = useRef(false);
 
   const forgotten = day.id < cashDayIdFor(nowIso());
   const counted = parseBRLDetailed(countedText, MAX_DRAWER_CENTS);
@@ -194,10 +212,26 @@ function CloseWizard({ day, defaultName }: { day: ServerCashDay; defaultName: st
 
   const terminals = load.state === 'ready' ? load.terminals : [];
   const now = load.state === 'ready' ? load.serverTime : nowIso();
-  const behind = terminals.filter((status) => !describeTerminal(status, now).ok);
+  const behind = closeBlockers(terminals, now);
   const behindNames = joinNames(behind.map((status) => status.name));
   const behindKey = behind.map((status) => status.terminalId).join(',');
-  const accepted = behind.length === 0 || acceptedBehind === behindKey;
+  const absent = terminals.filter((status) => terminalReadiness(status, now) === 'absent');
+  const absentNames = joinNames(absent.map((status) => status.name));
+  const absentKey = absent.map((status) => status.terminalId).join(',');
+  const acceptedLate = behind.length > 0 && acceptedBehind === behindKey;
+  const acceptedUnused = absent.length > 0 && confirmedUnused === absentKey;
+  const accepted = (behind.length === 0 || acceptedLate) && (absent.length === 0 || acceptedUnused);
+
+  // What was counted and typed here is lost when the person leaves: ask first.
+  const typed =
+    countedText.trim() !== '' ||
+    pixText.trim() !== '' ||
+    notes.trim() !== '' ||
+    machines.some((text) => text.trim() !== '');
+  const blocker = useBlocker(
+    ({ currentLocation, nextLocation }) =>
+      typed && !closed.current && currentLocation.pathname !== nextLocation.pathname,
+  );
 
   const counts = useCallback(() => {
     const parsedMachines = parseMachines(machines);
@@ -213,7 +247,9 @@ function CloseWizard({ day, defaultName }: { day: ServerCashDay; defaultName: st
     setPreview({ state: 'loading' });
     try {
       await syncEngine.request();
-      const result = await previewDay(day.id, counts());
+      const values = counts();
+      const result = await previewDay(day.id, values);
+      setComparedCount({ cents: values.countedCashCents });
       setPreview({ state: 'ready', summary: result.summary });
       setLoad({ state: 'ready', terminals: result.terminals, serverTime: result.serverTime });
     } catch (error) {
@@ -233,7 +269,14 @@ function CloseWizard({ day, defaultName }: { day: ServerCashDay; defaultName: st
           ? 'O valor máximo é R$ 99.999,99.'
           : 'Conte o dinheiro da gaveta e digite o valor. Se não tiver nada, digite 0.',
     );
-    if (nameOk && countOk) setStep('card');
+    if (!nameOk || !countOk) return;
+    // Another value after the difference was on the screen is a recount, however the person got here.
+    const cents = notCounted || !counted.ok ? null : counted.cents;
+    if (comparedCount && comparedCount.cents !== cents) {
+      setRecounts((current) => current + 1);
+      setComparedCount(null);
+    }
+    setStep('card');
   }
 
   function leaveCardStep() {
@@ -248,13 +291,14 @@ function CloseWizard({ day, defaultName }: { day: ServerCashDay; defaultName: st
 
   function recount() {
     setRecounts((current) => current + 1);
+    setComparedCount(null);
     setCountedText('');
     setCountError(null);
     setStep('cash');
   }
 
   async function close() {
-    if (busy) return;
+    if (busy || preview.state !== 'ready') return;
     setBusy(true);
     try {
       await closeDay(day.id, {
@@ -263,7 +307,9 @@ function CloseWizard({ day, defaultName }: { day: ServerCashDay; defaultName: st
         closedBy: closedBy.trim(),
         recounts,
         force: behind.length > 0,
+        seen: seenTotals(preview.summary),
       });
+      closed.current = true;
       void syncEngine.request();
       await navigate(`/resumo/${day.id}`);
     } catch (error) {
@@ -271,7 +317,11 @@ function CloseWizard({ day, defaultName }: { day: ServerCashDay; defaultName: st
       setConfirming(false);
       setBusy(false);
       if (error instanceof ApiError && error.code === 'already_closed') {
+        closed.current = true;
         await navigate(`/resumo/${day.id}`);
+      } else if (error instanceof ApiError && error.code === 'totals_changed') {
+        setFormError(TOTALS_CHANGED);
+        void loadPreview();
       } else if (error instanceof ApiError && error.code === 'terminals_pending') {
         setFormError(
           'Outro computador ainda tem vendas para enviar. Volte ao primeiro passo, confira a lista e tente de novo.',
@@ -318,6 +368,10 @@ function CloseWizard({ day, defaultName }: { day: ServerCashDay; defaultName: st
             </Button>
           }
         >
+          <p className="text-lg">
+            <strong>Avise os outros caixas:</strong> terminem a venda da tela e parem de vender
+            antes de contar o dinheiro.
+          </p>
           {load.state === 'loading' && <p className="text-lg text-muted">Consultando…</p>}
           {(load.state === 'offline' || load.state === 'failed') && (
             <ServerUnreachable offline={load.state === 'offline'} onRetry={() => void refresh()} />
@@ -340,21 +394,49 @@ function CloseWizard({ day, defaultName }: { day: ServerCashDay; defaultName: st
             <div className="rounded-lg border-2 border-amber-600 bg-amber-50 p-3 text-amber-950">
               <p className="text-lg">
                 O melhor é esperar: a lista se atualiza sozinha. Se {behindNames}{' '}
-                {behind.length === 1 ? 'foi desligado' : 'foram desligados'} ou está sem internet,
-                dá para fechar assim mesmo.
+                {behind.length === 1
+                  ? 'foi desligado ou está sem internet'
+                  : 'foram desligados ou estão sem internet'}
+                , dá para fechar assim mesmo.
               </p>
               <label htmlFor={acceptId} className="mt-2 flex min-h-12 items-center gap-3 text-lg">
                 <input
                   id={acceptId}
                   type="checkbox"
                   className="size-6 shrink-0"
-                  checked={accepted}
+                  checked={acceptedLate}
                   onChange={(event) => setAcceptedBehind(event.target.checked ? behindKey : null)}
                 />
                 <span>
                   <strong>Fechar mesmo assim.</strong> As vendas pendentes de {behindNames} vão
                   entrar como “após o fechamento”.
                 </span>
+              </label>
+            </div>
+          )}
+          {load.state === 'ready' && absent.length > 0 && (
+            <div
+              className="rounded-lg border-2 border-amber-600 bg-amber-50 p-3 text-amber-950"
+              data-testid="absent-terminals"
+            >
+              <p className="text-lg">
+                {absentNames} {absent.length === 1 ? 'não fez contato' : 'não fizeram contato'}{' '}
+                desde que o dia foi aberto. Se alguém vendeu{' '}
+                {absent.length === 1 ? 'nele' : 'neles'}, ligue{' '}
+                {absent.length === 1 ? 'o computador' : 'os computadores'} na internet e espere as
+                vendas chegarem.
+              </p>
+              <label htmlFor={unusedId} className="mt-2 flex min-h-12 items-center gap-3 text-lg">
+                <input
+                  id={unusedId}
+                  type="checkbox"
+                  className="size-6 shrink-0"
+                  checked={acceptedUnused}
+                  onChange={(event) => setConfirmedUnused(event.target.checked ? absentKey : null)}
+                />
+                <strong>
+                  Ninguém vendeu em {absentNames} {forgotten ? 'nesse dia' : 'hoje'}.
+                </strong>
               </label>
             </div>
           )}
@@ -422,6 +504,9 @@ function CloseWizard({ day, defaultName }: { day: ServerCashDay; defaultName: st
               onChange={(event) => {
                 setClosedBy(event.target.value);
                 setNameError(null);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') leaveCashStep();
               }}
               className={`min-h-12 w-full rounded-lg border-2 px-3 text-xl ${nameError ? 'border-danger' : 'border-slate-400'}`}
             />
@@ -500,6 +585,9 @@ function CloseWizard({ day, defaultName }: { day: ServerCashDay; defaultName: st
                     }}
                     error={machineError?.index === index ? machineError.message : null}
                     autoFocus={index === 0 || index === machines.length - 1}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') leaveCardStep();
+                    }}
                   />
                 </div>
                 {index > 0 && (
@@ -530,7 +618,10 @@ function CloseWizard({ day, defaultName }: { day: ServerCashDay; defaultName: st
                 setPixError(null);
               }}
               error={pixError}
-              hint="Some os Pix recebidos hoje. Se não conferiu, deixe em branco."
+              hint={`Some os Pix recebidos ${forgotten ? 'nesse dia' : 'hoje'}. Se não conferiu, deixe em branco.`}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') leaveCardStep();
+              }}
             />
           </div>
         </StepCard>
@@ -630,6 +721,18 @@ function CloseWizard({ day, defaultName }: { day: ServerCashDay; defaultName: st
             Depois de fechado, o dia não reabre e ninguém mais cancela venda dele. Vale para todos
             os computadores.
           </p>
+        </ConfirmDialog>
+      )}
+
+      {blocker.state === 'blocked' && (
+        <ConfirmDialog
+          title="Sair do fechamento?"
+          confirmLabel="Sair"
+          cancelLabel="Continuar o fechamento"
+          onConfirm={() => blocker.proceed()}
+          onCancel={() => blocker.reset()}
+        >
+          <p>O dia continua aberto, e o que você digitou aqui será perdido.</p>
         </ConfirmDialog>
       )}
     </section>

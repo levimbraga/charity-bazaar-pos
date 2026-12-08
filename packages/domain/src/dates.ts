@@ -22,7 +22,12 @@ function partsOf(iso: ISODateTime, timeZone?: string): Record<string, string> {
     formatters.set(key, formatter);
   }
   const parts: Record<string, string> = {};
-  for (const part of formatter.formatToParts(new Date(iso))) parts[part.type] = part.value;
+  const instant = new Date(iso);
+  if (Number.isNaN(instant.getTime())) {
+    // A bad date is shown as dashes; it must never take a whole screen down.
+    return { year: '----', month: '--', day: '--', hour: '--', minute: '--', second: '--' };
+  }
+  for (const part of formatter.formatToParts(instant)) parts[part.type] = part.value;
   return parts;
 }
 

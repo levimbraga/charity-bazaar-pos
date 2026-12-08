@@ -109,10 +109,12 @@ test('three computers share one cash day: sales, cancel from another computer, d
     .getByRole('button', { name: 'Cancelar venda' })
     .click();
   const cancel = a.page.getByRole('dialog', { name: /Cancelar a venda B-2 de R\$\s20,00\?/ });
-  await expect(cancel.getByText(/Esta venda foi feita em Caixa 2 por João/)).toBeVisible();
+  await expect(cancel.getByText(/Esta venda foi feita em Caixa 2 \(B\) por João/)).toBeVisible();
   await cancel.getByRole('button', { name: 'Cliente desistiu' }).click();
   await cancel.getByRole('button', { name: 'Cancelar venda' }).click();
-  await expect(a.page.getByText('Venda B-2 cancelada.')).toBeVisible();
+  await expect(
+    a.page.getByText(/Venda B-2 cancelada\. .*devolva R\$\s20,00 em dinheiro/),
+  ).toBeVisible();
 
   // ...and computer 2 learns about it by itself.
   await b.page.getByRole('link', { name: 'Vendas', exact: true }).click();
@@ -181,10 +183,11 @@ test('three computers share one cash day: sales, cancel from another computer, d
   for (const terminal of [a, b, c]) await terminal.context.close();
 });
 
-const openDay = async (page: Page, operator: string, float: string) => {
+const openDay = async (page: Page, operator: string, float: string, offline = false) => {
   await page.getByRole('link', { name: 'Abrir caixa' }).click();
   await page.getByLabel('Seu nome').fill(operator);
   await page.getByLabel(/fundo de troco/).fill(float);
+  if (offline) await page.getByLabel(/^Hoje é mesmo/).check();
   await page.getByRole('button', { name: 'Abrir caixa' }).click();
   await expect(page.getByPlaceholder('Leia a etiqueta ou digite o código')).toBeFocused({
     timeout: 15_000,
@@ -235,7 +238,7 @@ test('a computer that opened the day without internet joins the day of the first
   await expect(b.page.getByRole('heading', { name: 'O caixa está fechado' })).toBeVisible();
   await openDay(a.page, 'Maria', '50');
   await waitForSync(a.page);
-  await openDay(b.page, 'João', '80');
+  await openDay(b.page, 'João', '80', true);
   await quickSale(a.page, ['BZ001'], 'Pix');
   await quickSale(b.page, ['BZ002'], 'Pix');
 

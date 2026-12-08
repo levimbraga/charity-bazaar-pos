@@ -59,6 +59,17 @@ function CheckBlock({
   );
 }
 
+/** How "Esperado" is made up, so a difference can be traced: "Fundo R$ 100,00 + vendas R$ 15,00 − ...". */
+function expectedCashText(summary: DaySummary): string {
+  const parts = [
+    `Fundo de troco ${formatBRL(summary.openingFloatCents)}`,
+    `+ vendas em dinheiro ${formatBRL(summary.byMethod.cash)}`,
+  ];
+  if (summary.depositsCents > 0) parts.push(`+ reforços ${formatBRL(summary.depositsCents)}`);
+  if (summary.withdrawalsCents > 0) parts.push(`− sangrias ${formatBRL(summary.withdrawalsCents)}`);
+  return parts.join(' ');
+}
+
 /**
  * Expected against informed, for the drawer, the card machine(s) and Pix.
  * Shown only after everything was typed (the count is blind) and on the summary.
@@ -76,7 +87,9 @@ export function ChecksPanel({ summary }: { summary: DaySummary }) {
         testId="cash-difference"
         hint="Confira a contagem e as vendas em dinheiro."
         notInformed="Dinheiro: não foi contado"
-      />
+      >
+        <p className="mb-1 text-muted print:text-sm">{expectedCashText(summary)}</p>
+      </CheckBlock>
       <CheckBlock
         title="Cartão (débito + crédito)"
         expectedLabel="Registrado no sistema"

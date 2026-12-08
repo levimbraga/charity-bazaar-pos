@@ -1,3 +1,4 @@
+import { defaultTierLabel } from '@caixa/domain/tiers';
 import type { PriceTier } from '@caixa/domain/types';
 
 export interface TierButtonsProps {
@@ -16,9 +17,12 @@ export function TierButtons({ tiers, onPick, children }: TierButtonsProps) {
           key={tier.id}
           type="button"
           onClick={() => onPick(tier)}
-          className={`tier-bg-${tier.colorKey} money flex min-h-[4.5rem] min-w-24 items-center justify-center rounded-lg px-2 text-[1.75rem] leading-tight font-bold text-white hover:brightness-110 active:brightness-90`}
+          className={`tier-bg-${tier.colorKey} flex min-h-[4.5rem] min-w-24 flex-col items-center justify-center rounded-lg px-2 text-[1.75rem] leading-tight font-bold text-white hover:brightness-110 active:brightness-90`}
         >
-          {tier.label}
+          <span className="money">{defaultTierLabel(tier.priceCents)}</span>
+          {tier.label !== defaultTierLabel(tier.priceCents) && (
+            <span className="max-w-full truncate text-base font-semibold">{tier.label}</span>
+          )}
         </button>
       ))}
       {children}

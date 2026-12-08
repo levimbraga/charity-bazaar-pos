@@ -456,6 +456,19 @@ export function adminSuite(getDb: () => D1Like): void {
         ['C', 'Caixa 3', true],
       ]);
       expect(JSON.stringify(body)).not.toMatch(/token/i);
+      // removed is removed: whoever has that computer never gets in again
+      const gone = body.terminals[0].id;
+      const back = await api.call('PATCH', `/api/admin/terminals/${gone}`, {
+        cookie,
+        body: { active: true },
+      });
+      expect(back.status).toBe(400);
+      await api.call('PATCH', `/api/admin/terminals/${gone}`, {
+        cookie,
+        body: { name: 'Caixa da frente' },
+      });
+      const still = await api.call('GET', '/api/admin/terminals', { cookie });
+      expect(still.body.terminals[0].active).toBe(false);
       expect(
         (await api.call('PATCH', '/api/admin/terminals/nope', { cookie, body: { active: false } }))
           .status,
@@ -610,6 +623,11 @@ export function adminSuite(getDb: () => D1Like): void {
         .first<{ n: number }>();
       expect(stored?.n).toBe(3);
       await api.db.prepare('UPDATE cash_days SET closing_summary = NULL').run();
+      // one day per request: the panel asks again until the month is ready
+      for (const preparing of [2, 1]) {
+        const answer = await api.call('GET', '/api/admin/month?month=2026-12', { cookie });
+        expect(answer.body).toEqual({ preparing });
+      }
       const fresh = (await api.call('GET', '/api/admin/month?month=2026-12', { cookie })).body;
       expect(fresh.report).toEqual(cached.report);
       expect(fresh.days).toEqual(cached.days);
@@ -640,6 +658,7 @@ export function adminSuite(getDb: () => D1Like): void {
           pendingCount: 0,
           leftAt: null,
           active: true,
+          absent: false,
         },
       ]);
       // a day with nothing yet
@@ -659,15 +678,47 @@ export function adminSuite(getDb: () => D1Like): void {
       const { status, body } = await api.call('GET', '/api/admin/days/day-2026-12-01', { cookie });
       expect(status).toBe(200);
       expect(body.day).toMatchObject({ closedBy: 'Coordenação', countedCashCents: 10_300 });
-      expect(body.sales).toHaveLength(2);
-      expect(body.sales[0].items).toHaveLength(2);
-      expect(body.sales[0].payments[0]).toMatchObject({ method: 'cash', amountCents: 2000 });
+      const page = (await api.call('GET', '/api/admin/days/day-2026-12-01/sales', { cookie })).body;
+      expect(page.hasMore).toBe(false);
+      expect(page.sales).toHaveLength(2);
+      expect(page.sales[0].items).toHaveLength(2);
+      expect(page.sales[0].payments[0]).toMatchObject({ method: 'cash', amountCents: 2000 });
       expect(body.movements).toHaveLength(1);
       expect(body.summary.cash).toMatchObject({ expectedCents: 10_500, differenceCents: -200 });
       expect((await api.call('GET', '/api/admin/days/day-2026-12-02', { cookie })).status).toBe(
         404,
       );
       expect((await api.call('GET', '/api/admin/days/nope', { cookie })).status).toBe(400);
+    });
+
+    it('the sales of a busy day come in pages, each one once', async () => {
+      const cookie = await api.login();
+      const { token } = await api.pair('Caixa 1');
+      await api.push(token, [openOp()]);
+      const sent: string[] = [];
+      for (let batch = 0; batch < 5; batch += 1) {
+        const ops = Array.from({ length: 50 }, (_, index) =>
+          // the same instant for many sales: the id decides the order
+          saleOp({ number: batch * 50 + index + 1, createdAt: T0 }),
+        );
+        sent.push(...ops.map((op) => op.sale.id));
+        await api.push(token, ops);
+      }
+      const received: string[] = [];
+      let query = '';
+      for (let pages = 1; ; pages += 1) {
+        const { body } = await api.call('GET', `/api/admin/days/${DAY}/sales${query}`, { cookie });
+        received.push(...body.sales.map((bundle: { sale: { id: string } }) => bundle.sale.id));
+        expect(body.sales.every((b: { items: unknown[] }) => b.items.length === 1)).toBe(true);
+        if (!body.hasMore) {
+          expect(pages).toBe(3);
+          break;
+        }
+        const last = body.sales.at(-1).sale;
+        query = `?afterAt=${last.createdAt}&afterId=${last.id}`;
+      }
+      expect(received).toHaveLength(250);
+      expect(new Set(received)).toEqual(new Set(sent));
     });
 
     it('the backup has every day and no secret', async () => {

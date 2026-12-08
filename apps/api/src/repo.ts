@@ -140,84 +140,121 @@ export function openingsStatement(db: D1Like, ids: string): D1Statement {
 }
 
 /**
- * Terminals that take part in a day: those that opened it and those in contact
- * since it was opened. An inactive terminal cannot send anything any more.
+ * Terminals that matter to a day. Every active one, because a computer without
+ * internet since before the opening may be selling; and one that was removed
+ * during the day while it still had something to send.
  */
-export function participantsStatement(
-  db: D1Like,
-  day: Pick<DayRow, 'id' | 'received_at'>,
-): D1Statement {
+export function participantsStatement(db: D1Like, day: Pick<DayRow, 'received_at'>): D1Statement {
   return db
     .prepare(
       `SELECT ${TERMINAL_COLUMNS} FROM terminals
-       WHERE active = 1
-         AND (last_seen_at >= ?1
-              OR id IN (SELECT terminal_id FROM cash_day_openings WHERE cash_day_id = ?2))
+       WHERE active = 1 OR (pending_count > 0 AND last_seen_at >= ?1)
        ORDER BY length(short_code), short_code`,
     )
-    .bind(day.received_at, day.id);
+    .bind(day.received_at);
 }
 
-export function statusesFrom(result: D1Result | undefined): TerminalStatus[] {
-  return rowsOf<TerminalRow>(result).map(statusFromRow);
+export function statusesFrom(
+  result: D1Result | undefined,
+  day: Pick<DayRow, 'received_at'>,
+): TerminalStatus[] {
+  return rowsOf<TerminalRow>(result).map((row) => statusFromRow(row, day.received_at));
 }
+
+/** What the totals need of each sale: the rest would only cost reading time (10 ms of CPU per request). */
+type SaleTotalsRow = Pick<
+  SaleRow,
+  | 'id'
+  | 'cash_day_id'
+  | 'terminal_id'
+  | 'terminal_code'
+  | 'total_cents'
+  | 'item_count'
+  | 'status'
+  | 'late_after_close'
+>;
+type PaymentTotalsRow = Pick<PaymentRow, 'sale_id' | 'method' | 'amount_cents' | 'change_cents'>;
 
 export interface DayRecords {
-  sales: SaleRow[];
-  payments: PaymentRow[];
+  sales: SaleTotalsRow[];
+  payments: PaymentTotalsRow[];
   movements: MovementRow[];
-  items: ItemRow[];
 }
 
-/** Statements that read everything of the given days (`ids` is a JSON array). */
-export function recordStatements(db: D1Like, ids: string, withItems: boolean): D1Statement[] {
+/** Statements that read what the totals of the given days need (`ids` is a JSON array). */
+export function recordStatements(db: D1Like, ids: string): D1Statement[] {
   const inDays = 'IN (SELECT value FROM json_each(?1))';
-  const statements = [
-    db.prepare(`SELECT * FROM sales WHERE cash_day_id ${inDays} ORDER BY created_at, id`).bind(ids),
+  return [
     db
       .prepare(
-        `SELECT p.* FROM payments p JOIN sales s ON s.id = p.sale_id
-         WHERE s.cash_day_id ${inDays} ORDER BY p.sale_id, p.position`,
+        `SELECT id, cash_day_id, terminal_id, terminal_code, total_cents, item_count, status,
+                late_after_close
+         FROM sales WHERE cash_day_id ${inDays} ORDER BY created_at, id`,
+      )
+      .bind(ids),
+    db
+      .prepare(
+        `SELECT p.sale_id, p.method, p.amount_cents, p.change_cents
+         FROM payments p JOIN sales s ON s.id = p.sale_id
+         WHERE s.cash_day_id ${inDays} AND s.status = 'completed'`,
       )
       .bind(ids),
     db
       .prepare(`SELECT * FROM cash_movements WHERE cash_day_id ${inDays} ORDER BY created_at, id`)
       .bind(ids),
   ];
-  if (withItems) {
-    statements.push(
-      db
-        .prepare(
-          `SELECT i.* FROM sale_items i JOIN sales s ON s.id = i.sale_id
-           WHERE s.cash_day_id ${inDays} ORDER BY i.sale_id, i.position`,
-        )
-        .bind(ids),
-    );
-  }
-  return statements;
 }
 
 export function recordsFrom(results: readonly D1Result[], offset = 0): DayRecords {
   return {
-    sales: rowsOf<SaleRow>(results[offset]),
-    payments: rowsOf<PaymentRow>(results[offset + 1]),
+    sales: rowsOf<SaleTotalsRow>(results[offset]),
+    payments: rowsOf<PaymentTotalsRow>(results[offset + 1]),
     movements: rowsOf<MovementRow>(results[offset + 2]),
-    items: rowsOf<ItemRow>(results[offset + 3]),
+  };
+}
+
+/** Sales of a day with their items and payments, oldest first, one page after the given sale. */
+export async function salesPage(
+  db: D1Like,
+  dayId: string,
+  after: { createdAt: string; id: string } | null,
+  size: number,
+): Promise<{ sales: SaleBundle[]; hasMore: boolean }> {
+  const page = (columns: string, limit: number): string =>
+    `SELECT ${columns} FROM sales WHERE cash_day_id = ?1 AND (created_at, id) > (?2, ?3)
+     ORDER BY created_at, id LIMIT ${limit}`;
+  const bound = (sql: string): D1Statement =>
+    db.prepare(sql).bind(dayId, after?.createdAt ?? '', after?.id ?? '');
+  const [sales, items, payments] = await db.batch([
+    bound(page('*', size + 1)),
+    bound(
+      `SELECT * FROM sale_items WHERE sale_id IN (${page('id', size)}) ORDER BY sale_id, position`,
+    ),
+    bound(
+      `SELECT * FROM payments WHERE sale_id IN (${page('id', size)}) ORDER BY sale_id, position`,
+    ),
+  ]);
+  const rows = rowsOf<SaleRow>(sales);
+  return {
+    sales: bundlesFrom({
+      sales: rows.slice(0, size),
+      items: rowsOf<ItemRow>(items),
+      payments: rowsOf<PaymentRow>(payments),
+    }),
+    hasMore: rows.length > size,
   };
 }
 
 /** The consolidated summary, with the same function the terminals use. */
-export function summarize(
-  day: CashDay,
-  records: Pick<DayRecords, 'sales' | 'payments' | 'movements'>,
-  counts?: ClosingCounts,
-): DaySummary {
-  const sales = records.sales.filter((row) => row.cash_day_id === day.id).map(saleFromRow);
+export function summarize(day: CashDay, records: DayRecords, counts?: ClosingCounts): DaySummary {
+  const sales = records.sales
+    .filter((row) => row.cash_day_id === day.id)
+    .map((row) => saleFromRow(row as SaleRow));
   const ids = new Set(sales.map((sale) => sale.id));
   const payments: Payment[] = records.payments
     .filter((row) => ids.has(row.sale_id))
     .map((row) => ({
-      ...paymentFromRow(row),
+      ...paymentFromRow(row as PaymentRow),
       saleId: row.sale_id,
       createdAt: '',
       updatedAt: '',
@@ -258,7 +295,7 @@ export async function daySummaries(
   const ids = JSON.stringify(missing.map((row) => row.id));
   const results = await db.batch([
     db.prepare("SELECT value FROM meta WHERE key = 'seq'"),
-    ...recordStatements(db, ids, false),
+    ...recordStatements(db, ids),
   ]);
   const seq = rowsOf<{ value: number }>(results[0])[0]?.value ?? 0;
   const records = recordsFrom(results, 1);
@@ -282,7 +319,11 @@ export async function daySummaries(
   return summaries;
 }
 
-export function bundlesFrom(records: DayRecords): SaleBundle[] {
+export function bundlesFrom(records: {
+  sales: readonly SaleRow[];
+  items: readonly ItemRow[];
+  payments: readonly PaymentRow[];
+}): SaleBundle[] {
   const items = new Map<string, ItemRow[]>();
   for (const row of records.items) {
     const list = items.get(row.sale_id);

@@ -15,16 +15,33 @@ export function fail(c: Ctx, status: ErrorStatus, error: string, extra: object =
 /** Bodies other than a push are tiny; anything bigger is refused before parsing. */
 export const SMALL_BODY_BYTES = 16 * 1024;
 
+/** The body as text, or null past the limit. It stops reading there: the size announced may be a lie. */
+async function readText(request: Request, maxBytes: number): Promise<string | null> {
+  if (request.body === null) return '';
+  const reader = (request.body as ReadableStream<Uint8Array>).getReader();
+  const decoder = new TextDecoder();
+  let bytes = 0;
+  let text = '';
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return text + decoder.decode();
+    bytes += value.byteLength;
+    if (bytes > maxBytes) {
+      await reader.cancel().catch(() => undefined);
+      return null;
+    }
+    text += decoder.decode(value, { stream: true });
+  }
+}
+
 export async function readJson(
   c: Ctx,
   maxBytes = SMALL_BODY_BYTES,
 ): Promise<{ ok: true; value: unknown } | { ok: false; response: Response }> {
   const declared = Number(c.req.header('Content-Length') ?? '0');
   if (declared > maxBytes) return { ok: false, response: fail(c, 413, 'too_large') };
-  const text = await c.req.text();
-  if (new TextEncoder().encode(text).length > maxBytes) {
-    return { ok: false, response: fail(c, 413, 'too_large') };
-  }
+  const text = await readText(c.req.raw, maxBytes);
+  if (text === null) return { ok: false, response: fail(c, 413, 'too_large') };
   try {
     return { ok: true, value: JSON.parse(text) as unknown };
   } catch {

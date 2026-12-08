@@ -8,9 +8,10 @@ import PairingPage from '../features/pareamento/PairingPage';
 import { useHotkeys } from '../hooks/useHotkeys';
 import { useLeaveWarning } from '../hooks/useLeaveWarning';
 import { useNow } from '../hooks/useNow';
+import { useOnline } from '../hooks/useOnline';
 import { useRegister } from '../hooks/useRegister';
-import { useSyncInfo } from '../hooks/useSync';
-import { formatTime } from '../lib/format';
+import { useSyncInfo, useSyncStatus } from '../hooks/useSync';
+import { formatTime, records } from '../lib/format';
 import { isCloudActive } from '../features/backup/cloudText';
 import { useBackupStatus } from '../hooks/useBackupStatus';
 import { setFallbackScanHandler } from '../lib/scanGuard';
@@ -22,7 +23,7 @@ import { SyncIndicator } from './SyncIndicator';
 import { lateMinutes, waitingText } from './syncSummary';
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
-  `inline-flex min-h-12 items-center rounded-lg px-3 font-semibold whitespace-nowrap ${
+  `inline-flex min-h-12 items-center rounded-lg px-2 font-semibold whitespace-nowrap xl:px-3 ${
     isActive ? 'bg-white text-primary' : 'text-white hover:bg-white/15'
   }`;
 
@@ -77,13 +78,16 @@ function RegisterNotices({ register }: { register: RegisterSnapshot }) {
   const now = useNow();
   useLeaveWarning(info?.pending ?? 0);
   const late = info && !info.blocked ? lateMinutes(info, now) : null;
+  const online = useOnline();
+  const sync = useSyncStatus();
+  const offline = !online || sync.state === 'offline';
 
   return (
     <>
       {info?.blocked && pathname !== '/parear' && (
         <Notice tone="danger">
           <span className="font-semibold">
-            Este computador foi desligado do bazar. As vendas feitas aqui continuam guardadas.
+            Este computador foi retirado do bazar. As vendas feitas aqui continuam guardadas.
           </span>
           <Link to="/parear" className="inline-flex min-h-10 items-center font-semibold underline">
             Ligar de novo com um código
@@ -130,17 +134,14 @@ function RegisterNotices({ register }: { register: RegisterSnapshot }) {
       )}
       {late !== null && info && (
         <Notice tone="warn">
-          <span className="font-semibold" data-testid="late-notice">
-            {info.pending} a enviar há {waitingText(late)},{' '}
-            {info.pending === 1 ? 'guardado' : 'guardados'} só aqui. Não limpe os dados do
-            navegador.
-          </span>
-          <Link
-            to="/sincronizacao"
-            className="inline-flex min-h-10 items-center font-semibold underline"
-          >
-            Ver sincronização
-          </Link>
+          <p className="py-1 text-center font-semibold" data-testid="late-notice">
+            {offline
+              ? `Sem internet: ${records(info.pending)} só aqui há ${waitingText(late)}. Continue vendendo e veja o cabo ou o Wi-Fi. Não limpe os dados do navegador.`
+              : `${records(info.pending)} só neste computador há ${waitingText(late)}. Não limpe os dados do navegador.`}{' '}
+            <Link to="/sincronizacao" className="whitespace-nowrap underline">
+              Ver sincronização
+            </Link>
+          </p>
         </Notice>
       )}
     </>

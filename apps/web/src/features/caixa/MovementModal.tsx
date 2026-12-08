@@ -96,7 +96,10 @@ export function MovementModal({ onClose }: { onClose: () => void }) {
         onClose={() => setPending(null)}
         size="md"
         onKeyDown={(event) => {
-          if (event.key === 'Enter') {
+          if (event.key !== 'Enter') return;
+          // Enter on a button is that button; a key held down since the last step confirms nothing.
+          if (event.repeat) event.preventDefault();
+          else if (!(event.target instanceof HTMLButtonElement)) {
             event.preventDefault();
             void confirm();
           }
@@ -143,7 +146,7 @@ export function MovementModal({ onClose }: { onClose: () => void }) {
       onKeyDown={(event) => {
         if (event.key === 'Enter' && event.target instanceof HTMLInputElement) {
           event.preventDefault();
-          review();
+          if (!event.repeat) review();
         }
       }}
       footer={

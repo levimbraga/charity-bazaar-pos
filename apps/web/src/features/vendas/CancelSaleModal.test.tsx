@@ -7,18 +7,21 @@ import { ToastProvider } from '../../components/Toast';
 import { finalizeSale, getSaleDetail } from '../../db/repo/salesRepo';
 import { addCustom, emptyCart } from '@caixa/domain/cart';
 import { addPayment } from '@caixa/domain/payment';
-import type { Sale } from '@caixa/domain/types';
+import type { Payment, Sale } from '@caixa/domain/types';
 import { nowIso } from '../../lib/format';
 import { resetSellingDb } from '../../test/db';
 import { CancelSaleModal } from './CancelSaleModal';
+import { refundText } from './refundText';
 
 let sale: Sale;
+let payments: Payment[];
 
 beforeEach(async () => {
   // The modal cancels with the real clock, so the day is opened "today".
   await resetSellingDb(nowIso());
   const cart = addPayment(addCustom(emptyCart(), 3700, 'line-1'), { method: 'pix' });
   sale = await finalizeSale(cart, nowIso());
+  payments = (await getSaleDetail(sale.id))?.payments ?? [];
 });
 
 const dialogAlert = () => within(screen.getByRole('dialog')).getByRole('alert');
@@ -29,6 +32,7 @@ function renderModal(terminalName: string | null = null) {
     <ToastProvider>
       <CancelSaleModal
         sale={sale}
+        payments={payments}
         terminalName={terminalName}
         onClose={() => undefined}
         onCancelled={onCancelled}
@@ -44,6 +48,21 @@ describe('CancelSaleModal', () => {
     expect(screen.getByRole('dialog').getAttribute('aria-labelledby')).toBeTruthy();
     expect(screen.getByRole('heading').textContent?.replace(/\s/g, ' ')).toBe(
       'Cancelar a venda A-1 de R$ 37,00?',
+    );
+  });
+
+  it('says what goes back to the customer, per form of payment', () => {
+    renderModal();
+    expect(screen.getByTestId('refund').textContent?.replace(/\s/g, ' ')).toBe(
+      'Se o cliente já pagou: devolva R$ 37,00 por Pix.',
+    );
+    expect(
+      refundText([
+        { method: 'cash', amountCents: 1500 },
+        { method: 'debit', amountCents: 2000 },
+      ]).replace(/\s/g, ' '),
+    ).toBe(
+      'Se o cliente já pagou: devolva R$ 15,00 em dinheiro e estorne R$ 20,00 na maquininha (débito).',
     );
   });
 

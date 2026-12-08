@@ -11,7 +11,8 @@
   "compatibility_date": "2026-11-01",
   // The address is <name>.<account>.workers.dev. No extra address for each old
   // version: it would be one more door to the same database.
-  "workers_dev": true,
+  // Off at this level: publishing without --env would put the local configuration online.
+  "workers_dev": false,
   "preview_urls": false,
   "assets": {
     "directory": "../web/dist",
@@ -35,6 +36,7 @@
   "env": {
     "staging": {
       "name": "caixa-bazar-staging",
+      "workers_dev": true,
       "vars": { "ENVIRONMENT": "staging", "ALLOW_TEST_RESET": "0" },
       "d1_databases": [
         {
@@ -47,6 +49,7 @@
     },
     "production": {
       "name": "caixa-bazar",
+      "workers_dev": true,
       "vars": { "ENVIRONMENT": "production", "ALLOW_TEST_RESET": "0" },
       "d1_databases": [
         {

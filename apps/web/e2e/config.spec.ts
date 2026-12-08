@@ -223,6 +223,9 @@ test('a computer that has been a long time without the cloud is asked for a copy
     .poll(() => page.evaluate(async () => (await caches.keys()).length))
     .toBeGreaterThan(0);
   await context.setOffline(true);
+  // A round that was already on its way could still write the real time over ours: end it first.
+  await page.reload();
+  await expect(page.getByTestId('sync-indicator')).toBeVisible();
   // As if the last synchronisation and the last copy had been ten days ago.
   await page.evaluate(
     () =>

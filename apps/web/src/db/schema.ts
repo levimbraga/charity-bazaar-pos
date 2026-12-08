@@ -66,6 +66,8 @@ export interface OutboxEntry {
   notBefore: ISODateTime | null;
   /** How many times the server failed on this operation alone. */
   attempts: number;
+  /** The server did not know its cash day, so the opening was put in the queue again (once). */
+  reopened?: boolean;
 }
 
 /** An operation the server refused. Never dropped: it stays here, visible, until someone looks at it. */

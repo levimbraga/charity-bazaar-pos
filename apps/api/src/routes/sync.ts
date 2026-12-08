@@ -1,7 +1,16 @@
 // Push (terminal -> server) and pull (server -> terminal).
-import { addDays, cashDayIdFor, dayKeyOfCashDay } from '@caixa/domain/dates';
-import { parsePushEnvelope, parseSyncOp } from '@caixa/domain/schemas';
 import {
+  addDays,
+  cashDayIdFor,
+  dayKeyOfCashDay,
+  localDayKey,
+  BAZAAR_TIME_ZONE,
+} from '@caixa/domain/dates';
+import { PENDING_MAX, parsePushEnvelope, parseSyncOp } from '@caixa/domain/schemas';
+import {
+  LATE_CANCEL_DAYS,
+  LATE_RECORD_DAYS,
+  NEXT_DAY_TOLERANCE_MS,
   PULL_MAX_ROWS,
   PULL_RECENT_DAYS,
   PUSH_MAX_BYTES,
@@ -9,8 +18,10 @@ import {
   sameSale,
   type OpResult,
   type PullConfig,
+  type ClosedBefore,
   type PullResponse,
   type PushResponse,
+  type RejectReason,
   type SyncOp,
   type WireMovement,
 } from '@caixa/domain/sync';
@@ -107,24 +118,42 @@ sync.post('/push', async (c) => {
       movementIds.add(op.movement.id);
     }
   }
-  const knownDays = new Set<string>();
+  /** Days the server has (or is about to have), and whether each one is closed. */
+  const knownDays = new Map<string, boolean>();
   const sales = new Map<string, Sale>();
   const movements = new Map<string, MovementRow>();
   if (valid.length > 0) {
     const inList = 'IN (SELECT value FROM json_each(?1))';
     const [dayRows, saleRows, movementRows] = await db.batch([
-      db.prepare(`SELECT id FROM cash_days WHERE id ${inList}`).bind(JSON.stringify([...dayIds])),
+      db
+        .prepare(
+          `SELECT id, closed_at FROM cash_days WHERE id ${inList}
+           OR id IN (SELECT cash_day_id FROM sales
+                     WHERE id IN (SELECT value FROM json_each(?2)))`,
+        )
+        .bind(JSON.stringify([...dayIds]), JSON.stringify([...saleIds])),
       db.prepare(`SELECT * FROM sales WHERE id ${inList}`).bind(JSON.stringify([...saleIds])),
       db
         .prepare(`SELECT * FROM cash_movements WHERE id ${inList}`)
         .bind(JSON.stringify([...movementIds])),
     ]);
-    for (const row of rowsOf<{ id: string }>(dayRows)) knownDays.add(row.id);
+    for (const row of rowsOf<Pick<DayRow, 'id' | 'closed_at'>>(dayRows)) {
+      knownDays.set(row.id, row.closed_at !== null);
+    }
     for (const row of rowsOf<SaleRow>(saleRows)) sales.set(row.id, saleFromRow(row));
     for (const row of rowsOf<MovementRow>(movementRows)) movements.set(row.id, row);
   }
 
-  const latestDay = addDays(dayKeyOfCashDay(cashDayIdFor(now)), 1);
+  const today = dayKeyOfCashDay(cashDayIdFor(now));
+  const latestDay = localDayKey(
+    new Date(Date.parse(now) + NEXT_DAY_TOLERANCE_MS).toISOString(),
+    BAZAAR_TIME_ZONE,
+  );
+  const olderThan = (dayId: string, days: number): boolean =>
+    dayKeyOfCashDay(dayId) < addDays(today, -days);
+  /** A day closed long ago: what a terminal may still change in it has an end. */
+  const isHistory = (dayId: string, days: number): boolean =>
+    knownDays.get(dayId) === true && olderThan(dayId, days);
   const newDays: object[] = [];
   const openings: object[] = [];
   const newSales: object[] = [];
@@ -137,19 +166,21 @@ sync.post('/push', async (c) => {
 
   for (const { index, op } of valid) {
     const ok = (): void => void (results[index] = { opId: op.opId, status: 'ok' });
-    const reject = (
-      reason: 'invalid' | 'unknown_day' | 'unknown_sale' | 'future_day',
-      detail: string,
-    ) => void (results[index] = { opId: op.opId, status: 'rejected', reason, detail });
+    const reject = (reason: RejectReason, detail: string) =>
+      void (results[index] = { opId: op.opId, status: 'rejected', reason, detail });
 
     if (op.type === 'day.open') {
       if (dayKeyOfCashDay(op.dayId) > latestDay) {
         reject('future_day', `today is ${cashDayIdFor(now)}`);
         continue;
       }
+      if (olderThan(op.dayId, LATE_RECORD_DAYS)) {
+        reject('old_day', `today is ${cashDayIdFor(now)}`);
+        continue;
+      }
       // The first opening recorded creates the day; every opening is kept.
       if (!knownDays.has(op.dayId)) {
-        knownDays.add(op.dayId);
+        knownDays.set(op.dayId, false);
         newDays.push({
           id: op.dayId,
           dayKey: dayKeyOfCashDay(op.dayId),
@@ -178,7 +209,8 @@ sync.post('/push', async (c) => {
       }
       const stored = sales.get(op.sale.id);
       if (stored) {
-        if (stored.terminalId === terminal.id && sameSale(stored, op.sale)) ok();
+        // Whatever the terminal: a computer paired again may resend what it had already sent.
+        if (sameSale(stored, op.sale)) ok();
         else {
           results[index] = {
             opId: op.opId,
@@ -191,6 +223,10 @@ sync.post('/push', async (c) => {
       }
       if (!knownDays.has(op.sale.cashDayId)) {
         reject('unknown_day', op.sale.cashDayId);
+        continue;
+      }
+      if (isHistory(op.sale.cashDayId, LATE_RECORD_DAYS)) {
+        reject('old_day', op.sale.cashDayId);
         continue;
       }
       sales.set(op.sale.id, {
@@ -219,6 +255,10 @@ sync.post('/push', async (c) => {
       }
       // One way only: a second cancellation is a repeat, and the first one stays.
       if (stored.status === 'completed') {
+        if (isHistory(stored.cashDayId, LATE_CANCEL_DAYS)) {
+          reject('old_day', stored.cashDayId);
+          continue;
+        }
         stored.status = 'cancelled';
         cancels.push({
           saleId: op.saleId,
@@ -232,7 +272,7 @@ sync.post('/push', async (c) => {
     } else {
       const stored = movements.get(op.movement.id);
       if (stored) {
-        if (stored.terminal_id === terminal.id && sameMovement(stored, op.movement)) ok();
+        if (sameMovement(stored, op.movement)) ok();
         else {
           results[index] = {
             opId: op.opId,
@@ -245,6 +285,10 @@ sync.post('/push', async (c) => {
       }
       if (!knownDays.has(op.movement.cashDayId)) {
         reject('unknown_day', op.movement.cashDayId);
+        continue;
+      }
+      if (isHistory(op.movement.cashDayId, LATE_RECORD_DAYS)) {
+        reject('old_day', op.movement.cashDayId);
         continue;
       }
       movements.set(op.movement.id, {
@@ -412,10 +456,13 @@ sync.get('/pull', async (c) => {
   const terminal = c.get('terminal') as TerminalRow;
   const now = c.get('now');
   const db = c.env.DB;
-  const since = Number(c.req.query('since') ?? '0');
-  if (!Number.isInteger(since) || since < 0) return fail(c, 400, 'invalid', { detail: 'since' });
+  const asked = Number(c.req.query('since') ?? '0');
+  if (!Number.isInteger(asked) || asked < 0) return fail(c, 400, 'invalid', { detail: 'since' });
   const pending = c.req.query('pending');
   const upTo = c.get('seq');
+  // The terminal knows more than the server: the database went back to an
+  // earlier point (Time Travel). Its cursor means nothing here; start over.
+  const since = asked > upTo ? 0 : asked;
   const withConfig = c.get('configSeq') > since;
   // Older closed days are history: only the admin panel reads them.
   const oldest = addDays(dayKeyOfCashDay(cashDayIdFor(now)), -PULL_RECENT_DAYS);
@@ -468,6 +515,16 @@ sync.get('/pull', async (c) => {
       )
       .bind(since, upTo, oldest),
   ];
+  // A terminal that was off for days must learn that an old day was closed meanwhile.
+  statements.push(
+    db
+      .prepare(
+        `SELECT id, closed_at, closed_by, server_seq FROM cash_days
+         WHERE ?1 > 0 AND server_seq > ?1 AND server_seq <= ?2
+           AND closed_at IS NOT NULL AND day_key < ?3`,
+      )
+      .bind(since, upTo, oldest),
+  );
   const configOffset = statements.length;
   if (withConfig) statements.push(...configStatements(db));
   if (
@@ -489,6 +546,9 @@ sync.get('/pull', async (c) => {
   const itemRows = rowsOf<ItemRow>(results[3]);
   const paymentRows = rowsOf<PaymentRow>(results[4]);
   const movementRows = rowsOf<MovementRow>(results[5]);
+  const closedRows = rowsOf<Pick<DayRow, 'id' | 'closed_at' | 'closed_by' | 'server_seq'>>(
+    results[6],
+  );
 
   // A full page stops just before the sequence number of the first row left
   // out, so rows written together (same number) are never split between pages.
@@ -521,11 +581,17 @@ sync.get('/pull', async (c) => {
       dayRows.filter((row) => row.server_seq <= cursor),
       openingRows,
     ),
+    closedBefore: closedRows
+      .filter((row) => row.server_seq <= cursor)
+      .map((row): ClosedBefore => ({
+        id: row.id,
+        closedAt: row.closed_at as string,
+        closedBy: row.closed_by,
+      })),
     sales: bundlesFrom({
       sales: keptSales,
       items: itemRows.filter((row) => keptIds.has(row.sale_id)),
       payments: paymentRows.filter((row) => keptIds.has(row.sale_id)),
-      movements: [],
     }),
     movements: movementRows.filter((row) => row.server_seq <= cursor).map(movementFromRow),
   };
@@ -540,7 +606,9 @@ sync.post('/bye', async (c) => {
   await c.env.DB.prepare('UPDATE terminals SET left_at = ?1, pending_count = ?2 WHERE id = ?3')
     .bind(
       c.get('now'),
-      Number.isInteger(pending) && pending >= 0 ? pending : terminal.pending_count,
+      Number.isInteger(pending) && pending >= 0 && pending <= PENDING_MAX
+        ? pending
+        : terminal.pending_count,
       terminal.id,
     )
     .run();

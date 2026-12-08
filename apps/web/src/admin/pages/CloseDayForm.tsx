@@ -10,12 +10,15 @@ import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { MoneyInput } from '../../components/MoneyInput';
 import { useToast } from '../../components/toastContext';
 import {
+  TOTALS_CHANGED,
   describeTerminal,
   joinNames,
   parseOptionalAmount,
+  seenTotals,
 } from '../../features/sessao/closingText';
 import { ChecksPanel } from '../../features/sessao/DayChecks';
 import { adminApi } from '../adminApi';
+import { ApiError } from '../../sync/api';
 import { adminErrorMessage } from '../adminText';
 import { Card } from '../ui';
 
@@ -92,7 +95,7 @@ export function CloseDayForm({
 
   async function close() {
     const values = counts();
-    if (!values || busy) return;
+    if (!values || !preview || busy) return;
     setBusy(true);
     try {
       await adminApi.closeDay(day.id, {
@@ -102,13 +105,19 @@ export function CloseDayForm({
         recounts: 0,
         // Whoever was behind is named in the confirmation the person has just read.
         force: true,
+        seen: seenTotals(preview),
       });
       toast.show({ kind: 'success', message: 'Dia fechado.' });
       onClosed();
     } catch (error) {
-      setFormError(adminErrorMessage(error));
       setConfirming(false);
       setBusy(false);
+      if (error instanceof ApiError && error.code === 'totals_changed') {
+        await check();
+        setFormError(TOTALS_CHANGED);
+      } else {
+        setFormError(adminErrorMessage(error));
+      }
     }
   }
 

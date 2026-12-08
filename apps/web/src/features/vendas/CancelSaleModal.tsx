@@ -5,20 +5,23 @@ import { useToast } from '../../components/toastContext';
 import { cancelSale } from '../../db/repo/salesRepo';
 import { CANCEL_REASON_MAX, CANCEL_REASON_MIN, QUICK_CANCEL_REASONS } from '@caixa/domain/sales';
 import { formatSaleNumber } from '@caixa/domain/cashDay';
-import type { Sale } from '@caixa/domain/types';
+import type { Payment, Sale } from '@caixa/domain/types';
 import { errorMessage } from '../../lib/errorMessages';
 import { formatBRL, nowIso } from '../../lib/format';
+import { refundText } from './refundText';
 
 const OTHER = 'Outro…';
 
 /** Asks why and cancels the sale. The sale is never deleted, only marked (spec 11.4). */
 export function CancelSaleModal({
   sale,
+  payments,
   terminalName = null,
   onClose,
   onCancelled,
 }: {
   sale: Sale;
+  payments: readonly Payment[];
   /** Set when the sale was made on another computer: the operator is told so. */
   terminalName?: string | null;
   onClose: () => void;
@@ -48,7 +51,11 @@ export function CancelSaleModal({
     setBusy(true);
     try {
       await cancelSale(sale.id, reason, nowIso());
-      toast.show({ kind: 'success', message: `Venda ${label} cancelada.` });
+      toast.show({
+        kind: 'success',
+        message: `Venda ${label} cancelada. ${refundText(payments)}`,
+        durationMs: 10_000,
+      });
       onCancelled();
     } catch (failure) {
       console.error('Could not cancel the sale', failure);
@@ -78,6 +85,12 @@ export function CancelSaleModal({
           Esta venda foi feita em <strong>{terminalName}</strong> por {sale.operatorName}.
         </p>
       )}
+      <p
+        className="mb-3 rounded-lg border-2 border-primary bg-blue-50 px-3 py-2 text-lg font-semibold text-blue-950"
+        data-testid="refund"
+      >
+        {refundText(payments)}
+      </p>
       <p className="mb-2 text-lg font-semibold" id={`${otherId}-legend`}>
         Qual o motivo?
       </p>

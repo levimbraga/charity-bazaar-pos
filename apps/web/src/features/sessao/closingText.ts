@@ -1,9 +1,11 @@
 // Words of the "Fechar o dia" screen that depend on numbers: how each computer
 // stands and what was typed for the card machines. Pure, so they are tested alone.
+import type { DaySummary } from '@caixa/domain/closing';
 import { MAX_DRAWER_CENTS, parseBRLDetailed } from '@caixa/domain/money';
+import type { ClosingRequest } from '@caixa/domain/schemas';
 import { terminalReadiness, type TerminalStatus } from '@caixa/domain/sync';
 import type { CardMachineTotal, Cents, ISODateTime } from '@caixa/domain/types';
-import { formatTime } from '../../lib/format';
+import { formatDate, formatTime, records } from '../../lib/format';
 
 /** "agora", "há 20 s", "há 6 min", "há 3 h": how long ago something happened. */
 export function agoText(from: ISODateTime, now: ISODateTime): string {
@@ -21,7 +23,7 @@ export interface TerminalLine {
   text: string;
 }
 
-/** One line of the list of computers: "em dia · agora", "4 registros para enviar · sem contato há 6 min". */
+/** One line of the list of computers: "em dia · agora", "4 vendas ou anotações para enviar · sem contato há 6 min". */
 export function describeTerminal(status: TerminalStatus, now: ISODateTime): TerminalLine {
   const readiness = terminalReadiness(status, now);
   const contact = status.lastSeenAt ? agoText(status.lastSeenAt, now) : null;
@@ -36,10 +38,13 @@ export function describeTerminal(status: TerminalStatus, now: ISODateTime): Term
     };
   }
   if (readiness === 'pending') {
-    const count =
-      status.pendingCount === 1
-        ? '1 registro para enviar'
-        : `${status.pendingCount} registros para enviar`;
+    const count = `${records(status.pendingCount)} para enviar`;
+    if (!status.active) {
+      return {
+        ok: false,
+        text: `foi retirado do bazar com ${count}. Só chegam se ele for ligado de novo com um código.`,
+      };
+    }
     return {
       ok: false,
       text:
@@ -50,13 +55,31 @@ export function describeTerminal(status: TerminalStatus, now: ISODateTime): Term
             : `${count} · sem contato ${contact}`,
     };
   }
+  if (readiness === 'absent' && status.lastSeenAt) {
+    return {
+      ok: false,
+      text: `sem contato desde ${formatDate(status.lastSeenAt)} às ${formatTime(status.lastSeenAt)}`,
+    };
+  }
   return {
     ok: false,
     text: contact
-      ? `sem contato ${contact} (pode ter vendas que ainda não chegaram)`
+      ? `sem contato ${contact}. Veja se ele está com internet.`
       : 'ainda não fez contato',
   };
 }
+
+/** The totals on the screen when the person confirms: the server refuses if they changed meanwhile. */
+export function seenTotals(summary: DaySummary): NonNullable<ClosingRequest['seen']> {
+  return {
+    grossCents: summary.grossCents,
+    expectedCashCents: summary.cash.expectedCents,
+    salesCount: summary.salesCount,
+  };
+}
+
+export const TOTALS_CHANGED =
+  'Entrou uma venda ou anotação enquanto você conferia. Veja os valores de novo antes de fechar.';
 
 /** "Caixa 2", "Caixa 2 e Caixa 3", "Caixa 1, Caixa 2 e Caixa 3". */
 export function joinNames(names: readonly string[]): string {

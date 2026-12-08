@@ -22,12 +22,20 @@ import type {
 export const PUSH_MAX_OPS = 50;
 /** ...and at most this many bytes of JSON. */
 export const PUSH_MAX_BYTES = 256 * 1024;
-/** A pull returns at most this many sales + movements; `hasMore` asks for another round. */
-export const PULL_MAX_ROWS = 500;
+/**
+ * A pull returns at most this many sales (and movements); `hasMore` asks for
+ * another round. Small pages keep each request inside the free plan's 10 ms of
+ * CPU. It must stay above PUSH_MAX_OPS: rows written together are never split.
+ */
+export const PULL_MAX_ROWS = 100;
 /** A sale waits this long in the outbox, so "Desfazer" can still erase it for real. */
 export const SALE_HOLD_MS = 15_000;
-/** Without contact for this long, a terminal is "sem contato" on the closing screen. */
-export const TERMINAL_STALE_MS = 120_000;
+/**
+ * Without contact for this long, a terminal is "sem contato" on the closing
+ * screen: four missed cycles. Whoever lost the internet a minute ago may already
+ * hold sales nobody else knows about.
+ */
+export const TERMINAL_STALE_MS = 40_000;
 /** Background cycle while online. */
 export const SYNC_INTERVAL_MS = 10_000;
 /** Longest wait between tries: what was not sent only exists on this computer. */
@@ -36,6 +44,16 @@ export const SYNC_BACKOFF_MAX_MS = 60_000;
 export const SYNC_WARNING_AFTER_MS = 5 * 60_000;
 /** Pull covers days opened this many days back (and any day still open). */
 export const PULL_RECENT_DAYS = 3;
+/**
+ * A terminal may still send what belongs to a day this old (a computer that was
+ * put away without internet). Older than this is refused and stays on that
+ * computer's problems list, so a stolen computer cannot rewrite the past.
+ */
+export const LATE_RECORD_DAYS = 60;
+/** Cancelling takes money out of a day that was already counted: a shorter time. */
+export const LATE_CANCEL_DAYS = 7;
+/** A terminal may open tomorrow's day only this close to midnight (clocks differ a little). */
+export const NEXT_DAY_TOLERANCE_MS = 2 * 3_600_000;
 /** Fixed application salt of the settings PIN (same as phase 1, so the hash is portable). */
 export const PIN_SALT = 'caixa-bazar:pin:v1:';
 
@@ -124,7 +142,9 @@ export type RejectReason =
   /** Cancelling a sale the server has never seen. */
   | 'unknown_sale'
   /** A cash day in the future: the computer's clock is wrong. */
-  | 'future_day';
+  | 'future_day'
+  /** A cash day too far in the past to be changed by a terminal. */
+  | 'old_day';
 
 export type OpResult =
   | { opId: UUID; status: 'ok' }
@@ -192,6 +212,12 @@ export interface PullConfig {
   settings: SharedSettings;
 }
 
+export interface ClosedBefore {
+  id: CashDayId;
+  closedAt: ISODateTime;
+  closedBy: string | null;
+}
+
 export interface PullResponse {
   serverTime: ISODateTime;
   /** Pass it as `since` next time. */
@@ -200,6 +226,11 @@ export interface PullResponse {
   /** null = nothing changed in tiers, terminals or settings since the cursor. */
   config: PullConfig | null;
   days: ServerCashDay[];
+  /**
+   * Days older than PULL_RECENT_DAYS closed since the cursor. Only the fact, not
+   * the amounts: a terminal that was away must stop treating them as open.
+   */
+  closedBefore: ClosedBefore[];
   sales: SaleBundle[];
   movements: CashMovement[];
 }
@@ -214,6 +245,13 @@ export interface TerminalStatus {
   pendingCount: number;
   /** It closed the app cleanly after its last contact. */
   leftAt: ISODateTime | null;
+  /** False after it was removed in the panel: it cannot send anything any more. */
+  active: boolean;
+  /**
+   * No contact since before the day was opened. Most likely it was not used,
+   * but it may have been selling without internet: only a person knows.
+   */
+  absent: boolean;
 }
 
 /** Answer of `GET /api/days/:id/status`: the day and how each terminal stands. */
@@ -228,15 +266,17 @@ export interface DaySummaryResponse extends DayStatusResponse {
   summary: DaySummary;
 }
 
-export type TerminalReadiness = 'ready' | 'pending' | 'stale';
+export type TerminalReadiness = 'ready' | 'pending' | 'stale' | 'absent';
 
 /**
  * `ready`: nothing to send and either in contact right now or it left cleanly.
  * `pending`: it said it still has operations to send.
  * `stale`: no contact for a while and we cannot know what it holds.
+ * `absent`: no contact at all on this day.
  */
 export function terminalReadiness(status: TerminalStatus, now: ISODateTime): TerminalReadiness {
   if (status.pendingCount > 0) return 'pending';
+  if (status.absent) return 'absent';
   if (status.leftAt !== null && status.lastSeenAt !== null && status.leftAt >= status.lastSeenAt) {
     return 'ready';
   }
@@ -244,12 +284,18 @@ export function terminalReadiness(status: TerminalStatus, now: ISODateTime): Ter
   return Date.parse(now) - Date.parse(status.lastSeenAt) > TERMINAL_STALE_MS ? 'stale' : 'ready';
 }
 
-/** Terminals that prevent a plain closing (it can still be closed with an explicit confirmation). */
+/**
+ * Terminals that prevent a plain closing (it can still be closed with an explicit
+ * confirmation). An absent one does not: the screen asks whether it was used.
+ */
 export function closeBlockers(
   statuses: readonly TerminalStatus[],
   now: ISODateTime,
 ): TerminalStatus[] {
-  return statuses.filter((status) => terminalReadiness(status, now) !== 'ready');
+  return statuses.filter((status) => {
+    const readiness = terminalReadiness(status, now);
+    return readiness === 'pending' || readiness === 'stale';
+  });
 }
 
 // ---- Conversions -----------------------------------------------------------------

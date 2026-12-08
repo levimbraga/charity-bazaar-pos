@@ -1,14 +1,17 @@
-import type { ReactNode } from 'react';
-import { Link } from 'react-router';
+import { useState, type ReactNode } from 'react';
+import { Link, useNavigate } from 'react-router';
 import { useCart } from '../../app/cartContext';
 import { LockIcon } from '../../components/icons';
-import type { RegisterState } from '../../db/repo/terminalRepo';
+import { joinDay } from '../../db/repo/cashDaysRepo';
+import { getOperator, type RegisterState } from '../../db/repo/terminalRepo';
+import { cartTotal } from '@caixa/domain/cart';
 import { dayKeyOfCashDay, formatDayKey } from '@caixa/domain/dates';
 import { useOnline } from '../../hooks/useOnline';
 import { useRegister } from '../../hooks/useRegister';
 import { useSyncStatus } from '../../hooks/useSync';
 import { useTiers } from '../../hooks/useTiers';
-import { formatTime } from '../../lib/format';
+import type { ServerCashDay } from '@caixa/domain/sync';
+import { formatBRL, formatTime } from '../../lib/format';
 import { SaleScreen } from './SaleScreen';
 
 const PRIMARY_LINK =
@@ -30,10 +33,50 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
+/**
+ * Another computer closed the day while this one had a sale on the screen. The
+ * customer is still there, so finishing that sale is the first thing offered.
+ */
+function FinishSale({ day, totalCents }: { day: ServerCashDay; totalCents: number }) {
+  const navigate = useNavigate();
+  const [busy, setBusy] = useState(false);
+
+  async function finish() {
+    setBusy(true);
+    try {
+      const operator = await getOperator();
+      if (operator?.dayId !== day.id) {
+        await navigate('/abrir');
+        return;
+      }
+      await joinDay(day.id, operator.name, { late: true });
+    } catch (error) {
+      console.error('Could not go back to the sale', error);
+      await navigate('/abrir');
+    }
+  }
+
+  return (
+    <>
+      <p
+        className="w-full rounded-lg border-2 border-amber-600 bg-amber-50 px-4 py-3 text-lg text-amber-950"
+        data-testid="sale-kept"
+      >
+        A venda de <strong className="money">{formatBRL(totalCents)}</strong> que estava na tela
+        está guardada. Se terminar agora, ela entra no dia de hoje como “após o fechamento”.
+      </p>
+      <button type="button" disabled={busy} onClick={() => void finish()} className={PRIMARY_LINK}>
+        Terminar esta venda
+      </button>
+    </>
+  );
+}
+
 /** The register is not selling: say why and offer the one thing to do next. */
 function ClosedRegister({ state }: { state: Exclude<RegisterState, { kind: 'selling' }> }) {
   const online = useOnline();
   const sync = useSyncStatus();
+  const { cart } = useCart();
   const serverReachable = online && sync.state !== 'offline' && sync.state !== 'error';
 
   if (state.kind === 'needs-join') {
@@ -58,12 +101,23 @@ function ClosedRegister({ state }: { state: Exclude<RegisterState, { kind: 'sell
           Fechado{day.closedBy ? ` por ${day.closedBy}` : ''}
           {day.closedAt ? ` às ${formatTime(day.closedAt)}` : ''}.
         </p>
-        <Link to={`/resumo/${day.id}`} className={PRIMARY_LINK}>
-          Ver o resumo do dia
-        </Link>
-        <Link to="/abrir" className={SECONDARY_LINK}>
-          Continuar vendendo hoje
-        </Link>
+        {cart.lines.length > 0 ? (
+          <>
+            <FinishSale day={day} totalCents={cartTotal(cart)} />
+            <Link to={`/resumo/${day.id}`} className={SECONDARY_LINK}>
+              Ver o resumo do dia
+            </Link>
+          </>
+        ) : (
+          <>
+            <Link to={`/resumo/${day.id}`} className={PRIMARY_LINK}>
+              Ver o resumo do dia
+            </Link>
+            <Link to="/abrir" className={SECONDARY_LINK}>
+              Continuar vendendo hoje
+            </Link>
+          </>
+        )}
       </Card>
     );
   }

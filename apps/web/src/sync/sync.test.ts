@@ -10,7 +10,13 @@ import { DAY_ID, T0 } from '@caixa/domain/test/factories';
 import type { Cart } from '@caixa/domain/types';
 import { getDayView, joinDay, openDay } from '../db/repo/cashDaysRepo';
 import { createMovement } from '../db/repo/movementsRepo';
-import { MAX_ATTEMPTS, listProblems, pendingCount, retryProblem } from '../db/repo/outboxRepo';
+import {
+  MAX_ATTEMPTS,
+  listProblems,
+  pendingCount,
+  retryProblem,
+  unsentCount,
+} from '../db/repo/outboxRepo';
 import { pairTerminal } from '../db/repo/pairingRepo';
 import { cancelSale, finalizeSale, undoSale } from '../db/repo/salesRepo';
 import { SETTING_KEYS, getSetting, verifyPin } from '../db/repo/settingsRepo';
@@ -179,12 +185,12 @@ describe('one terminal', () => {
     expect(await pendingCount()).toBe(0);
     expect(await listProblems()).toEqual([]);
 
-    const detail = await server.call<{ summary: Record<string, unknown>; sales: unknown[] }>(
+    const detail = await server.call<{ summary: Record<string, unknown> }>(
       'GET',
       `/api/admin/days/${DAY_ID}`,
       { admin: true },
     );
-    expect(detail.body.sales).toHaveLength(2);
+    expect(await server.salesOf(DAY_ID)).toHaveLength(2);
     expect(detail.body.summary).toMatchObject({
       salesCount: 1,
       grossCents: 3000,
@@ -220,12 +226,8 @@ describe('one terminal', () => {
     expect(again.number).toBe(1);
     tick(SALE_HOLD_MS);
     await syncOnce(deps);
-    const detail = await server.call<{ sales: { sale: { id: string } }[] }>(
-      'GET',
-      `/api/admin/days/${DAY_ID}`,
-      { admin: true },
-    );
-    expect(detail.body.sales.map((bundle) => bundle.sale.id)).toEqual([again.id]);
+    const stored = await server.salesOf(DAY_ID);
+    expect(stored.map((bundle) => bundle.sale.id)).toEqual([again.id]);
   });
 
   it('undo after the sale was sent becomes a cancellation', async () => {
@@ -335,6 +337,105 @@ describe('one terminal', () => {
     expect((await getDayView(DAY_ID))!.summary.salesCount).toBe(5);
   });
 
+  it.each([
+    ['the server fails with everything', 500, { error: 'internal' }],
+    ['Cloudflare answers instead of the server', 503, null],
+    ['a proxy on the way refuses', 400, null],
+  ])('%s: nothing leaves the queue, however long it lasts', async (_name, status, body) => {
+    await newTerminal('Caixa 1');
+    await openDay({ operatorName: 'Maria', openingFloatCents: 0 }, now);
+    for (let index = 0; index < 4; index += 1) await sell('pix', 'BZ001');
+    tick(SALE_HOLD_MS);
+    configureApi({ fetch: async () => new Response(JSON.stringify(body), { status }) });
+    for (let round = 0; round < MAX_ATTEMPTS * 3; round += 1) {
+      await expect(syncOnce(deps)).rejects.toBeInstanceOf(ApiError);
+    }
+    expect(await pendingCount()).toBe(5);
+    expect(await listProblems()).toEqual([]);
+    configureApi({ fetch: server.fetch });
+    await syncOnce(deps);
+    expect(await pendingCount()).toBe(0);
+    expect((await getDayView(DAY_ID))!.summary.salesCount).toBe(4);
+  });
+
+  it('a sale set aside still counts as missing until its day is closed', async () => {
+    await newTerminal('Caixa 1');
+    await openDay({ operatorName: 'Maria', openingFloatCents: 0 }, now);
+    const sale = await sell('pix', 'BZ001');
+    tick(SALE_HOLD_MS);
+    configureApi({
+      fetch: async (input, init) => {
+        if (!String(init?.body).includes(sale.id)) return server.fetch(input, init);
+        return new Response(JSON.stringify({ error: 'internal' }), { status: 500 });
+      },
+    });
+    for (let round = 1; round < MAX_ATTEMPTS; round += 1) await syncOnce(deps).catch(() => null);
+    await syncOnce(deps);
+    expect(await pendingCount()).toBe(0);
+    expect(await unsentCount()).toBe(1);
+    const { token } = (await getIdentity())!;
+    const status = await server.call<{ terminals: { pendingCount: number }[] }>(
+      'GET',
+      `/api/days/${DAY_ID}/status`,
+      { token },
+    );
+    expect(status.body.terminals[0]?.pendingCount).toBe(1);
+    await db.cashDays.update(DAY_ID, { closedAt: now });
+    expect(await unsentCount()).toBe(0);
+  });
+
+  it('correcting the clock backwards does not stop the queue', async () => {
+    await newTerminal('Caixa 1');
+    await openDay({ operatorName: 'Maria', openingFloatCents: 0 }, now);
+    tick(5 * 3_600_000);
+    await sell('pix', 'BZ001');
+    tick(-5 * 3_600_000);
+    await syncOnce(deps);
+    expect(await pendingCount()).toBe(0);
+  });
+
+  it('a database that went back in time receives the day again, and then the sales', async () => {
+    await newTerminal('Caixa 1');
+    const before = await getSetting(SETTING_KEYS.syncCursor, 0);
+    await openDay({ operatorName: 'Maria', openingFloatCents: 5000 }, now);
+    await syncOnce(deps);
+    // Time Travel to before the opening.
+    await server.d1.batch([
+      server.d1.prepare('DELETE FROM cash_day_openings'),
+      server.d1.prepare('DELETE FROM cash_days'),
+      server.d1.prepare("UPDATE meta SET value = ?1 WHERE key = 'seq'").bind(before),
+    ]);
+    await sell('pix', 'BZ001');
+    await sell('pix', 'BZ002');
+    tick(SALE_HOLD_MS);
+    await syncOnce(deps);
+    expect(await pendingCount()).toBe(0);
+    expect(await listProblems()).toEqual([]);
+    const day = await server.d1
+      .prepare('SELECT opening_float_cents, opened_by FROM cash_days')
+      .first();
+    expect(day).toEqual({ opening_float_cents: 5000, opened_by: 'Maria' });
+    const sales = await server.d1.prepare('SELECT COUNT(*) AS n FROM sales').first<{ n: number }>();
+    expect(sales?.n).toBe(2);
+  });
+
+  it('a day in the future is set aside with its sales, without going round in circles', async () => {
+    await newTerminal('Caixa 1');
+    const wrong = new Date(Date.parse(now) + 9 * 86_400_000).toISOString();
+    const right = now;
+    now = wrong;
+    await openDay({ operatorName: 'Maria', openingFloatCents: 0 }, now);
+    await sell('pix', 'BZ001');
+    now = right;
+    await syncOnce(deps);
+    expect(await pendingCount()).toBe(0);
+    expect((await listProblems()).map((problem) => problem.reason).sort()).toEqual([
+      'future_day',
+      'unknown_day',
+    ]);
+    expect(await unsentCount()).toBe(2);
+  });
+
   it('a page that is not the server (Wi-Fi login) counts as no internet', async () => {
     await newTerminal('Caixa 1');
     await openDay({ operatorName: 'Maria', openingFloatCents: 0 }, now);
@@ -364,11 +465,8 @@ describe('one terminal', () => {
     expect(await getSetting(SETTING_KEYS.syncBlocked, null)).toBe('terminal_revoked');
     expect(await pendingCount()).toBe(1);
     expect(await db.sales.get(sale.id)).toBeDefined();
-    // Put back by the coordination: the sale goes out.
-    await server.call('PATCH', `/api/admin/terminals/${identity.terminal.id}`, {
-      admin: true,
-      body: { active: true },
-    });
+    // Linked again with a new code: the sale goes out under the new identity.
+    await pairTerminal(await server.pairingCode(), 'Caixa 1');
     await syncOnce(deps);
     expect(await getSetting(SETTING_KEYS.syncBlocked, null)).toBeNull();
     expect(await pendingCount()).toBe(0);
@@ -498,7 +596,14 @@ describe('two terminals', () => {
     // "Continuar vendendo hoje": the sale enters today's day as late.
     await joinDay(DAY_ID, 'João', { late: true });
     const late = await sell('pix', 'BZ001');
+    const mistake = await sell('pix', 'BZ001');
     tick(SALE_HOLD_MS);
+    await syncOnce(deps);
+    // What was counted at the closing stays as it was; a sale made after it can be cancelled.
+    await expect(cancelSale(early.id, 'Valor errado', now)).rejects.toBeInstanceOf(
+      SessionClosedError,
+    );
+    await cancelSale(mistake.id, 'Valor errado', now);
     await syncOnce(deps);
     expect(await db.sales.get(late.id)).toMatchObject({ lateAfterClose: true, cashDayId: DAY_ID });
     const view = (await getDayView(DAY_ID))!;
@@ -508,5 +613,37 @@ describe('two terminals', () => {
     setDatabase(a);
     await syncOnce(deps);
     expect((await getDayView(DAY_ID))!.summary).toEqual(view.summary);
+  });
+
+  it('a computer off for ten days learns that the day was closed meanwhile', async () => {
+    await newTerminal('Caixa 1');
+    await openDay({ operatorName: 'Maria', openingFloatCents: 0 }, now);
+    await syncOnce(deps);
+    const a = db;
+    await newTerminal('Caixa 2');
+    const b = db;
+    setDatabase(a);
+    const { token } = (await getIdentity())!;
+    await server.call('POST', `/api/days/${DAY_ID}/close`, {
+      token,
+      body: {
+        countedCashCents: 0,
+        cardMachineTotals: [],
+        pixCheckedCents: null,
+        closingNotes: '',
+        closedBy: 'Maria',
+        recounts: 0,
+        force: true,
+      },
+    });
+    tick(10 * 86_400_000);
+    setDatabase(b);
+    expect((await db.cashDays.get(DAY_ID))?.closedAt).toBeNull();
+    await syncOnce(deps);
+    expect(await db.cashDays.get(DAY_ID)).toMatchObject({ closedBy: 'Maria' });
+    expect((await getRegisterSnapshot(now)).state).toMatchObject({
+      kind: 'needs-open',
+      forgotten: [],
+    });
   });
 });

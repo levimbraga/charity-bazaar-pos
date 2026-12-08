@@ -78,6 +78,17 @@ export function PaymentModal({ cart, busy, onChange, onFinalize, onClose }: Paym
   /** Clicking a method selects it with the remaining amount (spec 10.4). */
   function choose(method: PaymentMethod) {
     if (busy) return;
+    if (entry !== null && left > 0) {
+      if (method === entry) {
+        inputRef.current?.focus();
+        return;
+      }
+      // Split payment: the part typed for the other method is kept, never thrown away.
+      if (split && !prefilled && text.trim() !== '') {
+        const next = commitEntry();
+        if (!next || remaining(next) === 0) return;
+      }
+    }
     setError(null);
     try {
       const next = onChange((current) => {

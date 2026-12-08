@@ -19,15 +19,17 @@ export function describeOp(op: SyncOp, code: string): string {
 }
 
 const REASONS: Record<string, string> = {
-  invalid: 'O servidor não aceitou os dados deste registro.',
-  unknown_day: 'O servidor não conhece o dia de caixa deste registro.',
-  unknown_sale: 'O servidor não conhece a venda que este registro cancela.',
-  future_day: 'O dia deste registro está no futuro: confira a data e a hora deste computador.',
-  conflict: 'O servidor já tem um registro diferente com a mesma identificação.',
-  server_error: 'O servidor falhou várias vezes ao receber este registro.',
+  invalid: 'O servidor não aceitou estes dados.',
+  unknown_day: 'O servidor não conhece este dia de caixa.',
+  unknown_sale: 'O servidor não conhece a venda que foi cancelada.',
+  future_day: 'A data está no futuro: confira a data e a hora deste computador.',
+  old_day:
+    'A data é antiga demais para entrar sozinha: confira a data e a hora deste computador e avise a responsável.',
+  conflict: 'O servidor já tem outros dados com a mesma identificação.',
+  server_error: 'O servidor falhou várias vezes ao receber.',
 };
 
 /** Why the operation is on the problems list. */
 export function describeProblem(problem: SyncProblem): string {
-  return REASONS[problem.reason] ?? 'O servidor não aceitou este registro.';
+  return REASONS[problem.reason] ?? 'O servidor não aceitou.';
 }

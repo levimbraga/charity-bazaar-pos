@@ -3,7 +3,7 @@ import { PAYMENT_METHODS } from '@caixa/domain/types';
 import { Link } from 'react-router';
 import { PAYMENT_LABEL, formatBRL, formatTime } from '../../lib/format';
 import { adminApi, type DayWithSummary, type TodayResponse } from '../adminApi';
-import { salesAndPieces } from '../adminText';
+import { differenceText, salesAndPieces } from '../adminText';
 import { ForgottenDays, TerminalStatusList, TerminalsBreakdown } from '../parts';
 import { Card, Figure, Notice, PageTitle, QueryView } from '../ui';
 import { useAdminData } from '../useAdminData';
@@ -43,7 +43,7 @@ function DayNow({ entry, data }: { entry: DayWithSummary; data: TodayResponse })
         <Notice>
           {day.forcedClose && <strong>Fechado com computador pendente. </strong>}
           {late > 0
-            ? 'Chegaram registros depois do fechamento; já estão nos totais. Veja no dia.'
+            ? 'Chegaram vendas ou anotações depois do fechamento; já estão nos totais. Veja no dia.'
             : 'Se esse computador enviar vendas depois, elas entram neste dia, destacadas.'}
         </Notice>
       )}
@@ -63,6 +63,16 @@ function DayNow({ entry, data }: { entry: DayWithSummary; data: TodayResponse })
           />
         ))}
       </div>
+      {closed && (
+        <p className="text-lg" data-testid="today-cash-difference">
+          Dinheiro da gaveta:{' '}
+          <strong>
+            {summary.cash.differenceCents === null
+              ? 'não foi contado'
+              : differenceText(summary.cash.differenceCents)}
+          </strong>
+        </p>
+      )}
       <p className="text-slate-700">{extras.join(' · ')}</p>
 
       <Card title="Por computador">

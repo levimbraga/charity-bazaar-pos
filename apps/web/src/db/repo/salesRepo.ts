@@ -27,7 +27,7 @@ import type {
   UUID,
 } from '@caixa/domain/types';
 import { DRAFT_ID, db, newId } from '../schema';
-import { enqueue } from './outboxRepo';
+import { enqueue, isHeld } from './outboxRepo';
 import { requireIdentity, sellingContext, type SellingContext } from './terminalRepo';
 
 const byPosition = <T extends { position: number }>(a: T, b: T) => a.position - b.position;
@@ -91,7 +91,10 @@ export async function finalizeSale(cart: Cart, now: ISODateTime): Promise<Sale> 
   });
 }
 
-/** A sale can be changed while its day is open, or on the day this terminal keeps selling after closing. */
+/**
+ * A sale can be changed while its day is open. After the closing, only a sale
+ * made after it: the others were already counted and signed for.
+ */
 async function requireChangeableSale(
   saleId: UUID,
   now: ISODateTime,
@@ -100,7 +103,9 @@ async function requireChangeableSale(
   if (!sale) throw new SaleNotFoundError();
   const context = await sellingContext(now);
   const day = await db.cashDays.get(sale.cashDayId);
-  if (!day || (!isDayOpen(day) && day.id !== context?.day.id)) throw new SessionClosedError();
+  if (!day || (!isDayOpen(day) && !(sale.lateAfterClose && day.id === context?.day.id))) {
+    throw new SessionClosedError();
+  }
   if (!context) throw new NoOpenSessionError();
   return { sale, context };
 }
@@ -153,7 +158,7 @@ export async function undoSale(saleId: UUID, now: ISODateTime): Promise<Cart> {
       .equals(saleId)
       .filter((entry) => entry.op.type === 'sale.create')
       .first();
-    if (held && held.notBefore !== null && held.notBefore > now) {
+    if (held && isHeld(held, now)) {
       await db.outbox.delete(held.seq!);
       await db.saleItems.where('saleId').equals(saleId).delete();
       await db.payments.where('saleId').equals(saleId).delete();

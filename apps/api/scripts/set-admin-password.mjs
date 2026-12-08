@@ -43,7 +43,7 @@ export function passwordSql(hash, now = new Date().toISOString()) {
     `  ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at;`,
     `DELETE FROM admin_sessions;`,
     // Also the way out when someone else's wrong passwords locked the panel.
-    `DELETE FROM login_attempts WHERE kind = 'login';`,
+    `DELETE FROM login_attempts;`,
     `INSERT INTO audit_log (at, actor, action, detail)`,
     `  VALUES ('${now}', 'system', 'admin.password_set_by_script', '{}');`,
   ].join('\n');
