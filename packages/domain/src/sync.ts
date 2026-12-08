@@ -24,10 +24,11 @@ export const PUSH_MAX_OPS = 50;
 export const PUSH_MAX_BYTES = 256 * 1024;
 /**
  * A pull returns at most this many sales (and movements); `hasMore` asks for
- * another round. Small pages keep each request inside the free plan's 10 ms of
- * CPU. It must stay above PUSH_MAX_OPS: rows written together are never split.
+ * another round. Small pages keep each request (above all the first load of a
+ * new computer) well inside the free plan's 10 ms of CPU. It must not go below
+ * PUSH_MAX_OPS: rows written together are never split.
  */
-export const PULL_MAX_ROWS = 100;
+export const PULL_MAX_ROWS = 50;
 /** A sale waits this long in the outbox, so "Desfazer" can still erase it for real. */
 export const SALE_HOLD_MS = 15_000;
 /**

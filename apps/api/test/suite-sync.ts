@@ -594,7 +594,7 @@ export function syncSuite(getDb: () => D1Like): void {
     it('pages a long history without losing or repeating a sale', async () => {
       const { token } = await api.pair('Caixa 1');
       await api.push(token, [openOp()]);
-      const total = PULL_MAX_ROWS + 50;
+      const total = PULL_MAX_ROWS * 2 + 50;
       const sent: string[] = [];
       for (let start = 0; start < total; start += PUSH_MAX_OPS) {
         const ops = Array.from({ length: PUSH_MAX_OPS }, (_, i) =>
@@ -622,7 +622,7 @@ export function syncSuite(getDb: () => D1Like): void {
         if (!page.hasMore) break;
         expect(pages).toBeLessThan(10);
       }
-      expect(pages).toBe(2);
+      expect(pages).toBe(3);
       expect(received).toHaveLength(total);
       expect(new Set(received)).toEqual(new Set(sent));
     });
@@ -986,6 +986,16 @@ export function syncSuite(getDb: () => D1Like): void {
         'ok',
         'ok',
       ]);
+
+      // the stored summary of the day is up to date right away, before anybody asks for a report
+      const stored = await api.db
+        .prepare('SELECT closing_summary FROM cash_days WHERE id = ?1')
+        .bind(DAY)
+        .first<{ closing_summary: string }>();
+      expect(JSON.parse(stored?.closing_summary ?? 'null')).toMatchObject({
+        grossCents: 10_500,
+        late: { salesCount: 1, grossCents: 2500, cancelledCount: 1, movementsCount: 1 },
+      });
 
       const pulled = (await api.pull(a.token, cursor)).body;
       const byId = new Map<string, { lateAfterClose: boolean; status: string }>(

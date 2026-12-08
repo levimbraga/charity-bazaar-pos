@@ -148,6 +148,34 @@ describe('entering the panel', () => {
   });
 });
 
+describe('password of the panel', () => {
+  it('asks for 14 characters, suggests a phrase and then changes it', async () => {
+    const user = userEvent.setup();
+    openPanel('/admin/config', { signedIn: true });
+    const next = await screen.findByLabelText('Senha nova');
+    const hint = document.getElementById(next.getAttribute('aria-describedby') ?? '');
+    expect(hint?.textContent).toContain(
+      "Pelo menos 14 caracteres: use uma frase, por exemplo 'bazar casa transitória 2027'",
+    );
+    const change = async (password: string) => {
+      await user.clear(next);
+      await user.type(next, password);
+      await user.clear(screen.getByLabelText('Repita a senha nova'));
+      await user.type(screen.getByLabelText('Repita a senha nova'), password);
+      await user.click(screen.getByRole('button', { name: 'Trocar a senha' }));
+    };
+    await user.type(screen.getByLabelText('Senha atual'), ADMIN_PASSWORD);
+    await change('treze letras!');
+    expect((await pageAlert()).textContent).toMatch(/pelo menos 14 caracteres/);
+    await change('catorze letras');
+    expect(await screen.findByText(/Senha alterada/)).toBeDefined();
+    const entered = await server.call('POST', '/api/admin/login', {
+      body: { password: 'catorze letras' },
+    });
+    expect(entered.status).toBe(200);
+  });
+});
+
 describe('price tiers', () => {
   it('warns about the labels and the print-shop tags before changing a price', async () => {
     const user = userEvent.setup();

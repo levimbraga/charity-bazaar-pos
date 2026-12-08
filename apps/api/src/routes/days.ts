@@ -18,10 +18,10 @@ import { fail, readBody, type Ctx } from '../http';
 import {
   openingsStatement,
   participantsStatement,
-  recordStatements,
-  recordsFrom,
   statusesFrom,
   summarize,
+  totalsFrom,
+  totalsStatements,
 } from '../repo';
 import { dayFromRow, type DayRow, type OpeningRow } from '../rows';
 
@@ -88,12 +88,12 @@ days.post('/:id/preview', async (c) => {
   const loaded = await loadDay(c, id);
   if (!loaded) return fail(c, 404, 'unknown_day');
   const day = dayFromRow(loaded.row, loaded.openings);
-  const records = recordsFrom(await db.batch(recordStatements(db, JSON.stringify([id]))));
+  const totals = totalsFrom(await db.batch(totalsStatements(db, JSON.stringify([id]))));
   const response: DaySummaryResponse = {
     day,
     terminals: loaded.terminals,
     // A closed day shows what was recorded at closing, not what is typed now.
-    summary: day.closedAt === null ? summarize(day, records, body.value) : summarize(day, records),
+    summary: day.closedAt === null ? summarize(day, totals, body.value) : summarize(day, totals),
     serverTime: c.get('now'),
   };
   return c.json(response);
@@ -144,10 +144,10 @@ days.post('/:id/close', async (c) => {
   for (let round = 0; round < CLOSE_ROUNDS; round += 1) {
     const read = await db.batch([
       db.prepare("SELECT value FROM meta WHERE key = 'seq'"),
-      ...recordStatements(db, JSON.stringify([id])),
+      ...totalsStatements(db, JSON.stringify([id])),
     ]);
     const seq = rowsOf<{ value: number }>(read[0])[0]?.value ?? 0;
-    const summary = summarize(day, recordsFrom(read, 1));
+    const summary = summarize(day, totalsFrom(read, 1));
     const { seen } = body.value;
     if (
       seen &&

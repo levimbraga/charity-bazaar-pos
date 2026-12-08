@@ -109,82 +109,41 @@ function check(expectedCents: number, informedCents: Cents | null): ClosingCheck
   };
 }
 
+function addTotals(into: DayTotals, from: DayTotals): void {
+  into.salesCount += from.salesCount;
+  into.itemsCount += from.itemsCount;
+  into.grossCents = sumCents([into.grossCents, from.grossCents]);
+  for (const method of Object.keys(into.byMethod) as PaymentMethod[]) {
+    into.byMethod[method] = sumCents([into.byMethod[method], from.byMethod[method]]);
+  }
+  into.changeGivenCents = sumCents([into.changeGivenCents, from.changeGivenCents]);
+  into.cancelledCount += from.cancelledCount;
+  into.cancelledCents = sumCents([into.cancelledCents, from.cancelledCents]);
+  into.withdrawalsCount += from.withdrawalsCount;
+  into.withdrawalsCents = sumCents([into.withdrawalsCents, from.withdrawalsCents]);
+  into.depositsCount += from.depositsCount;
+  into.depositsCents = sumCents([into.depositsCents, from.depositsCents]);
+}
+
+export function emptyTerminalTotals(terminalId: UUID, terminalCode: string): TerminalTotals {
+  return { terminalId, terminalCode, ...emptyTotals() };
+}
+
 /**
- * Consolidated totals of a cash day, for all terminals and per terminal.
- * Only records of this day are considered; cancelled sales stay out of every
- * money total. The number of pieces comes from `sale.itemCount`, so the items
- * are not needed (the server does not have to read them). The counted amounts never change what is expected (blind count):
- * they only produce the differences.
+ * The summary of a day from the totals of each terminal. Every rule of the
+ * closing (what is expected, the differences) is here: the terminals get the
+ * totals from `summarizeDay`, the server adds them up in the database.
+ * The counted amounts never change what is expected (blind count): they only
+ * produce the differences.
  */
-export function summarizeDay(
-  day: CashDay,
-  sales: readonly Sale[],
-  payments: readonly Payment[],
-  movements: readonly CashMovement[],
+export function summaryFromTotals(
+  day: Pick<CashDay, 'id' | 'openingFloatCents'> & ClosingCounts,
+  perTerminal: readonly TerminalTotals[],
+  late: LateTotals,
   counts: ClosingCounts = day,
 ): DaySummary {
   const total = emptyTotals();
-  const perTerminal = new Map<UUID, TerminalTotals>();
-  const totalsOf = (terminalId: UUID, terminalCode: string): TerminalTotals => {
-    let totals = perTerminal.get(terminalId);
-    if (!totals) {
-      totals = { terminalId, terminalCode, ...emptyTotals() };
-      perTerminal.set(terminalId, totals);
-    }
-    return totals;
-  };
-  const late: LateTotals = { salesCount: 0, grossCents: 0, cancelledCount: 0, movementsCount: 0 };
-
-  const completed = new Map<UUID, TerminalTotals>();
-  for (const sale of sales) {
-    if (sale.cashDayId !== day.id) continue;
-    const terminal = totalsOf(sale.terminalId, sale.terminalCode);
-    if (sale.status === 'completed') {
-      completed.set(sale.id, terminal);
-      for (const totals of [total, terminal]) {
-        totals.salesCount += 1;
-        totals.itemsCount += sale.itemCount;
-        totals.grossCents = sumCents([totals.grossCents, sale.totalCents]);
-      }
-      if (sale.lateAfterClose) {
-        late.salesCount += 1;
-        late.grossCents = sumCents([late.grossCents, sale.totalCents]);
-      }
-    } else {
-      for (const totals of [total, terminal]) {
-        totals.cancelledCount += 1;
-        totals.cancelledCents = sumCents([totals.cancelledCents, sale.totalCents]);
-      }
-      if (sale.lateAfterClose) late.cancelledCount += 1;
-    }
-  }
-
-  for (const payment of payments) {
-    const terminal = completed.get(payment.saleId);
-    if (!terminal) continue;
-    for (const totals of [total, terminal]) {
-      totals.byMethod[payment.method] = sumCents([
-        totals.byMethod[payment.method],
-        payment.amountCents,
-      ]);
-      totals.changeGivenCents = sumCents([totals.changeGivenCents, payment.changeCents ?? 0]);
-    }
-  }
-
-  for (const movement of movements) {
-    if (movement.cashDayId !== day.id) continue;
-    const terminal = totalsOf(movement.terminalId, movement.terminalCode);
-    for (const totals of [total, terminal]) {
-      if (movement.type === 'withdrawal') {
-        totals.withdrawalsCount += 1;
-        totals.withdrawalsCents = sumCents([totals.withdrawalsCents, movement.amountCents]);
-      } else {
-        totals.depositsCount += 1;
-        totals.depositsCents = sumCents([totals.depositsCents, movement.amountCents]);
-      }
-    }
-    if (movement.lateAfterClose) late.movementsCount += 1;
-  }
+  for (const terminal of perTerminal) addTotals(total, terminal);
 
   const expectedCash =
     sumCents([day.openingFloatCents, total.byMethod.cash, total.depositsCents]) -
@@ -201,11 +160,79 @@ export function summarizeDay(
     card: check(sumCents([total.byMethod.debit, total.byMethod.credit]), cardInformed),
     pix: check(total.byMethod.pix, counts.pixCheckedCents),
     cardMachineTotals: machines,
-    byTerminal: [...perTerminal.values()].sort((a, b) =>
-      a.terminalCode.localeCompare(b.terminalCode),
-    ),
+    byTerminal: [...perTerminal].sort((a, b) => a.terminalCode.localeCompare(b.terminalCode)),
     late,
   };
+}
+
+/**
+ * Consolidated totals of a cash day, for all terminals and per terminal.
+ * Only records of this day are considered; cancelled sales stay out of every
+ * money total. The number of pieces comes from `sale.itemCount`, so the items
+ * are not needed.
+ */
+export function summarizeDay(
+  day: CashDay,
+  sales: readonly Sale[],
+  payments: readonly Payment[],
+  movements: readonly CashMovement[],
+  counts: ClosingCounts = day,
+): DaySummary {
+  const perTerminal = new Map<UUID, TerminalTotals>();
+  const totalsOf = (terminalId: UUID, terminalCode: string): TerminalTotals => {
+    let totals = perTerminal.get(terminalId);
+    if (!totals) {
+      totals = emptyTerminalTotals(terminalId, terminalCode);
+      perTerminal.set(terminalId, totals);
+    }
+    return totals;
+  };
+  const late: LateTotals = { salesCount: 0, grossCents: 0, cancelledCount: 0, movementsCount: 0 };
+
+  const completed = new Map<UUID, TerminalTotals>();
+  for (const sale of sales) {
+    if (sale.cashDayId !== day.id) continue;
+    const totals = totalsOf(sale.terminalId, sale.terminalCode);
+    if (sale.status === 'completed') {
+      completed.set(sale.id, totals);
+      totals.salesCount += 1;
+      totals.itemsCount += sale.itemCount;
+      totals.grossCents = sumCents([totals.grossCents, sale.totalCents]);
+      if (sale.lateAfterClose) {
+        late.salesCount += 1;
+        late.grossCents = sumCents([late.grossCents, sale.totalCents]);
+      }
+    } else {
+      totals.cancelledCount += 1;
+      totals.cancelledCents = sumCents([totals.cancelledCents, sale.totalCents]);
+      if (sale.lateAfterClose) late.cancelledCount += 1;
+    }
+  }
+
+  for (const payment of payments) {
+    const totals = completed.get(payment.saleId);
+    if (!totals) continue;
+    totals.byMethod[payment.method] = sumCents([
+      totals.byMethod[payment.method],
+      payment.amountCents,
+    ]);
+    totals.changeGivenCents = sumCents([totals.changeGivenCents, payment.changeCents ?? 0]);
+  }
+
+  for (const movement of movements) {
+    if (movement.cashDayId !== day.id) continue;
+    const totals = totalsOf(movement.terminalId, movement.terminalCode);
+    if (movement.type === 'withdrawal') {
+      totals.withdrawalsCount += 1;
+      totals.withdrawalsCents = sumCents([totals.withdrawalsCents, movement.amountCents]);
+    } else {
+      totals.depositsCount += 1;
+      totals.depositsCents = sumCents([totals.depositsCents, movement.amountCents]);
+    }
+    if (movement.lateAfterClose) late.movementsCount += 1;
+  }
+
+  return summaryFromTotals(day, [...perTerminal.values()], late, counts);
 }
 
 export type IntegrityProblem =

@@ -181,8 +181,11 @@ describe('request schemas', () => {
     expect(parseWith(AdminLoginSchema, { password: '' }).ok).toBe(false);
     expect(parseWith(AdminLoginSchema, { password: 'x'.repeat(201) }).ok).toBe(false);
     expect(parseWith(AdminLoginSchema, { password: 'qualquer' }).ok).toBe(true);
-    expect(parseWith(ChangePasswordSchema, { newPassword: 'curta' }).ok).toBe(false);
-    expect(parseWith(ChangePasswordSchema, { newPassword: 'bem-comprida-1' }).ok).toBe(true);
+    expect(parseWith(ChangePasswordSchema, { newPassword: 'x'.repeat(13) }).ok).toBe(false);
+    expect(parseWith(ChangePasswordSchema, { newPassword: 'x'.repeat(14) }).ok).toBe(true);
+    expect(parseWith(ChangePasswordSchema, { newPassword: 'bazar casa transitória 2027' }).ok).toBe(
+      true,
+    );
   });
 
   it('price tiers: positive integer price, known colour', () => {

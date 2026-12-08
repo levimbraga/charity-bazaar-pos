@@ -1,4 +1,4 @@
-import { ADMIN_PASSWORD_MAX, ADMIN_PASSWORD_MIN } from '@caixa/domain/schemas';
+import { ADMIN_PASSWORD_HINT, ADMIN_PASSWORD_MAX, ADMIN_PASSWORD_MIN } from '@caixa/domain/schemas';
 import { useId, useState, type FormEvent } from 'react';
 import { Button } from '../../components/Button';
 import { useToast } from '../../components/toastContext';
@@ -126,7 +126,7 @@ function PasswordForm() {
     if (current === '') return setError('Digite a senha atual.');
     if (next.length < ADMIN_PASSWORD_MIN) {
       return setError(
-        `A senha nova precisa ter pelo menos ${ADMIN_PASSWORD_MIN} letras ou números.`,
+        `A senha nova precisa ter pelo menos ${ADMIN_PASSWORD_MIN} caracteres: ${ADMIN_PASSWORD_HINT}.`,
       );
     }
     if (next !== again) return setError('As duas senhas novas não são iguais. Digite de novo.');
@@ -191,7 +191,7 @@ function PasswordForm() {
           next,
           setNext,
           'new-password',
-          `Pelo menos ${ADMIN_PASSWORD_MIN} letras ou números. Uma frase curta é fácil de lembrar e difícil de adivinhar.`,
+          `Pelo menos ${ADMIN_PASSWORD_MIN} caracteres: ${ADMIN_PASSWORD_HINT}. Invente a sua, não use o exemplo.`,
         )}
         {field(againId, 'Repita a senha nova', again, setAgain, 'new-password')}
         {error && (

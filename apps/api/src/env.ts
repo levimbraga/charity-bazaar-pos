@@ -8,6 +8,12 @@ export interface Env {
   ENVIRONMENT: string;
   /** '1' only in the local environment: enables the test helpers. */
   ALLOW_TEST_RESET?: string;
+  /**
+   * Secret of the published environments: the hash of the initial password of
+   * the panel (`pnpm admin:set-password --env …`). It is valid until the password
+   * is changed in the panel, which stores the new hash in the database.
+   */
+  ADMIN_PASSWORD_HASH?: string;
 }
 
 export interface Variables {

@@ -423,13 +423,23 @@ async function check(scenario: Scenario): Promise<void> {
 }
 
 describe('three terminals, 300 random operations, hostile network', () => {
-  it('converges with nothing lost and nothing counted twice (seed 20261207)', async () => {
-    const scenario = await run(20261207);
-    await check(scenario);
-    // The run really exercised what it claims to.
-    const { counters } = scenario;
-    expect(scenario.closedAt).not.toBeNull();
-    expect(scenario.sales.size).toBeGreaterThan(60);
+  const together: Record<string, number> = {};
+
+  it.each([20261207, 1, 2, 3, 4, 5, 6, 7, 8])(
+    'converges with nothing lost and nothing counted twice (seed %i)',
+    async (seed) => {
+      const scenario = await run(seed);
+      await check(scenario);
+      expect(scenario.closedAt).not.toBeNull();
+      expect(scenario.sales.size).toBeGreaterThan(40);
+      for (const [what, times] of Object.entries(scenario.counters)) {
+        together[what] = (together[what] ?? 0) + times;
+      }
+    },
+  );
+
+  // Which accidents one seed meets depends on how many requests it makes, so this looks at all of them.
+  it('the runs above really exercised what they claim to', () => {
     for (const what of [
       'net: request lost',
       'net: answer lost',
@@ -444,11 +454,7 @@ describe('three terminals, 300 random operations, hostile network', () => {
       'movement',
       'keep selling after closing',
     ]) {
-      expect(counters[what] ?? 0, what).toBeGreaterThan(0);
+      expect(together[what] ?? 0, what).toBeGreaterThan(5);
     }
-  });
-
-  it.each([1, 2, 3, 4, 5, 6, 7, 8])('converges with seed %i too', async (seed) => {
-    await check(await run(seed));
   });
 });

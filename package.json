@@ -13,11 +13,11 @@
     "test:coverage": "pnpm --filter @caixa/domain test:coverage",
     "test:e2e": "pnpm --filter @caixa/web test:e2e",
     "screenshots": "pnpm --filter @caixa/web screenshots",
-    "cloudflare:login": "pnpm --filter @caixa/api exec wrangler login",
     "deploy:staging": "node apps/api/scripts/publish.mjs staging",
     "deploy:production": "node apps/api/scripts/publish.mjs production",
     "admin:set-password": "node apps/api/scripts/set-admin-password.mjs",
     "smoke": "node apps/api/scripts/smoke.mjs",
+    "measure:staging": "node apps/api/scripts/measure-cpu.mjs",
     "typecheck": "pnpm -r typecheck",
     "lint": "eslint . --max-warnings 0 && node scripts/check-invisible-chars.mjs",
     "format": "prettier --write ."

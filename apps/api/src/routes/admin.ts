@@ -3,7 +3,7 @@ import { nextTierCode } from '@caixa/domain/barcode';
 import { validateTerminalName } from '@caixa/domain/cashDay';
 import type { DaySummary } from '@caixa/domain/closing';
 import { cashDayIdFor, isCashDayId, isMonthKey, previousMonth } from '@caixa/domain/dates';
-import { buildMonthReport, type MonthDayInput, type MonthReport } from '@caixa/domain/monthReport';
+import { buildMonthReport, type MonthReport } from '@caixa/domain/monthReport';
 import {
   AdminLoginSchema,
   ChangePasswordSchema,
@@ -25,16 +25,27 @@ import { Hono } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { ADMIN_SESSION_MS, adminCookieName, requireAdmin, sameOrigin } from '../auth';
 import { hashPassword, randomDigits, randomToken, sha256Hex, verifyPassword } from '../crypto';
-import { SEQ, auditStatement, bumpConfigSeq, bumpSeq, rowsOf, type D1Statement } from '../d1';
+import {
+  SEQ,
+  auditStatement,
+  bumpConfigSeq,
+  bumpSeq,
+  rowsOf,
+  type D1Like,
+  type D1Statement,
+} from '../d1';
 import { isLocal, type AppEnv } from '../env';
 import { clientIp, fail, readBody } from '../http';
 import { addressKey, releaseAttempt, takeAttempt } from '../limits';
 import {
   SETTING_KEYS,
+  SUMMARIES_PER_REQUEST,
   configFrom,
   configStatements,
   daySummaries,
   daysFrom,
+  keepsSummary,
+  missingSummaries,
   openingsStatement,
   participantsStatement,
   salesPage,
@@ -60,7 +71,6 @@ import { PAIRING_CODE_MS, pairingCodeHash } from './pair';
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** Each request has 10 ms of CPU on the free plan: big answers come in pieces. */
 const SALES_PER_PAGE = 100;
-const SUMMARIES_PER_REQUEST = 1;
 /** The current password must have been typed this recently to set a new one. */
 const PASSWORD_CHANGE_MS = 60 * 1000;
 const later = (now: string, ms: number): string => new Date(Date.parse(now) + ms).toISOString();
@@ -149,13 +159,14 @@ admin.post('/login', async (c) => {
     .prepare('SELECT value FROM settings WHERE key = ?1')
     .bind(SETTING_KEYS.adminPassword)
     .first<{ value: string }>();
-  if (!stored) {
+  const hash = stored?.value ?? c.env.ADMIN_PASSWORD_HASH;
+  if (!hash) {
     // The password is created by `pnpm admin:set-password`, never by the app itself.
     await releaseAttempt(db, attempt.id);
     return fail(c, 503, 'admin_not_configured');
   }
 
-  if (!(await verifyPassword(body.value.password, stored.value))) {
+  if (!(await verifyPassword(body.value.password, hash))) {
     await auditStatement(db, now, 'system', 'admin.login_failed', { ip }).run();
     return fail(c, 401, 'wrong_password', { attemptsLeft: attempt.attemptsLeft });
   }
@@ -436,16 +447,16 @@ admin.put('/settings', async (c) => {
 // ---- Reports ----------------------------------------------------------------------
 
 async function withSummaries(
-  c: { env: AppEnv['Bindings'] },
+  db: D1Like,
+  todayId: string,
   rows: readonly DayRow[],
 ): Promise<DayWithSummary[]> {
   if (rows.length === 0) return [];
-  const db = c.env.DB;
   const openings = await openingsStatement(
     db,
     JSON.stringify(rows.map((row) => row.id)),
   ).all<OpeningRow>();
-  const summaries = await daySummaries(db, rows);
+  const summaries = await daySummaries(db, rows, todayId);
   return rows.map((row) => ({
     day: dayFromRow(row, openings.results),
     summary: summaries.get(row.id) as DaySummary,
@@ -462,7 +473,7 @@ admin.get('/today', async (c) => {
       .bind(todayId),
     db.prepare(`SELECT ${TERMINAL_COLUMNS} FROM terminals ORDER BY length(short_code), short_code`),
   ]);
-  const all = await withSummaries(c, rowsOf<DayRow>(dayRows));
+  const all = await withSummaries(db, todayId, rowsOf<DayRow>(dayRows));
   const response: TodayResponse = {
     serverTime: now,
     todayId,
@@ -476,36 +487,59 @@ admin.get('/today', async (c) => {
 admin.get('/month', async (c) => {
   const month = c.req.query('month') ?? '';
   if (!isMonthKey(month)) return fail(c, 400, 'invalid', { detail: 'month' });
+  const db = c.env.DB;
+  const todayId = cashDayIdFor(c.get('now'));
+  const inMonth = 'day_key >= ?1 AND day_key <= ?2';
+  const range = (key: string): [string, string] => [`${key}-01`, `${key}-31`];
   const previous = previousMonth(month);
-  const rows = await c.env.DB.prepare(
-    'SELECT * FROM cash_days WHERE day_key >= ?1 AND day_key <= ?2 ORDER BY day_key',
-  )
-    .bind(`${previous}-01`, `${month}-31`)
-    .all<DayRow>();
-  // Late records erase a day's stored totals. Many of them at once are computed
-  // again one per request; each one is stored, so the panel only has to insist.
-  const stale = rows.results.filter(
-    (row) => row.closed_at !== null && row.closing_summary === null,
+  const [current, before] = await db.batch([
+    db.prepare(`SELECT * FROM cash_days WHERE ${inMonth} ORDER BY day_key`).bind(...range(month)),
+    // Only the total of the previous month is shown: the database reads it out of the summaries.
+    db
+      .prepare(
+        `SELECT id, closed_at, json_extract(closing_summary, '$.grossCents') AS gross_cents
+         FROM cash_days WHERE ${inMonth} ORDER BY day_key`,
+      )
+      .bind(...range(previous)),
+  ]);
+  const rows = rowsOf<DayRow>(current);
+  const rowsBefore = rowsOf<Pick<DayRow, 'id' | 'closed_at'> & { gross_cents: number | null }>(
+    before,
   );
-  if (stale.length > SUMMARIES_PER_REQUEST) {
-    await daySummaries(c.env.DB, stale.slice(0, SUMMARIES_PER_REQUEST));
-    return c.json({ preparing: stale.length - SUMMARIES_PER_REQUEST } satisfies MonthPreparing);
+
+  // The report reads the summaries written at the closing. Days that lack one
+  // (forgotten open, a late sale) are computed in lots, apart from the report;
+  // each lot is kept, so the panel only has to ask again.
+  const missingBefore = rowsBefore.filter((row) => row.gross_cents === null);
+  const stale = [...rows.filter((row) => row.closing_summary === null), ...missingBefore]
+    .filter((row) => keepsSummary(row, todayId))
+    .map((row) => row.id);
+  if (stale.length > 0) {
+    const lot = stale.slice(0, SUMMARIES_PER_REQUEST);
+    await missingSummaries(db, lot, todayId);
+    return c.json({ preparing: stale.length - lot.length } satisfies MonthPreparing);
   }
-  const all = await withSummaries(c, rows.results);
-  const inMonth = (entry: DayWithSummary, key: string): boolean =>
-    entry.day.id.includes(`-${key}-`);
-  const days: MonthDayInput[] = all.filter((entry) => inMonth(entry, month));
-  const before = all.filter((entry) => inMonth(entry, previous));
+
+  // Today, still open, is the only day added up here.
+  const openBefore = await missingSummaries(
+    db,
+    missingBefore.map((row) => row.id),
+    todayId,
+  );
+  const days = await withSummaries(db, todayId, rows);
   const response: MonthResponse = {
     serverTime: c.get('now'),
     report: buildMonthReport(
       month,
       days,
-      before.length === 0
+      rowsBefore.length === 0
         ? null
-        : before.reduce((total, entry) => total + entry.summary.grossCents, 0),
+        : rowsBefore.reduce(
+            (total, row) => total + (row.gross_cents ?? openBefore.get(row.id)?.grossCents ?? 0),
+            0,
+          ),
     ),
-    days: all.filter((entry) => inMonth(entry, month)),
+    days,
   };
   return c.json(response);
 });
@@ -528,7 +562,7 @@ admin.get('/days/:id', async (c) => {
   const response: DayHeadResponse = {
     serverTime: c.get('now'),
     day: dayFromRow(row, rowsOf<OpeningRow>(results[0])),
-    summary: (await daySummaries(db, [row])).get(id) as DaySummary,
+    summary: (await daySummaries(db, [row], cashDayIdFor(c.get('now')))).get(id) as DaySummary,
     terminals: statusesFrom(results[1], row),
     movements: rowsOf<MovementRow>(results[2]).map(movementFromRow),
   };

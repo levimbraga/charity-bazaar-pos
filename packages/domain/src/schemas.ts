@@ -27,7 +27,9 @@ import type { TierColorKey } from './types';
 
 /** The largest total of a single sale: 200 lines of 999 pieces would be absurd; cap at R$ 999.999,99. */
 export const MAX_SALE_CENTS = 99_999_999;
-export const ADMIN_PASSWORD_MIN = 10;
+export const ADMIN_PASSWORD_MIN = 14;
+/** Shown wherever a password of the panel is chosen. */
+export const ADMIN_PASSWORD_HINT = "use uma frase, por exemplo 'bazar casa transitória 2027'";
 export const ADMIN_PASSWORD_MAX = 200;
 export const PIN_PATTERN = /^\d{4}$/;
 export const PAIRING_CODE_PATTERN = /^\d{6}$/;

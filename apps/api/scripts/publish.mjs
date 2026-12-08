@@ -64,7 +64,7 @@ async function main() {
       stdio: 'ignore',
     });
   } catch {
-    throw new Error('Ninguém entrou na conta. Rode antes: pnpm cloudflare:login');
+    throw new Error('Sem acesso à conta. Confira o token em apps/api/.env (README, "Publicar").');
   }
   run(['exec', 'wrangler', 'whoami']);
   if (target === 'production') await confirmProduction();

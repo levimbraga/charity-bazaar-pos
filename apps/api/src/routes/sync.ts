@@ -31,7 +31,14 @@ import { requireTerminal } from '../auth';
 import { SEQ, bumpSeq, rowsOf, type D1Statement } from '../d1';
 import type { AppEnv } from '../env';
 import { fail, readJson } from '../http';
-import { bundlesFrom, configFrom, configStatements, daysFrom } from '../repo';
+import {
+  SUMMARIES_PER_REQUEST,
+  bundlesFrom,
+  configFrom,
+  configStatements,
+  daysFrom,
+  missingSummaries,
+} from '../repo';
 import {
   movementFromRow,
   saleFromRow,
@@ -161,7 +168,7 @@ sync.post('/push', async (c) => {
   const newPayments: object[] = [];
   const cancels: object[] = [];
   const newMovements: object[] = [];
-  /** Days that received something: if one is already closed, its stored summary is stale. */
+  /** Days that received something: the stored summary, if there is one, is stale. */
   const touchedDays = new Set<string>();
 
   for (const { index, op } of valid) {
@@ -316,14 +323,13 @@ sync.post('/push', async (c) => {
     newDays.length + openings.length + newSales.length + cancels.length + newMovements.length > 0;
   if (hasWrites) {
     statements.push(bumpSeq(db));
-    // Late records make the stored summary of a closed day stale. This runs
-    // before the inserts only for clarity: `closed_at` does not change here.
+    // Late records make the stored summary of the day stale. Erased in the same
+    // transaction: nobody can read the old totals once the sale is in.
     statements.push(
       db
         .prepare(
           `UPDATE cash_days SET closing_summary = NULL
-           WHERE closed_at IS NOT NULL AND closing_summary IS NOT NULL
-             AND id IN (SELECT value FROM json_each(?1))`,
+           WHERE closing_summary IS NOT NULL AND id IN (SELECT value FROM json_each(?1))`,
         )
         .bind(JSON.stringify([...touchedDays])),
     );
@@ -443,6 +449,17 @@ sync.post('/push', async (c) => {
   }
   // If the transaction fails nothing was applied: the terminal sends it again.
   if (statements.length > 0) await db.batch(statements);
+
+  // A sale that arrived after the closing: the summary of that day is made again now.
+  const late = [...touchedDays].filter((dayId) => knownDays.get(dayId) === true);
+  if (late.length > 0) {
+    try {
+      await missingSummaries(db, late.slice(0, SUMMARIES_PER_REQUEST), cashDayIdFor(now));
+    } catch (error) {
+      // The sales are safely stored, and the report computes what is missing.
+      console.error(error);
+    }
+  }
 
   const response: PushResponse = { results, serverTime: now };
   return c.json(response);

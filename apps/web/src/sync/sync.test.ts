@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { addTier, emptyCart } from '@caixa/domain/cart';
 import { SessionClosedError } from '@caixa/domain/errors';
 import { addPayment } from '@caixa/domain/payment';
-import { PUSH_MAX_OPS, SALE_HOLD_MS, type PullResponse } from '@caixa/domain/sync';
+import { PULL_MAX_ROWS, PUSH_MAX_OPS, SALE_HOLD_MS, type PullResponse } from '@caixa/domain/sync';
 import { DAY_ID, T0 } from '@caixa/domain/test/factories';
 import type { Cart } from '@caixa/domain/types';
 import { getDayView, joinDay, openDay } from '../db/repo/cashDaysRepo';
@@ -290,6 +290,38 @@ describe('one terminal', () => {
     expect(view.data.movements).toHaveLength(1);
   });
 
+  it('a new computer receives a busy day in small pages and continues where it stopped', async () => {
+    await newTerminal('Caixa 1');
+    await openDay({ operatorName: 'Maria', openingFloatCents: 0 }, now);
+    const total = PULL_MAX_ROWS * 2 + 10;
+    for (let index = 0; index < total; index += 1) await sell('pix', 'BZ001');
+    tick(SALE_HOLD_MS);
+    await syncOnce(deps);
+
+    const pages: number[] = [];
+    let failAt = 2;
+    configureApi({
+      fetch: async (input, init) => {
+        if (!String(input).includes('/api/sync/pull')) return server.fetch(input, init);
+        if (pages.length === failAt) {
+          failAt = -1;
+          throw new TypeError('connection lost');
+        }
+        const response = await server.fetch(input, init);
+        pages.push(((await response.clone().json()) as PullResponse).sales.length);
+        return response;
+      },
+    });
+    await expect(newTerminal('Caixa 2')).rejects.toBeInstanceOf(NetworkError);
+    expect((await getDayView(DAY_ID))!.summary.salesCount).toBe(pages[0]! + pages[1]!);
+    await syncOnce(deps);
+
+    expect((await getDayView(DAY_ID))!.summary.salesCount).toBe(total);
+    expect(Math.max(...pages)).toBeLessThanOrEqual(PULL_MAX_ROWS);
+    // every sale came exactly once: nothing was asked again after the failure
+    expect(pages.reduce((sum, size) => sum + size, 0)).toBe(total);
+  });
+
   it('sends a long queue in batches', async () => {
     await newTerminal('Caixa 1');
     await openDay({ operatorName: 'Maria', openingFloatCents: 0 }, now);
@@ -298,7 +330,8 @@ describe('one terminal', () => {
     const before = server.requests;
     await syncOnce(deps);
     expect(await pendingCount()).toBe(0);
-    expect(server.requests - before).toBe(3); // two pushes and one pull
+    const pulls = Math.ceil((PUSH_MAX_OPS + 20) / PULL_MAX_ROWS);
+    expect(server.requests - before).toBe(2 + pulls); // two pushes and the pages of the pull
     expect((await getDayView(DAY_ID))!.summary.salesCount).toBe(PUSH_MAX_OPS + 20);
   });
 

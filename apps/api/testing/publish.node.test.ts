@@ -2,6 +2,7 @@
 // and the check of a published address must notice what is wrong.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { parseStaging, summarizeSamples, takeObjects } from '../scripts/measure-cpu.mjs';
 import { databaseId, parseTarget } from '../scripts/publish.mjs';
 import { parseAddress, smoke } from '../scripts/smoke.mjs';
 
@@ -92,5 +93,38 @@ describe('smoke check', () => {
     expect(
       await but('/api/admin/login', () => new Response('error code: 1102', { status: 503 })),
     ).toEqual([expect.stringContaining('1102')]);
+  });
+});
+
+describe('measuring on staging', () => {
+  it('refuses any address that is not staging: it creates sales', () => {
+    expect(parseStaging('https://caixa-bazar-staging.conta.workers.dev/admin')).toBe(
+      'https://caixa-bazar-staging.conta.workers.dev',
+    );
+    for (const wrong of [
+      undefined,
+      'https://caixa-bazar.conta.workers.dev',
+      'http://caixa-bazar-staging.conta.workers.dev',
+    ]) {
+      expect(() => parseStaging(wrong)).toThrow('staging');
+    }
+  });
+
+  it('reads whole events out of a stream cut anywhere', () => {
+    const first = { cpuTime: 3, logs: ['a } in a "text"'] };
+    const text = `${JSON.stringify(first, null, 2)}\n{"cpuTime": 4}\n{"cpu`;
+    expect(takeObjects(text)).toEqual({ objects: [first, { cpuTime: 4 }], rest: '\n{"cpu' });
+    expect(takeObjects('\n{"cpuTime": 5}').objects).toEqual([{ cpuTime: 5 }]);
+  });
+
+  it('counts what went over the limit and what failed', () => {
+    const samples = [1, 2, 3, 12].map((cpu) => ({ cpu, outcome: cpu > 10 ? 'exceededCpu' : 'ok' }));
+    expect(summarizeSamples(samples)).toMatchObject({
+      pedidos: 4,
+      mediana: 3,
+      maior: 12,
+      'acima de 10 ms': 1,
+      erros: 1,
+    });
   });
 });

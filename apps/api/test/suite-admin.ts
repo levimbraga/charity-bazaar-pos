@@ -1,5 +1,13 @@
 // The admin panel: session, limits, tiers, terminals, settings, reports, backup.
-import { PIN_SALT } from '@caixa/domain/sync';
+import { summarizeDay } from '@caixa/domain/closing';
+import {
+  PIN_SALT,
+  recordsFromBundle,
+  type PullResponse,
+  type SaleBundle,
+  type SyncOp,
+} from '@caixa/domain/sync';
+import type { CashDay, CashMovement } from '@caixa/domain/types';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   PBKDF2_ITERATIONS,
@@ -16,6 +24,7 @@ import {
   CLOSING,
   DAY,
   T0,
+  cancelOp,
   cookieFrom,
   makeApi,
   movementOp,
@@ -623,14 +632,173 @@ export function adminSuite(getDb: () => D1Like): void {
         .first<{ n: number }>();
       expect(stored?.n).toBe(3);
       await api.db.prepare('UPDATE cash_days SET closing_summary = NULL').run();
-      // one day per request: the panel asks again until the month is ready
-      for (const preparing of [2, 1]) {
-        const answer = await api.call('GET', '/api/admin/month?month=2026-12', { cookie });
-        expect(answer.body).toEqual({ preparing });
-      }
+      // computed apart from the report: the panel asks again
+      expect((await api.call('GET', '/api/admin/month?month=2026-12', { cookie })).body).toEqual({
+        preparing: 0,
+      });
       const fresh = (await api.call('GET', '/api/admin/month?month=2026-12', { cookie })).body;
       expect(fresh.report).toEqual(cached.report);
       expect(fresh.days).toEqual(cached.days);
+    });
+
+    it('many days without a summary are computed in lots, only those days, and kept', async () => {
+      const cookie = await api.login();
+      const { token } = await api.pair('Caixa 1');
+      const dayIds = Array.from(
+        { length: 12 },
+        (_, i) => `day-2026-12-${String(i + 1).padStart(2, '0')}`,
+      );
+      for (const [index, dayId] of dayIds.entries()) {
+        await api.push(token, [openOp({ dayId }), saleOp({ dayId, number: index + 1 })]);
+        // the last one was forgotten open: it has no summary until somebody asks for the month
+        if (index === 11) continue;
+        const closed = await api.call('POST', `/api/days/${dayId}/close`, {
+          token,
+          body: { ...CLOSING, countedCashCents: null },
+        });
+        expect(closed.status).toBe(200);
+      }
+      const mark = { marked: true };
+      const month = async () =>
+        (await api.call('GET', '/api/admin/month?month=2026-12', { cookie })).body;
+      const summaryOf = async (dayId: string) =>
+        (
+          await api.db
+            .prepare('SELECT closing_summary FROM cash_days WHERE id = ?1')
+            .bind(dayId)
+            .first<{ closing_summary: string | null }>()
+        )?.closing_summary ?? null;
+
+      // day 1 keeps what the closing wrote: the mark shows nobody computed it again
+      const first = JSON.parse((await summaryOf(dayIds[0]!))!) as object;
+      await api.db
+        .prepare('UPDATE cash_days SET closing_summary = ?1 WHERE id = ?2')
+        .bind(JSON.stringify({ ...first, ...mark }), dayIds[0])
+        .run();
+      await api.db
+        .prepare("UPDATE cash_days SET closing_summary = NULL WHERE id > 'day-2026-12-01'")
+        .run();
+      expect(await month()).toEqual({ preparing: 6 });
+      expect(await month()).toEqual({ preparing: 1 });
+      expect(await month()).toEqual({ preparing: 0 });
+      const ready = await month();
+      expect(ready.report.totals).toMatchObject({ salesCount: 12, totalCents: 12_000 });
+      expect(ready.days[0].summary).toMatchObject(mark);
+
+      // the forgotten day was kept too; a sale that arrives erases it and the month is right again
+      const forgotten = dayIds[11]!;
+      expect(JSON.parse((await summaryOf(forgotten))!)).toMatchObject({ salesCount: 1 });
+      await api.push(token, [saleOp({ dayId: forgotten, number: 99, prices: [500] })]);
+      expect(await summaryOf(forgotten)).toBeNull();
+      expect(await month()).toEqual({ preparing: 0 });
+      expect((await month()).report.totals).toMatchObject({ salesCount: 13, totalCents: 12_500 });
+
+      // and closing it replaces the summary
+      await api.call('POST', `/api/days/${forgotten}/close`, {
+        token,
+        body: { ...CLOSING, countedCashCents: 11_000 },
+      });
+      expect(JSON.parse((await summaryOf(forgotten))!)).toMatchObject({
+        salesCount: 2,
+        cash: { expectedCents: 11_500, differenceCents: -500 },
+      });
+    });
+
+    it('today is never kept: it changes with every sale', async () => {
+      const cookie = await api.login();
+      const { token } = await api.pair('Caixa 1');
+      await api.push(token, [openOp(), saleOp()]);
+      const month = (await api.call('GET', '/api/admin/month?month=2026-12', { cookie })).body;
+      expect(month.report.totals.totalCents).toBe(1000);
+      const next = (await api.call('GET', '/api/admin/month?month=2027-01', { cookie })).body;
+      expect(next.report.previousMonthTotalCents).toBe(1000);
+      const kept = await api.db
+        .prepare('SELECT COUNT(*) AS n FROM cash_days WHERE closing_summary IS NOT NULL')
+        .first<{ n: number }>();
+      expect(kept?.n).toBe(0);
+    });
+
+    it('the database adds up exactly what the terminals add up', async () => {
+      const cookie = await api.login();
+      const terminals = [
+        await api.pair('Caixa 1'),
+        await api.pair('Caixa 2'),
+        await api.pair('Caixa 3'),
+      ];
+      await api.push(terminals[0]!.token, [openOp()]);
+      // a small generator with a fixed seed: the same day every time
+      let seed = 20261215;
+      const random = (max: number) => {
+        seed = (seed * 1103515245 + 12345) % 2147483648;
+        return seed % max;
+      };
+      const methods = ['cash', 'debit', 'credit', 'pix'] as const;
+      const batch = (terminal: { token: string }, start: number) => {
+        const ops: SyncOp[] = [];
+        for (let i = 0; i < 15; i += 1) {
+          const prices = Array.from({ length: 1 + random(4) }, () => 500 * (1 + random(6)));
+          const total = prices.reduce((sum, price) => sum + price, 0);
+          const sale = saleOp({
+            number: start + i,
+            prices,
+            method: methods[random(4)]!,
+            received: total + 100 * random(20),
+          });
+          ops.push(sale);
+          if (random(6) === 0) ops.push(cancelOp(sale.sale.id));
+        }
+        ops.push(movementOp(random(2) === 0 ? 'withdrawal' : 'deposit', 100 * (1 + random(30))));
+        return api.push(terminal.token, ops);
+      };
+      for (const terminal of terminals) await batch(terminal, 1);
+      const closed = await api.call('POST', `/api/days/${DAY}/close`, {
+        cookie,
+        body: {
+          ...CLOSING,
+          countedCashCents: 50_000,
+          cardMachineTotals: [{ label: 'Maquininha', totalCents: 12_345 }],
+          pixCheckedCents: 6789,
+        },
+      });
+      expect(closed.status).toBe(200);
+
+      const compare = async () => {
+        let since = 0;
+        const bundles: SaleBundle[] = [];
+        const movements: CashMovement[] = [];
+        let day: CashDay | undefined;
+        for (let more = true; more;) {
+          const page = (await api.pull(terminals[0]!.token, since)).body as PullResponse;
+          bundles.push(...page.sales);
+          movements.push(...page.movements);
+          day = page.days[0] ?? day;
+          since = page.cursor;
+          more = page.hasMore;
+        }
+        const records = bundles.map(recordsFromBundle);
+        const expected = summarizeDay(
+          day as CashDay,
+          records.map((record) => record.sale),
+          records.flatMap((record) => record.payments),
+          movements,
+        );
+        const stored = await api.db
+          .prepare('SELECT closing_summary FROM cash_days WHERE id = ?1')
+          .bind(DAY)
+          .first<{ closing_summary: string | null }>();
+        expect(JSON.parse(stored?.closing_summary ?? 'null')).toEqual(expected);
+        return expected;
+      };
+      const atClosing = await compare();
+      expect(atClosing.byTerminal).toHaveLength(3);
+      expect(atClosing.late.salesCount).toBe(0);
+
+      // late sales, cancellations and movements: the stored summary follows at once
+      await batch(terminals[1]!, 100);
+      const after = await compare();
+      expect(after.late.salesCount).toBeGreaterThan(0);
+      expect(after.late.movementsCount).toBe(1);
+      expect(after.grossCents).toBeGreaterThan(atClosing.grossCents);
     });
 
     it('shows today, the terminals and the days forgotten open', async () => {

@@ -1,5 +1,12 @@
 // Queries shared by more than one route.
-import { summarizeDay, type ClosingCounts, type DaySummary } from '@caixa/domain/closing';
+import {
+  emptyTerminalTotals,
+  summaryFromTotals,
+  type ClosingCounts,
+  type DaySummary,
+  type LateTotals,
+  type TerminalTotals,
+} from '@caixa/domain/closing';
 import {
   DEFAULT_CONTACTS,
   DEFAULT_TAG_SIZE,
@@ -8,13 +15,18 @@ import {
   type SharedSettings,
   type TerminalStatus,
 } from '@caixa/domain/sync';
-import type { CashDay, Payment, PriceTier, Terminal } from '@caixa/domain/types';
+import type {
+  CashDay,
+  CashMovementType,
+  PaymentMethod,
+  PriceTier,
+  Terminal,
+} from '@caixa/domain/types';
 import { SEQ, rowsOf, type D1Like, type D1Result, type D1Statement } from './d1';
 import {
   TERMINAL_COLUMNS,
   dayFromRow,
   itemFromRow,
-  movementFromRow,
   paymentFromRow,
   saleFromRow,
   statusFromRow,
@@ -22,7 +34,6 @@ import {
   tierFromRow,
   type DayRow,
   type ItemRow,
-  type MovementRow,
   type OpeningRow,
   type PaymentRow,
   type SaleRow,
@@ -161,55 +172,96 @@ export function statusesFrom(
   return rowsOf<TerminalRow>(result).map((row) => statusFromRow(row, day.received_at));
 }
 
-/** What the totals need of each sale: the rest would only cost reading time (10 ms of CPU per request). */
-type SaleTotalsRow = Pick<
-  SaleRow,
-  | 'id'
-  | 'cash_day_id'
-  | 'terminal_id'
-  | 'terminal_code'
-  | 'total_cents'
-  | 'item_count'
-  | 'status'
-  | 'late_after_close'
->;
-type PaymentTotalsRow = Pick<PaymentRow, 'sale_id' | 'method' | 'amount_cents' | 'change_cents'>;
-
-export interface DayRecords {
-  sales: SaleTotalsRow[];
-  payments: PaymentTotalsRow[];
-  movements: MovementRow[];
+interface SaleTotalsRow {
+  cash_day_id: string;
+  terminal_id: string;
+  terminal_code: string;
+  sales_count: number;
+  items_count: number;
+  gross_cents: number;
+  cancelled_count: number;
+  cancelled_cents: number;
+  late_count: number;
+  late_cents: number;
+  late_cancelled: number;
 }
 
-/** Statements that read what the totals of the given days need (`ids` is a JSON array). */
-export function recordStatements(db: D1Like, ids: string): D1Statement[] {
+interface PaymentTotalsRow {
+  cash_day_id: string;
+  terminal_id: string;
+  method: PaymentMethod;
+  amount_cents: number;
+  change_cents: number;
+}
+
+interface MovementTotalsRow {
+  cash_day_id: string;
+  terminal_id: string;
+  terminal_code: string;
+  type: CashMovementType;
+  movements_count: number;
+  amount_cents: number;
+  late_count: number;
+}
+
+export interface TotalsRows {
+  sales: SaleTotalsRow[];
+  payments: PaymentTotalsRow[];
+  movements: MovementTotalsRow[];
+}
+
+/**
+ * The totals of the given days (`ids` is a JSON array), added up by the
+ * database: a few lines per terminal come back, with 10 sales or with 1,000.
+ * Adding here would cost processing time of the request (10 ms on the free plan).
+ */
+export function totalsStatements(db: D1Like, ids: string): D1Statement[] {
   const inDays = 'IN (SELECT value FROM json_each(?1))';
+  const sumIf = (condition: string, value: string): string =>
+    `SUM(CASE WHEN ${condition} THEN ${value} ELSE 0 END)`;
+  const completed = "status = 'completed'";
+  const cancelled = "status = 'cancelled'";
   return [
     db
       .prepare(
-        `SELECT id, cash_day_id, terminal_id, terminal_code, total_cents, item_count, status,
-                late_after_close
-         FROM sales WHERE cash_day_id ${inDays} ORDER BY created_at, id`,
+        `SELECT cash_day_id, terminal_id, terminal_code,
+                ${sumIf(completed, '1')} AS sales_count,
+                ${sumIf(completed, 'item_count')} AS items_count,
+                ${sumIf(completed, 'total_cents')} AS gross_cents,
+                ${sumIf(cancelled, '1')} AS cancelled_count,
+                ${sumIf(cancelled, 'total_cents')} AS cancelled_cents,
+                ${sumIf(`${completed} AND late_after_close = 1`, '1')} AS late_count,
+                ${sumIf(`${completed} AND late_after_close = 1`, 'total_cents')} AS late_cents,
+                ${sumIf(`${cancelled} AND late_after_close = 1`, '1')} AS late_cancelled
+         FROM sales WHERE cash_day_id ${inDays}
+         GROUP BY cash_day_id, terminal_id, terminal_code`,
       )
       .bind(ids),
     db
       .prepare(
-        `SELECT p.sale_id, p.method, p.amount_cents, p.change_cents
-         FROM payments p JOIN sales s ON s.id = p.sale_id
-         WHERE s.cash_day_id ${inDays} AND s.status = 'completed'`,
+        `SELECT s.cash_day_id, s.terminal_id, p.method, SUM(p.amount_cents) AS amount_cents,
+                SUM(COALESCE(p.change_cents, 0)) AS change_cents
+         FROM sales s JOIN payments p ON p.sale_id = s.id
+         WHERE s.cash_day_id ${inDays} AND s.status = 'completed'
+         GROUP BY s.cash_day_id, s.terminal_id, p.method`,
       )
       .bind(ids),
     db
-      .prepare(`SELECT * FROM cash_movements WHERE cash_day_id ${inDays} ORDER BY created_at, id`)
+      .prepare(
+        `SELECT cash_day_id, terminal_id, terminal_code, type, COUNT(*) AS movements_count,
+                SUM(amount_cents) AS amount_cents, SUM(late_after_close) AS late_count
+         FROM cash_movements WHERE cash_day_id ${inDays}
+         GROUP BY cash_day_id, terminal_id, terminal_code, type`,
+      )
       .bind(ids),
   ];
 }
 
-export function recordsFrom(results: readonly D1Result[], offset = 0): DayRecords {
+export function totalsFrom(results: readonly D1Result[], offset = 0): TotalsRows {
   return {
     sales: rowsOf<SaleTotalsRow>(results[offset]),
     payments: rowsOf<PaymentTotalsRow>(results[offset + 1]),
-    movements: rowsOf<MovementRow>(results[offset + 2]),
+    movements: rowsOf<MovementTotalsRow>(results[offset + 2]),
   };
 }
 
@@ -245,42 +297,78 @@ export async function salesPage(
   };
 }
 
-/** The consolidated summary, with the same function the terminals use. */
-export function summarize(day: CashDay, records: DayRecords, counts?: ClosingCounts): DaySummary {
-  const sales = records.sales
-    .filter((row) => row.cash_day_id === day.id)
-    .map((row) => saleFromRow(row as SaleRow));
-  const ids = new Set(sales.map((sale) => sale.id));
-  const payments: Payment[] = records.payments
-    .filter((row) => ids.has(row.sale_id))
-    .map((row) => ({
-      ...paymentFromRow(row as PaymentRow),
-      saleId: row.sale_id,
-      createdAt: '',
-      updatedAt: '',
-      syncedAt: null,
-    }));
-  const movements = records.movements
-    .filter((row) => row.cash_day_id === day.id)
-    .map(movementFromRow);
-  return counts === undefined
-    ? summarizeDay(day, sales, payments, movements)
-    : summarizeDay(day, sales, payments, movements, counts);
+/** The consolidated summary; the rules of the closing are the ones the terminals use. */
+export function summarize(day: CashDay, rows: TotalsRows, counts?: ClosingCounts): DaySummary {
+  const perTerminal = new Map<string, TerminalTotals>();
+  const totalsOf = (row: { terminal_id: string; terminal_code: string }): TerminalTotals => {
+    let totals = perTerminal.get(row.terminal_id);
+    if (!totals) {
+      totals = emptyTerminalTotals(row.terminal_id, row.terminal_code);
+      perTerminal.set(row.terminal_id, totals);
+    }
+    return totals;
+  };
+  const late: LateTotals = { salesCount: 0, grossCents: 0, cancelledCount: 0, movementsCount: 0 };
+
+  for (const row of rows.sales) {
+    if (row.cash_day_id !== day.id) continue;
+    const totals = totalsOf(row);
+    totals.salesCount += row.sales_count;
+    totals.itemsCount += row.items_count;
+    totals.grossCents += row.gross_cents;
+    totals.cancelledCount += row.cancelled_count;
+    totals.cancelledCents += row.cancelled_cents;
+    late.salesCount += row.late_count;
+    late.grossCents += row.late_cents;
+    late.cancelledCount += row.late_cancelled;
+  }
+  for (const row of rows.payments) {
+    // A payment only exists with its sale, so the terminal is already there.
+    const totals = perTerminal.get(row.terminal_id);
+    if (row.cash_day_id !== day.id || !totals) continue;
+    totals.byMethod[row.method] += row.amount_cents;
+    totals.changeGivenCents += row.change_cents;
+  }
+  for (const row of rows.movements) {
+    if (row.cash_day_id !== day.id) continue;
+    const totals = totalsOf(row);
+    if (row.type === 'withdrawal') {
+      totals.withdrawalsCount += row.movements_count;
+      totals.withdrawalsCents += row.amount_cents;
+    } else {
+      totals.depositsCount += row.movements_count;
+      totals.depositsCents += row.amount_cents;
+    }
+    late.movementsCount += row.late_count;
+  }
+  return summaryFromTotals(day, [...perTerminal.values()], late, counts);
+}
+
+/** Days without a stored summary are computed again in lots of this size, one lot per request. */
+export const SUMMARIES_PER_REQUEST = 5;
+
+/**
+ * Is the summary of this day worth keeping? Yes when it was closed or when it
+ * was forgotten open; today's changes with every sale.
+ */
+export function keepsSummary(row: Pick<DayRow, 'id' | 'closed_at'>, todayId: string): boolean {
+  return row.closed_at !== null || row.id < todayId;
 }
 
 /**
- * Summary of each day. A closed day keeps its summary in `closing_summary`;
- * a late sale, movement or cancellation erases it (sync.ts) and it is
- * computed again here. Open days are always computed from the records.
+ * Summary of each day. It is written in `closing_summary` at the closing; a
+ * sale, movement or cancellation that arrives later erases it (sync.ts) and it
+ * is computed and kept again here, only for the days that lack it.
  */
 export async function daySummaries(
   db: D1Like,
   rows: readonly DayRow[],
+  todayId: string,
 ): Promise<Map<string, DaySummary>> {
   const summaries = new Map<string, DaySummary>();
   const missing: DayRow[] = [];
   for (const row of rows) {
-    if (row.closed_at !== null && row.closing_summary !== null) {
+    if (row.closing_summary !== null) {
       try {
         summaries.set(row.id, JSON.parse(row.closing_summary) as DaySummary);
         continue;
@@ -292,31 +380,48 @@ export async function daySummaries(
   }
   if (missing.length === 0) return summaries;
 
-  const ids = JSON.stringify(missing.map((row) => row.id));
   const results = await db.batch([
     db.prepare("SELECT value FROM meta WHERE key = 'seq'"),
-    ...recordStatements(db, ids),
+    ...totalsStatements(db, JSON.stringify(missing.map((row) => row.id))),
   ]);
   const seq = rowsOf<{ value: number }>(results[0])[0]?.value ?? 0;
-  const records = recordsFrom(results, 1);
-  const cache: D1Statement[] = [];
+  const totals = totalsFrom(results, 1);
+  const keep: D1Statement[] = [];
   for (const row of missing) {
-    const summary = summarize(dayFromRow(row), records);
+    const summary = summarize(dayFromRow(row), totals);
     summaries.set(row.id, summary);
-    if (row.closed_at !== null) {
-      // Kept only if nothing was written since the records were read.
-      cache.push(
+    if (keepsSummary(row, todayId)) {
+      // Kept only if nothing was written since the totals were read, and only for
+      // the state of the day they were computed for (open or closed).
+      keep.push(
         db
           .prepare(
             `UPDATE cash_days SET closing_summary = ?1
-             WHERE id = ?2 AND closed_at IS NOT NULL AND ${SEQ} = ?3`,
+             WHERE id = ?2 AND closed_at IS ?3 AND ${SEQ} = ?4`,
           )
-          .bind(JSON.stringify(summary), row.id, seq),
+          .bind(JSON.stringify(summary), row.id, row.closed_at, seq),
       );
     }
   }
-  if (cache.length > 0) await db.batch(cache);
+  if (keep.length > 0) await db.batch(keep);
   return summaries;
+}
+
+/** Computes the summaries of the given days that have none, and keeps them. */
+export async function missingSummaries(
+  db: D1Like,
+  ids: readonly string[],
+  todayId: string,
+): Promise<Map<string, DaySummary>> {
+  if (ids.length === 0) return new Map();
+  const rows = await db
+    .prepare(
+      `SELECT * FROM cash_days
+       WHERE closing_summary IS NULL AND id IN (SELECT value FROM json_each(?1))`,
+    )
+    .bind(JSON.stringify(ids))
+    .all<DayRow>();
+  return daySummaries(db, rows.results, todayId);
 }
 
 export function bundlesFrom(records: {
