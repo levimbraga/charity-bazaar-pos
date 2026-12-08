@@ -1,7 +1,8 @@
 // Generates the screenshots of every main screen and modal (pnpm screenshots).
 // They are versioned in docs/screenshots/ to be shown to the bazaar's coordinator.
-import { expect, test, type Page } from './fixtures';
+import { expect, server, test, type Page } from './fixtures';
 import { joinRegister, openRegister, pair, quickSale, scan, waitForSync } from './helpers';
+import { dayIdOf, dayKey, seedBusyMonth } from './seed';
 
 const SIZES = [
   { name: '1366x768', width: 1366, height: 768 },
@@ -318,6 +319,118 @@ for (const size of SIZES) {
       await page.goto('/pagina-que-nao-existe');
       await expect(page.getByRole('heading', { name: 'Esta página não existe' })).toBeVisible();
       await shot(page, '55-pagina-nao-encontrada');
+    });
+  });
+}
+
+// The panel of the person in charge: on her phone first, and on a computer.
+const PANEL_SIZES = [
+  { name: 'painel-390x844', width: 390, height: 844, phone: true },
+  { name: 'painel-1366x768', width: 1366, height: 768, phone: false },
+];
+
+for (const size of PANEL_SIZES) {
+  test.describe(`screenshots ${size.name}`, () => {
+    test.use({ viewport: { width: size.width, height: size.height } });
+
+    test('painel', async ({ page }) => {
+      const shot = (name: string, fullPage = false) =>
+        page.screenshot({ path: `../../docs/screenshots/${size.name}/${name}.png`, fullPage });
+      const sections = page.getByRole('navigation', { name: 'Seções do painel' });
+      const goTo = (name: string) => sections.getByRole('link', { name }).click();
+      /** On a phone these three are behind "Mais". */
+      const goToMore = async (name: string, link: RegExp) => {
+        if (size.phone) {
+          await goTo('Mais');
+          await page.getByRole('link', { name: link }).click();
+        } else {
+          await goTo(name);
+        }
+      };
+
+      await seedBusyMonth();
+      await page.goto('/admin');
+      await expect(page.getByLabel('Senha do painel')).toBeVisible();
+      await shot('01-entrar');
+      await page.getByLabel('Senha do painel').fill('senha-errada-000');
+      await page.getByRole('button', { name: 'Entrar' }).click();
+      await expect(page.getByRole('main').getByRole('alert')).toBeVisible();
+      await shot('02-entrar-senha-errada');
+      await page.getByLabel('Senha do painel').fill(server().adminPassword);
+      await page.getByRole('button', { name: 'Entrar' }).click();
+
+      await expect(page.getByTestId('today-total')).toBeVisible();
+      await shot('03-hoje');
+      await shot('04-hoje-inteira', true);
+
+      await goTo('Mês');
+      await expect(page.getByTestId('month-total')).toBeVisible();
+      await shot('05-mes');
+      await shot('06-mes-inteira', true);
+      await page.emulateMedia({ media: 'print' });
+      await shot('07-mes-impressao', true);
+      // Back to what the browser decides by itself: paper styles when making the PDF.
+      await page.emulateMedia({ media: null });
+      await page.pdf({
+        path: `../../docs/screenshots/${size.name}/07-mes-impressao.pdf`,
+        preferCSSPageSize: true,
+      });
+
+      await goTo('Dias');
+      await expect(page.getByTestId('days-list')).toBeVisible();
+      await shot('08-dias');
+
+      // A closed day, with the check of the closing.
+      await page.goto(`/admin/dias/${dayIdOf(dayKey(4))}`);
+      await expect(page.getByRole('heading', { name: 'Conferência do fechamento' })).toBeVisible();
+      await shot('09-dia-fechado', true);
+
+      // Yesterday was forgotten open: it can be closed from here.
+      await page.goto(`/admin/dias/${dayIdOf(dayKey(1))}`);
+      await expect(page.getByLabel('Quem está fechando')).toBeVisible();
+      await page.getByLabel('Quem está fechando').fill('Coordenação');
+      await page.getByLabel(/Dinheiro contado na gaveta/).fill('70');
+      await page.getByRole('button', { name: 'Conferir' }).click();
+      await expect(page.getByTestId('close-preview')).toBeVisible();
+      await shot('10-dia-esquecido-fechar', true);
+      await page.getByRole('button', { name: 'Fechar o dia' }).click();
+      await expect(page.getByRole('dialog', { name: 'Fechar este dia?' })).toBeVisible();
+      await shot('11-dia-esquecido-confirmar');
+      await page.keyboard.press('Escape');
+
+      await goTo('Faixas');
+      await expect(page.getByTestId('tiers-list')).toBeVisible();
+      await shot('12-faixas');
+      await page.getByRole('button', { name: 'Editar faixa R$ 10 (BZ002)' }).click();
+      await page.getByLabel('Valor').fill('12');
+      await shot('13-faixa-edicao');
+      await page.getByRole('button', { name: 'Salvar' }).click();
+      await expect(page.getByRole('dialog', { name: 'Mudar o valor desta faixa?' })).toBeVisible();
+      await shot('14-faixa-aviso-mudar-valor');
+      await page.keyboard.press('Escape');
+      await page.keyboard.press('Escape');
+
+      if (size.phone) {
+        await goTo('Mais');
+        await expect(page.getByRole('heading', { name: 'Mais', level: 1 })).toBeVisible();
+        await shot('15-mais');
+      }
+      await goToMore('Computadores', /Computadores do caixa/);
+      await expect(page.getByTestId('terminals-list')).toBeVisible();
+      await page.getByRole('button', { name: 'Adicionar computador do caixa' }).click();
+      await expect(page.getByTestId('pairing-code')).toBeVisible();
+      await shot('16-computadores-codigo');
+      await page.getByRole('button', { name: 'Mudar o nome do Caixa 1' }).click();
+      await shot('17-computador-mudar-nome');
+      await page.keyboard.press('Escape');
+
+      await goToMore('Configurações', /Configurações/);
+      await expect(page.getByRole('button', { name: 'Salvar o PIN' })).toBeVisible();
+      await shot('18-configuracoes', true);
+
+      await goToMore('Cópia', /Cópia de segurança/);
+      await expect(page.getByRole('button', { name: 'Baixar cópia completa' })).toBeVisible();
+      await shot('19-copia-de-seguranca', true);
     });
   });
 }

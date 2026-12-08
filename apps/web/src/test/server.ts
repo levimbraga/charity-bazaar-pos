@@ -24,6 +24,13 @@ export interface TestServer {
   ): Promise<{ status: number; body: T }>;
   /** A fresh pairing code, created as the administrator. */
   pairingCode(): Promise<string>;
+  /**
+   * A transport that keeps the session cookie like a browser does: what the
+   * admin panel's tests hand to `configureApi`.
+   */
+  browser(options?: { signedIn?: boolean }): FetchLike;
+  /** Enters again as the administrator (an entry lasts 12 hours of the test clock). */
+  login(): Promise<void>;
 }
 
 export async function startTestServer(): Promise<TestServer> {
@@ -32,6 +39,19 @@ export async function startTestServer(): Promise<TestServer> {
   const app = createApp({ now: () => clock.now });
   const env: Env = { DB: d1, ENVIRONMENT: 'local', ALLOW_TEST_RESET: '1' };
   let cookie = '';
+
+  async function newSession(): Promise<string> {
+    const login = await app.fetch(
+      new Request('https://caixa.test/api/admin/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: ADMIN_PASSWORD }),
+      }),
+      env,
+    );
+    if (login.status !== 200) throw new Error(`login failed: ${login.status}`);
+    return (login.headers.get('Set-Cookie') ?? '').split(';')[0] ?? '';
+  }
 
   const server: TestServer = {
     d1,
@@ -63,6 +83,34 @@ export async function startTestServer(): Promise<TestServer> {
       const text = await response.text();
       return { status: response.status, body: (text === '' ? null : JSON.parse(text)) as T };
     },
+    browser(options = {}) {
+      // Its own entry, as another device would have: made at the first request.
+      let jar = '';
+      let enter = options.signedIn === true;
+      return async (input, init) => {
+        server.requests += 1;
+        if (enter) {
+          enter = false;
+          jar = await newSession();
+        }
+        const { signal: _signal, ...rest } = init ?? {};
+        const headers = new Headers(rest.headers);
+        if (jar !== '') headers.set('Cookie', jar);
+        const response = await app.fetch(
+          new Request(`https://caixa.test${input}`, { ...rest, headers }),
+          env,
+        );
+        const set = response.headers.get('Set-Cookie');
+        if (set !== null) {
+          const pair = set.split(';')[0] ?? '';
+          jar = pair.endsWith('=') || /max-age=0/i.test(set) ? '' : pair;
+        }
+        return response;
+      };
+    },
+    async login() {
+      cookie = await newSession();
+    },
     async pairingCode() {
       const created = await server.call<{ code: string }>('POST', '/api/admin/pairing-codes', {
         admin: true,
@@ -76,15 +124,6 @@ export async function startTestServer(): Promise<TestServer> {
     body: { adminPassword: ADMIN_PASSWORD },
   });
   if (reset.status !== 200) throw new Error(`reset failed: ${reset.status}`);
-  const login = await app.fetch(
-    new Request('https://caixa.test/api/admin/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ password: ADMIN_PASSWORD }),
-    }),
-    env,
-  );
-  if (login.status !== 200) throw new Error(`login failed: ${login.status}`);
-  cookie = (login.headers.get('Set-Cookie') ?? '').split(';')[0] ?? '';
+  await server.login();
   return server;
 }

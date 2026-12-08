@@ -4,7 +4,11 @@
 // runtime (test/), so the two cannot drift apart unnoticed.
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
-import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
+import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
+
+// Asked from Node at run time instead of imported: the screen tests of the web app run
+// in a simulated browser, whose bundler refuses to follow an import of `node:sqlite`.
+const sqlite = process.getBuiltinModule('node:sqlite');
 import type { D1Like, D1Result, D1Statement, Row } from '../src/d1';
 
 export const MIGRATIONS_DIR = path.join(import.meta.dirname, '..', 'migrations');
@@ -56,7 +60,7 @@ export interface SqliteD1 extends D1Like {
 
 /** A fresh database with every migration applied, like a new D1. */
 export function createSqliteD1(migrationsDir = MIGRATIONS_DIR): SqliteD1 {
-  const db = new DatabaseSync(':memory:');
+  const db = new sqlite.DatabaseSync(':memory:');
   db.exec('PRAGMA foreign_keys = ON');
   for (const file of readdirSync(migrationsDir)
     .filter((name) => name.endsWith('.sql'))

@@ -103,7 +103,8 @@ export interface BackupIndexResponse {
   exportedAt: ISODateTime;
   tiers: PriceTier[];
   terminals: AdminTerminal[];
-  settings: SharedSettings;
+  /** Without the PIN: the copy is a file that gets passed around. */
+  settings: Omit<SharedSettings, 'pinHash'>;
   /** Every cash day. The records of each one come from GET /api/admin/days/:id. */
   days: ServerCashDay[];
 }
@@ -535,6 +536,7 @@ admin.get('/backup', async (c) => {
     ),
   ]);
   const config = configFrom(results);
+  const { pinHash: _pinHash, ...settings } = config.settings;
   const response: BackupIndexResponse = {
     app: 'caixa-bazar',
     kind: 'server',
@@ -542,7 +544,7 @@ admin.get('/backup', async (c) => {
     exportedAt: c.get('now'),
     tiers: config.tiers,
     terminals: config.terminalRows.map(adminTerminal),
-    settings: config.settings,
+    settings,
     days: daysFrom(rowsOf<DayRow>(results[3]), rowsOf<OpeningRow>(results[4])),
   };
   await auditStatement(db, c.get('now'), 'admin', 'backup.exported').run();

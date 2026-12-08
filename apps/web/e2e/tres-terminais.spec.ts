@@ -9,6 +9,7 @@ import {
   openRegister,
   pair,
   quickSale,
+  waitForServiceWorker,
   waitForSync,
 } from './helpers';
 
@@ -180,42 +181,75 @@ test('three computers share one cash day: sales, cancel from another computer, d
   for (const terminal of [a, b, c]) await terminal.context.close();
 });
 
-test('two computers opening the day at the same moment end up in the same day', async ({
+const openDay = async (page: Page, operator: string, float: string) => {
+  await page.getByRole('link', { name: 'Abrir caixa' }).click();
+  await page.getByLabel('Seu nome').fill(operator);
+  await page.getByLabel(/fundo de troco/).fill(float);
+  await page.getByRole('button', { name: 'Abrir caixa' }).click();
+  await expect(page.getByPlaceholder('Leia a etiqueta ou digite o código')).toBeFocused({
+    timeout: 15_000,
+  });
+};
+
+/** One day only on this computer, with the sales of both, and nothing refused. */
+async function expectOneSharedDay(page: Page): Promise<void> {
+  await page.getByRole('link', { name: 'Vendas', exact: true }).click();
+  await expect(saleButton(page, 'A-1')).toBeVisible({ timeout: 30_000 });
+  await expect(saleButton(page, 'B-1')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByLabel('Dia:').getByRole('option')).toHaveCount(1);
+  await page.getByTestId('sync-indicator').click();
+  await expect(page.getByTestId('sync-status')).not.toContainText('atenção');
+}
+
+test('two computers clicking "Abrir caixa" at the same moment end up in the same day', async ({
   browser,
 }) => {
   const a = await newTerminal(browser, 'Caixa 1');
   const b = await newTerminal(browser, 'Caixa 2');
 
-  // Both see "closed" and both click "Abrir caixa" with different floats.
-  const open = async (page: Page, operator: string, float: string) => {
-    await page.getByRole('link', { name: 'Abrir caixa' }).click();
-    await page.getByLabel('Seu nome').fill(operator);
-    await page.getByLabel(/fundo de troco/).fill(float);
-    await page.getByRole('button', { name: 'Abrir caixa' }).click();
-    await expect(page.getByPlaceholder('Leia a etiqueta ou digite o código')).toBeFocused({
-      timeout: 15_000,
-    });
-  };
-  await Promise.all([open(a.page, 'Maria', '50'), open(b.page, 'João', '80')]);
+  // Both see "closed" and both open, with different floats. Each one asks the server
+  // first, so a few milliseconds decide whether the second one opens too or just joins
+  // the day of the first. Either way: one day, every sale in it.
+  await Promise.all([openDay(a.page, 'Maria', '50'), openDay(b.page, 'João', '80')]);
   await Promise.all([quickSale(a.page, ['BZ001'], 'Pix'), quickSale(b.page, ['BZ002'], 'Pix')]);
   await Promise.all([waitForSync(a.page), waitForSync(b.page)]);
+  for (const { page } of [a, b]) await expectOneSharedDay(page);
 
-  // One day only, with the sales of both; nothing was refused.
-  for (const { page } of [a, b]) {
-    await page.getByRole('link', { name: 'Vendas', exact: true }).click();
-    await expect(saleButton(page, 'A-1')).toBeVisible({ timeout: 30_000 });
-    await expect(saleButton(page, 'B-1')).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByLabel('Dia:').getByRole('option')).toHaveCount(1);
-    await page.getByTestId('sync-indicator').click();
-    await expect(page.getByTestId('sync-status')).not.toContainText('atenção');
-  }
+  for (const terminal of [a, b]) await terminal.context.close();
+});
+
+test('a computer that opened the day without internet joins the day of the first, and the closing shows both floats', async ({
+  browser,
+}) => {
+  const a = await newTerminal(browser, 'Caixa 1');
+  const b = await newTerminal(browser, 'Caixa 2');
+
+  // Computer 2 loses the internet, so it cannot know that computer 1 opens the day.
+  // (It was installed before: the app itself is already saved on it.)
+  await waitForServiceWorker(b.page);
+  await expect
+    .poll(() => b.page.evaluate(async () => (await caches.keys()).length))
+    .toBeGreaterThan(0);
+  await b.context.setOffline(true);
+  await b.page.reload();
+  await expect(b.page.getByRole('heading', { name: 'O caixa está fechado' })).toBeVisible();
+  await openDay(a.page, 'Maria', '50');
+  await waitForSync(a.page);
+  await openDay(b.page, 'João', '80');
+  await quickSale(a.page, ['BZ001'], 'Pix');
+  await quickSale(b.page, ['BZ002'], 'Pix');
+
+  // The internet comes back: its opening and its sale go to the same day.
+  await b.context.setOffline(false);
+  await Promise.all([waitForSync(a.page), waitForSync(b.page)]);
+  for (const { page } of [a, b]) await expectOneSharedDay(page);
 
   // The two floats did not match: the closing shows it, so a person can check.
   await a.page.getByRole('link', { name: 'Fechar o dia' }).click();
   const conflict = a.page.getByTestId('opening-conflict');
   await expect(conflict).toBeVisible({ timeout: 30_000 });
-  await expect(conflict).toContainText(/R\$\s50,00/);
-  await expect(conflict).toContainText(/R\$\s80,00/);
+  await expect(conflict).toContainText(/Vale o primeiro que chegou: R\$\s50,00, por Maria/);
+  await expect(conflict).toContainText(/Caixa 2.*informou R\$\s80,00 \(João\)/);
 
   for (const terminal of [a, b]) await terminal.context.close();
 });

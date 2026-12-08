@@ -150,6 +150,17 @@ export default function PairingPage() {
           {busy ? 'Ligando…' : 'Ligar este computador'}
         </Button>
       </form>
+      {!current && (
+        <p className="mt-6 text-center text-slate-700">
+          É a responsável pelo bazar?{' '}
+          <a
+            href="/admin"
+            className="inline-flex min-h-11 items-center px-1 font-semibold text-primary underline"
+          >
+            Abrir o painel
+          </a>
+        </p>
+      )}
     </section>
   );
 }

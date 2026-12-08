@@ -45,6 +45,25 @@ export class Server {
     return (await response.json()) as T;
   }
 
+  /**
+   * Any route of the API: with a terminal's token, or (without one) as the
+   * person in charge. For tests that need days and sales that already happened.
+   */
+  async call<T>(
+    method: 'GET' | 'POST',
+    path: string,
+    options: { data?: unknown; token?: string } = {},
+  ): Promise<T> {
+    if (!options.token) await this.login();
+    const response = await this.request.fetch(path, {
+      method,
+      data: options.data,
+      headers: options.token ? { Authorization: `Bearer ${options.token}` } : {},
+    });
+    expect(response.ok(), `${method} ${path} -> ${response.status()}`).toBe(true);
+    return (await response.json()) as T;
+  }
+
   /** A 6-digit code to link one computer. */
   async pairingCode(): Promise<string> {
     return (await this.admin<{ code: string }>('POST', '/pairing-codes')).code;

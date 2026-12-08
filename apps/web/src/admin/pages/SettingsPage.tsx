@@ -1,0 +1,237 @@
+import { ADMIN_PASSWORD_MAX, ADMIN_PASSWORD_MIN } from '@caixa/domain/schemas';
+import { useId, useState, type FormEvent } from 'react';
+import { Button } from '../../components/Button';
+import { useToast } from '../../components/toastContext';
+import { ApiError } from '../../sync/api';
+import { adminApi } from '../adminApi';
+import { adminErrorMessage } from '../adminText';
+import { useAdminSession } from '../sessionContext';
+import { Card, PageTitle, QueryView } from '../ui';
+import { useAdminData } from '../useAdminData';
+
+const fieldClass = (invalid: boolean) =>
+  `min-h-12 w-full rounded-lg border-2 px-3 text-xl ${invalid ? 'border-danger' : 'border-slate-400'}`;
+
+function PinForm({ isDefault, onSaved }: { isDefault: boolean; onSaved: () => void }) {
+  const toast = useToast();
+  const pinId = useId();
+  const againId = useId();
+  const [pin, setPin] = useState('');
+  const [again, setAgain] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const digits = (text: string) => text.replace(/\D/g, '').slice(0, 4);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (busy) return;
+    if (pin.length !== 4) return setError('O PIN tem 4 números.');
+    if (pin !== again) return setError('Os dois PINs não são iguais. Digite de novo.');
+    setBusy(true);
+    try {
+      await adminApi.updateSettings({ pin });
+      setPin('');
+      setAgain('');
+      toast.show({
+        kind: 'success',
+        message: 'PIN alterado. Chega aos computadores do caixa em alguns segundos.',
+        durationMs: 7000,
+      });
+      onSaved();
+    } catch (failure) {
+      setError(adminErrorMessage(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card title="PIN das configurações dos computadores">
+      <p className="mb-3 text-slate-700">
+        É o número de 4 algarismos pedido em “Configurações” no caixa. Serve só para ninguém mexer
+        sem querer; é o mesmo em todos os computadores.
+      </p>
+      {isDefault && (
+        <p className="mb-3 rounded-lg border-2 border-amber-600 bg-amber-50 px-3 py-2 font-semibold text-amber-950">
+          Os computadores ainda usam o PIN de fábrica (1234). Escolha outro.
+        </p>
+      )}
+      <form onSubmit={(event) => void submit(event)} noValidate className="space-y-3">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div>
+            <label htmlFor={pinId} className="mb-1 block font-semibold">
+              Novo PIN
+            </label>
+            <input
+              id={pinId}
+              type="password"
+              inputMode="numeric"
+              autoComplete="off"
+              maxLength={4}
+              value={pin}
+              aria-invalid={error ? true : undefined}
+              onChange={(event) => {
+                setPin(digits(event.target.value));
+                setError(null);
+              }}
+              className={fieldClass(error !== null)}
+            />
+          </div>
+          <div>
+            <label htmlFor={againId} className="mb-1 block font-semibold">
+              Repita o novo PIN
+            </label>
+            <input
+              id={againId}
+              type="password"
+              inputMode="numeric"
+              autoComplete="off"
+              maxLength={4}
+              value={again}
+              aria-invalid={error ? true : undefined}
+              onChange={(event) => {
+                setAgain(digits(event.target.value));
+                setError(null);
+              }}
+              className={fieldClass(error !== null)}
+            />
+          </div>
+        </div>
+        {error && (
+          <p role="alert" className="font-semibold text-danger">
+            {error}
+          </p>
+        )}
+        <Button type="submit" variant="primary" disabled={busy}>
+          Salvar o PIN
+        </Button>
+      </form>
+    </Card>
+  );
+}
+
+function PasswordForm() {
+  const toast = useToast();
+  const currentId = useId();
+  const newId = useId();
+  const againId = useId();
+  const [current, setCurrent] = useState('');
+  const [next, setNext] = useState('');
+  const [again, setAgain] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (busy) return;
+    if (current === '') return setError('Digite a senha atual.');
+    if (next.length < ADMIN_PASSWORD_MIN) {
+      return setError(
+        `A senha nova precisa ter pelo menos ${ADMIN_PASSWORD_MIN} letras ou números.`,
+      );
+    }
+    if (next !== again) return setError('As duas senhas novas não são iguais. Digite de novo.');
+    setBusy(true);
+    try {
+      await adminApi.changePassword(current, next);
+      setCurrent('');
+      setNext('');
+      setAgain('');
+      toast.show({
+        kind: 'success',
+        message: 'Senha alterada. Em outros aparelhos será preciso entrar de novo.',
+        durationMs: 7000,
+      });
+    } catch (failure) {
+      setError(
+        failure instanceof ApiError && failure.code === 'wrong_password'
+          ? 'A senha atual não confere.'
+          : adminErrorMessage(failure),
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const field = (
+    id: string,
+    label: string,
+    value: string,
+    set: (value: string) => void,
+    autoComplete: string,
+    hint?: string,
+  ) => (
+    <div>
+      <label htmlFor={id} className="mb-1 block font-semibold">
+        {label}
+      </label>
+      <input
+        id={id}
+        type="password"
+        autoComplete={autoComplete}
+        maxLength={ADMIN_PASSWORD_MAX}
+        value={value}
+        aria-describedby={hint ? `${id}-hint` : undefined}
+        onChange={(event) => {
+          set(event.target.value);
+          setError(null);
+        }}
+        className={fieldClass(false)}
+      />
+      {hint && (
+        <p id={`${id}-hint`} className="mt-1 text-sm text-muted">
+          {hint}
+        </p>
+      )}
+    </div>
+  );
+
+  return (
+    <Card title="Senha do painel">
+      <form onSubmit={(event) => void submit(event)} noValidate className="space-y-3">
+        {field(currentId, 'Senha atual', current, setCurrent, 'current-password')}
+        {field(
+          newId,
+          'Senha nova',
+          next,
+          setNext,
+          'new-password',
+          `Pelo menos ${ADMIN_PASSWORD_MIN} letras ou números. Uma frase curta é fácil de lembrar e difícil de adivinhar.`,
+        )}
+        {field(againId, 'Repita a senha nova', again, setAgain, 'new-password')}
+        {error && (
+          <p role="alert" className="font-semibold text-danger">
+            {error}
+          </p>
+        )}
+        <Button type="submit" variant="primary" disabled={busy}>
+          Trocar a senha
+        </Button>
+      </form>
+    </Card>
+  );
+}
+
+export default function SettingsPage() {
+  const { signOut } = useAdminSession();
+  const query = useAdminData('settings', adminApi.settings);
+  return (
+    <>
+      <PageTitle title="Configurações" />
+      <div className="space-y-3">
+        <QueryView query={query}>
+          {({ settings }) => (
+            <PinForm isDefault={settings.pinHash === ''} onSaved={() => void query.reload()} />
+          )}
+        </QueryView>
+        <PasswordForm />
+        <Card title="Sair">
+          <p className="mb-3 text-slate-700">
+            Em celular ou computador que outras pessoas usam, saia do painel ao terminar.
+          </p>
+          <Button onClick={() => void signOut()}>Sair do painel</Button>
+        </Card>
+      </div>
+    </>
+  );
+}

@@ -626,6 +626,8 @@ export function adminSuite(getDb: () => D1Like): void {
       ]);
       expect(body.tiers).toHaveLength(5);
       expect(body.terminals).toHaveLength(1);
+      // Four digits are guessed in a moment from their hash: the PIN stays out of the file.
+      expect(body.settings).not.toHaveProperty('pinHash');
       const text = JSON.stringify(body);
       const secrets = await api.db
         .prepare(

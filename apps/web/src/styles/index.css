@@ -169,6 +169,16 @@
   margin: 0;
 }
 
+/* The monthly report of the panel has many columns: it prints lying down. */
+@page report {
+  size: A4 landscape;
+  margin: 12mm;
+}
+
+.report-print {
+  page: report;
+}
+
 /* One label sheet per printed page, starting at the very corner of the paper. */
 .label-page {
   page: labels;
