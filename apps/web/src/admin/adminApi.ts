@@ -65,10 +65,11 @@ export const adminApi = {
   /** Also not through `call`: this is how the panel finds out whether it is signed in. */
   me: () => apiRequest<{ ok: true; serverTime: ISODateTime }>('GET', '/api/admin/me'),
   logout: () => call<{ ok: true }>('POST', '/logout'),
-  changePassword: (currentPassword: string, newPassword: string) =>
-    apiRequest<{ ok: true }>('POST', '/api/admin/password', {
-      body: { currentPassword, newPassword },
-    }),
+  /** Two steps: the server only accepts a new password right after the current one was typed. */
+  changePassword: async (currentPassword: string, newPassword: string) => {
+    await adminApi.login(currentPassword);
+    return apiRequest<{ ok: true }>('POST', '/api/admin/password', { body: { newPassword } });
+  },
 
   today: () => call<TodayResponse>('GET', '/today'),
   month: (month: MonthKey) => call<MonthResponse>('GET', `/month?month=${month}`),

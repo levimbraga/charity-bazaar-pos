@@ -181,12 +181,8 @@ describe('request schemas', () => {
     expect(parseWith(AdminLoginSchema, { password: '' }).ok).toBe(false);
     expect(parseWith(AdminLoginSchema, { password: 'x'.repeat(201) }).ok).toBe(false);
     expect(parseWith(AdminLoginSchema, { password: 'qualquer' }).ok).toBe(true);
-    expect(parseWith(ChangePasswordSchema, { currentPassword: 'a', newPassword: 'curta' }).ok).toBe(
-      false,
-    );
-    expect(
-      parseWith(ChangePasswordSchema, { currentPassword: 'a', newPassword: 'bem-comprida-1' }).ok,
-    ).toBe(true);
+    expect(parseWith(ChangePasswordSchema, { newPassword: 'curta' }).ok).toBe(false);
+    expect(parseWith(ChangePasswordSchema, { newPassword: 'bem-comprida-1' }).ok).toBe(true);
   });
 
   it('price tiers: positive integer price, known colour', () => {

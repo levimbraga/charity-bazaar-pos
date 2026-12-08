@@ -28,13 +28,7 @@ import { hashPassword, randomDigits, randomToken, sha256Hex, verifyPassword } fr
 import { SEQ, auditStatement, bumpConfigSeq, bumpSeq, rowsOf, type D1Statement } from '../d1';
 import { isLocal, type AppEnv } from '../env';
 import { clientIp, fail, readBody } from '../http';
-import {
-  LOGIN_MAX_FAILS_PER_IP,
-  countAttemptsStatement,
-  isLimited,
-  recordAttemptStatement,
-  type AttemptCounts,
-} from '../limits';
+import { addressKey, releaseAttempt, takeAttempt } from '../limits';
 import {
   SETTING_KEYS,
   bundlesFrom,
@@ -65,6 +59,8 @@ import {
 import { PAIRING_CODE_MS, pairingCodeHash } from './pair';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+/** The current password must have been typed this recently to set a new one. */
+const PASSWORD_CHANGE_MS = 60 * 1000;
 const later = (now: string, ms: number): string => new Date(Date.parse(now) + ms).toISOString();
 
 export interface DayWithSummary {
@@ -133,24 +129,23 @@ admin.post('/login', async (c) => {
   const now = c.get('now');
   const ip = clientIp(c);
 
-  const [attempts, setting] = await db.batch([
-    countAttemptsStatement(db, 'login', ip, now),
-    db.prepare('SELECT value FROM settings WHERE key = ?1').bind(SETTING_KEYS.adminPassword),
-  ]);
-  const counts = rowsOf<AttemptCounts>(attempts)[0] ?? { mine: 0, everyone: 0 };
-  if (isLimited('login', counts)) return fail(c, 429, 'too_many_attempts');
-  const stored = rowsOf<{ value: string }>(setting)[0]?.value;
-  // The password is created by `pnpm admin:set-password`, never by the app itself.
-  if (stored === undefined) return fail(c, 503, 'admin_not_configured');
+  const attempt = await takeAttempt(db, 'login', ip, now);
+  if (!attempt.allowed) {
+    return fail(c, 429, 'too_many_attempts', { waitMinutes: attempt.waitMinutes });
+  }
+  const stored = await db
+    .prepare('SELECT value FROM settings WHERE key = ?1')
+    .bind(SETTING_KEYS.adminPassword)
+    .first<{ value: string }>();
+  if (!stored) {
+    // The password is created by `pnpm admin:set-password`, never by the app itself.
+    await releaseAttempt(db, attempt.id);
+    return fail(c, 503, 'admin_not_configured');
+  }
 
-  if (!(await verifyPassword(body.value.password, stored))) {
-    await db.batch([
-      recordAttemptStatement(db, 'login', ip, now),
-      auditStatement(db, now, 'system', 'admin.login_failed', { ip }),
-    ]);
-    return fail(c, 401, 'wrong_password', {
-      attemptsLeft: Math.max(0, LOGIN_MAX_FAILS_PER_IP - counts.mine - 1),
-    });
+  if (!(await verifyPassword(body.value.password, stored.value))) {
+    await auditStatement(db, now, 'system', 'admin.login_failed', { ip }).run();
+    return fail(c, 401, 'wrong_password', { attemptsLeft: attempt.attemptsLeft });
   }
 
   const token = randomToken();
@@ -164,7 +159,7 @@ admin.post('/login', async (c) => {
     db.prepare('DELETE FROM admin_sessions WHERE expires_at <= ?1').bind(now),
     db
       .prepare("DELETE FROM login_attempts WHERE (kind = 'login' AND ip = ?1) OR at < ?2")
-      .bind(ip, later(now, -DAY_MS)),
+      .bind(addressKey(ip), later(now, -DAY_MS)),
     auditStatement(db, now, 'admin', 'admin.login', { ip }),
   ]);
   setCookie(c, adminCookieName(c.env), token, {
@@ -194,20 +189,22 @@ admin.post('/logout', async (c) => {
   return c.json({ ok: true });
 });
 
+/**
+ * The panel logs in again with the current password right before this, so the
+ * current password is checked in one place, under the same limit of attempts,
+ * and no request computes two password hashes (10 ms of CPU on the free plan).
+ */
 admin.post('/password', async (c) => {
   const body = await readBody(c, ChangePasswordSchema);
   if (!body.ok) return body.response;
   const db = c.env.DB;
   const now = c.get('now');
-  const stored = await db
-    .prepare('SELECT value FROM settings WHERE key = ?1')
-    .bind(SETTING_KEYS.adminPassword)
-    .first<{ value: string }>();
-  if (!stored || !(await verifyPassword(body.value.currentPassword, stored.value))) {
-    await auditStatement(db, now, 'admin', 'admin.password_change_failed').run();
-    return fail(c, 401, 'wrong_password');
-  }
-  const current = getCookie(c, adminCookieName(c.env)) ?? '';
+  const current = await sha256Hex(getCookie(c, adminCookieName(c.env)) ?? '');
+  const fresh = await db
+    .prepare('SELECT 1 AS ok FROM admin_sessions WHERE token_hash = ?1 AND created_at > ?2')
+    .bind(current, later(now, -PASSWORD_CHANGE_MS))
+    .first();
+  if (!fresh) return fail(c, 403, 'login_again');
   await db.batch([
     setSettingStatement(
       db,
@@ -216,7 +213,7 @@ admin.post('/password', async (c) => {
       now,
     ),
     // Whoever else was logged in has to enter the new password.
-    db.prepare('DELETE FROM admin_sessions WHERE token_hash <> ?1').bind(await sha256Hex(current)),
+    db.prepare('DELETE FROM admin_sessions WHERE token_hash <> ?1').bind(current),
     auditStatement(db, now, 'admin', 'admin.password_changed'),
   ]);
   return c.json({ ok: true });

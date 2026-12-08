@@ -2,9 +2,8 @@ import { ADMIN_PASSWORD_MAX, ADMIN_PASSWORD_MIN } from '@caixa/domain/schemas';
 import { useId, useState, type FormEvent } from 'react';
 import { Button } from '../../components/Button';
 import { useToast } from '../../components/toastContext';
-import { ApiError } from '../../sync/api';
 import { adminApi } from '../adminApi';
-import { adminErrorMessage } from '../adminText';
+import { adminErrorMessage, loginErrorMessage } from '../adminText';
 import { useAdminSession } from '../sessionContext';
 import { Card, PageTitle, QueryView } from '../ui';
 import { useAdminData } from '../useAdminData';
@@ -143,11 +142,7 @@ function PasswordForm() {
         durationMs: 7000,
       });
     } catch (failure) {
-      setError(
-        failure instanceof ApiError && failure.code === 'wrong_password'
-          ? 'A senha atual não confere.'
-          : adminErrorMessage(failure),
-      );
+      setError(loginErrorMessage(failure).replace(/^Senha errada\./, 'A senha atual não confere.'));
     } finally {
       setBusy(false);
     }

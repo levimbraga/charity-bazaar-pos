@@ -124,11 +124,11 @@ describe('entering the panel', () => {
     expect(await attempt()).toBe('Senha errada. Confira e tente de novo.');
     expect(await attempt()).toMatch(/Restam 2 tentativas/);
     expect(await attempt()).toMatch(/Resta 1 tentativa/);
-    expect(await attempt()).toMatch(/esperar 15 minutos/);
+    expect(await attempt()).toMatch(/esperar 1 hora/);
     // Even the right password waits now.
     await user.type(screen.getByLabelText('Senha do painel'), ADMIN_PASSWORD);
     await user.click(screen.getByRole('button', { name: 'Entrar' }));
-    expect((await pageAlert()).textContent).toMatch(/Espere 15 minutos/);
+    expect((await pageAlert()).textContent).toMatch(/Espere \d+ minutos/);
   });
 
   it('goes back to the password when the entry is no longer valid', async () => {
@@ -138,7 +138,7 @@ describe('entering the panel', () => {
     // Another device changed the password: every entry is over.
     const changed = await server.call('POST', '/api/admin/password', {
       admin: true,
-      body: { currentPassword: ADMIN_PASSWORD, newPassword: 'outra-senha-bem-longa' },
+      body: { newPassword: 'outra-senha-bem-longa' },
     });
     expect(changed.status).toBe(200);
     const sections = screen.getByRole('navigation', { name: 'Seções do painel' });

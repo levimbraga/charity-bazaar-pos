@@ -146,7 +146,6 @@ export const AdminLoginSchema = v.object({
 });
 
 export const ChangePasswordSchema = v.object({
-  currentPassword: v.pipe(v.string(), v.minLength(1), v.maxLength(ADMIN_PASSWORD_MAX)),
   newPassword: v.pipe(v.string(), v.minLength(ADMIN_PASSWORD_MIN), v.maxLength(ADMIN_PASSWORD_MAX)),
 });
 

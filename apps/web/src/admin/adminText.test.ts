@@ -44,17 +44,17 @@ describe('what the login screen says', () => {
   it('only counts the tries when few are left', () => {
     expect(loginErrorMessage(wrong(4))).toBe('Senha errada. Confira e tente de novo.');
     expect(loginErrorMessage(wrong(2))).toBe(
-      'Senha errada. Restam 2 tentativas antes de uma espera de 15 minutos.',
+      'Senha errada. Restam 2 tentativas antes de uma espera de 1 hora.',
     );
     expect(loginErrorMessage(wrong(1))).toBe(
-      'Senha errada. Resta 1 tentativa antes de uma espera de 15 minutos.',
+      'Senha errada. Resta 1 tentativa antes de uma espera de 1 hora.',
     );
-    expect(loginErrorMessage(wrong(0))).toMatch(/esperar 15 minutos/);
+    expect(loginErrorMessage(wrong(0))).toMatch(/esperar 1 hora/);
   });
 
   it('explains the wait and the password that was never created', () => {
-    expect(loginErrorMessage(new ApiError(429, 'too_many_attempts', null))).toMatch(
-      /Espere 15 minutos/,
+    expect(loginErrorMessage(new ApiError(429, 'too_many_attempts', { waitMinutes: 42 }))).toMatch(
+      /Espere 42 minutos/,
     );
     expect(loginErrorMessage(new ApiError(503, 'admin_not_configured', null))).toMatch(
       /ainda não foi criada/,

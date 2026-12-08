@@ -44,10 +44,12 @@ export function randomDigits(length: number): string {
 }
 
 /**
- * The most Cloudflare accepts: published Workers refuse PBKDF2 above 100,000
- * iterations (NotSupportedError). The local runtime does not enforce it.
+ * What fits the free plan (10 ms of CPU per request) with room to spare:
+ * a whole login takes about 4 ms (scripts/measure-login.mjs), and Cloudflare's
+ * processor may be half as fast. With 100,000 it took 13 ms, always over.
+ * The limit of attempts (limits.ts) makes up for the cheaper hash.
  */
-export const PBKDF2_ITERATIONS = 100_000;
+export const PBKDF2_ITERATIONS = 10_000;
 /** Refuse stored hashes weaker than this (a tampered or mistyped setting). */
 export const PBKDF2_MIN_ITERATIONS = 10_000;
 const PBKDF2_PREFIX = 'pbkdf2-sha256';

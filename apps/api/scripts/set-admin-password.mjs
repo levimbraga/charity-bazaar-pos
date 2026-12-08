@@ -7,24 +7,24 @@
 //
 // The password is typed here and never stored: only its PBKDF2 hash goes to
 // the database, in the same format src/crypto.ts verifies. Everyone logged
-// in to the panel is logged out.
+// in to the panel is logged out, and a panel locked by wrong passwords opens.
 import { execFileSync } from 'node:child_process';
 import { pbkdf2Sync, randomBytes } from 'node:crypto';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-/** Published Workers refuse more than this (see src/crypto.ts). */
-export const ITERATIONS = 100_000;
+/** The same as PBKDF2_ITERATIONS in src/crypto.ts, which says why. */
+export const ITERATIONS = 10_000;
 export const MIN_LENGTH = 10;
 export const MAX_LENGTH = 200;
 
 const base64Url = (buffer) => buffer.toString('base64url');
 
 /** `pbkdf2-sha256$<iterations>$<salt>$<hash>` */
-export function hashAdminPassword(password, salt = randomBytes(16)) {
-  const hash = pbkdf2Sync(password, salt, ITERATIONS, 32, 'sha256');
-  return `pbkdf2-sha256$${ITERATIONS}$${base64Url(salt)}$${base64Url(hash)}`;
+export function hashAdminPassword(password, salt = randomBytes(16), iterations = ITERATIONS) {
+  const hash = pbkdf2Sync(password, salt, iterations, 32, 'sha256');
+  return `pbkdf2-sha256$${iterations}$${base64Url(salt)}$${base64Url(hash)}`;
 }
 
 export function passwordProblem(password) {
@@ -42,6 +42,8 @@ export function passwordSql(hash, now = new Date().toISOString()) {
     `INSERT INTO settings (key, value, updated_at) VALUES ('admin_password', '${hash}', '${now}')`,
     `  ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at;`,
     `DELETE FROM admin_sessions;`,
+    // Also the way out when someone else's wrong passwords locked the panel.
+    `DELETE FROM login_attempts WHERE kind = 'login';`,
     `INSERT INTO audit_log (at, actor, action, detail)`,
     `  VALUES ('${now}', 'system', 'admin.password_set_by_script', '{}');`,
   ].join('\n');

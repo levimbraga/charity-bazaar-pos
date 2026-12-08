@@ -253,12 +253,12 @@ test('the panel is locked after five wrong passwords', async ({ page }) => {
   for (let attempt = 1; attempt <= 5; attempt += 1) {
     await page.getByLabel('Senha do painel').fill(`errada-${attempt}-000`);
     await page.getByRole('button', { name: 'Entrar' }).click();
-    await expect(alert).toContainText(attempt < 5 ? 'Senha errada.' : 'esperar 15 minutos');
+    await expect(alert).toContainText(attempt < 5 ? 'Senha errada.' : 'esperar 1 hora');
     await expect(page.getByRole('button', { name: 'Entrar' })).toBeEnabled();
   }
   await page.getByLabel('Senha do painel').fill(server().adminPassword);
   await page.getByRole('button', { name: 'Entrar' }).click();
-  await expect(alert).toContainText('Espere 15 minutos');
+  await expect(alert).toContainText(/Espere (59|60) minutos/);
 });
 
 test('the month prints as one landscape A4 page', async ({ page }) => {

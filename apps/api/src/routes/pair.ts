@@ -7,13 +7,7 @@ import { randomToken, sha256Hex } from '../crypto';
 import { auditStatement, bumpConfigSeq, bumpSeq, rowsOf } from '../d1';
 import type { AppEnv } from '../env';
 import { clientIp, fail, readBody } from '../http';
-import {
-  PAIR_MAX_FAILS_GLOBAL,
-  countAttemptsStatement,
-  isLimited,
-  recordAttemptStatement,
-  type AttemptCounts,
-} from '../limits';
+import { ATTEMPT_RULES, releaseAttempt, takeAttempt } from '../limits';
 
 export const PAIRING_CODE_MS = 10 * 60 * 1000;
 
@@ -30,8 +24,10 @@ pair.post('/', async (c) => {
   const now = c.get('now');
   const ip = clientIp(c);
 
-  const counts = await countAttemptsStatement(db, 'pair', ip, now).first<AttemptCounts>();
-  if (counts && isLimited('pair', counts)) return fail(c, 429, 'too_many_attempts');
+  const attempt = await takeAttempt(db, 'pair', ip, now);
+  if (!attempt.allowed) {
+    return fail(c, 429, 'too_many_attempts', { waitMinutes: attempt.waitMinutes });
+  }
 
   const name = validateTerminalName(body.value.name);
   const terminalId = crypto.randomUUID();
@@ -49,21 +45,19 @@ pair.post('/', async (c) => {
   ]);
 
   if (rowsOf(consumed).length === 0) {
-    const statements = [recordAttemptStatement(db, 'pair', ip, now)];
-    if ((counts?.everyone ?? 0) + 1 >= PAIR_MAX_FAILS_GLOBAL) {
+    if (attempt.everyone >= ATTEMPT_RULES.pair.everyone) {
       // Someone is guessing: the codes still valid stop working.
-      statements.push(
-        db
-          .prepare(
-            'UPDATE pairing_codes SET expires_at = ?1 WHERE used_at IS NULL AND expires_at > ?1',
-          )
-          .bind(now),
-      );
+      await db
+        .prepare(
+          'UPDATE pairing_codes SET expires_at = ?1 WHERE used_at IS NULL AND expires_at > ?1',
+        )
+        .bind(now)
+        .run();
     }
-    await db.batch(statements);
     return fail(c, 400, 'invalid_code');
   }
 
+  await releaseAttempt(db, attempt.id);
   const shortCode = nextShortCode(
     rowsOf<{ short_code: string }>(codes).map((row) => row.short_code),
   );

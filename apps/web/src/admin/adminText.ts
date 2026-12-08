@@ -28,15 +28,18 @@ export function loginErrorMessage(error: unknown): string {
   if (error instanceof ApiError) {
     if (error.code === 'wrong_password') {
       const left = (error.body as { attemptsLeft?: unknown } | null)?.attemptsLeft;
-      if (left === 0)
-        return 'Senha errada. Agora é preciso esperar 15 minutos para tentar de novo.';
+      if (left === 0) return 'Senha errada. Agora é preciso esperar 1 hora para tentar de novo.';
       if (typeof left === 'number' && left <= 2) {
-        return `Senha errada. ${left === 1 ? 'Resta 1 tentativa' : `Restam ${left} tentativas`} antes de uma espera de 15 minutos.`;
+        return `Senha errada. ${left === 1 ? 'Resta 1 tentativa' : `Restam ${left} tentativas`} antes de uma espera de 1 hora.`;
       }
       return 'Senha errada. Confira e tente de novo.';
     }
     if (error.code === 'too_many_attempts') {
-      return 'Muitas tentativas com a senha errada. Espere 15 minutos e tente de novo.';
+      const wait = (error.body as { waitMinutes?: unknown } | null)?.waitMinutes;
+      const minutes = typeof wait === 'number' ? wait : 60;
+      return `Muitas tentativas com a senha errada. Espere ${
+        minutes === 1 ? '1 minuto' : `${minutes} minutos`
+      } e tente de novo. As vendas continuam normalmente.`;
     }
     if (error.code === 'admin_not_configured') {
       return 'A senha do painel ainda não foi criada. Peça a quem instalou o sistema para criar (está no manual, em “Publicar”).';

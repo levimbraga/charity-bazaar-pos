@@ -30,9 +30,10 @@ export const SALE_HOLD_MS = 15_000;
 export const TERMINAL_STALE_MS = 120_000;
 /** Background cycle while online. */
 export const SYNC_INTERVAL_MS = 10_000;
-export const SYNC_BACKOFF_MAX_MS = 5 * 60_000;
-/** After this long without a successful sync the indicator turns amber. */
-export const SYNC_WARNING_AFTER_MS = 15 * 60_000;
+/** Longest wait between tries: what was not sent only exists on this computer. */
+export const SYNC_BACKOFF_MAX_MS = 60_000;
+/** Something waiting to be sent for this long gets a warning nobody misses. */
+export const SYNC_WARNING_AFTER_MS = 5 * 60_000;
 /** Pull covers days opened this many days back (and any day still open). */
 export const PULL_RECENT_DAYS = 3;
 /** Fixed application salt of the settings PIN (same as phase 1, so the hash is portable). */

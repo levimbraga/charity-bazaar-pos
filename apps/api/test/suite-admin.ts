@@ -9,6 +9,7 @@ import {
   sha256Hex,
   verifyPassword,
 } from '../src/crypto';
+import { addressKey } from '../src/limits';
 import type { D1Like } from '../src/d1';
 import {
   ADMIN_PASSWORD,
@@ -100,7 +101,7 @@ export function adminSuite(getDb: () => D1Like): void {
       expect((await api.call('GET', '/api/admin/me', { cookie })).status).toBe(401);
     });
 
-    it('stops answering after 5 wrong passwords from one address, for 15 minutes', async () => {
+    it('stops answering after 5 wrong passwords from one address, for an hour', async () => {
       const attempt = (password: string, ip = '10.0.0.9') =>
         api.call('POST', '/api/admin/login', {
           body: { password },
@@ -112,17 +113,67 @@ export function adminSuite(getDb: () => D1Like): void {
         expect(result.body.attemptsLeft).toBe(4 - i);
       }
       // even the right password is refused now
-      expect((await attempt(ADMIN_PASSWORD)).status).toBe(429);
+      const blocked = await attempt(ADMIN_PASSWORD);
+      expect(blocked.status).toBe(429);
+      expect(blocked.body.waitMinutes).toBe(60);
       // another address is not affected
       expect((await attempt(ADMIN_PASSWORD, '10.0.0.10')).status).toBe(200);
-      api.advance(14 * MINUTE);
-      expect((await attempt(ADMIN_PASSWORD)).status).toBe(429);
+      api.advance(59 * MINUTE);
+      expect((await attempt(ADMIN_PASSWORD)).body.waitMinutes).toBe(1);
       api.advance(2 * MINUTE);
       expect((await attempt(ADMIN_PASSWORD)).status).toBe(200);
       const failed = await api.db
         .prepare("SELECT COUNT(*) AS n FROM audit_log WHERE action = 'admin.login_failed'")
         .first<{ n: number }>();
       expect(failed?.n).toBe(5);
+    });
+
+    it('locks the account after 15 wrong passwords from many addresses', async () => {
+      const attempt = (password: string, ip: string) =>
+        api.call('POST', '/api/admin/login', {
+          body: { password },
+          headers: { 'CF-Connecting-IP': ip },
+        });
+      for (let i = 0; i < 15; i += 1) {
+        expect((await attempt('errada-errada', `10.0.1.${i}`)).status).toBe(401);
+      }
+      expect((await attempt(ADMIN_PASSWORD, '10.0.2.1')).status).toBe(429);
+      api.advance(61 * MINUTE);
+      expect((await attempt(ADMIN_PASSWORD, '10.0.2.1')).status).toBe(200);
+    });
+
+    it('wrong passwords sent all at once do not pass the limit', async () => {
+      const results = await Promise.all(
+        Array.from({ length: 20 }, () =>
+          api.call('POST', '/api/admin/login', {
+            body: { password: 'errada-errada' },
+            headers: { 'CF-Connecting-IP': '10.0.0.9' },
+          }),
+        ),
+      );
+      const statuses = results.map((result) => result.status);
+      expect(statuses.filter((status) => status === 401)).toHaveLength(5);
+      expect(statuses.filter((status) => status === 429)).toHaveLength(15);
+    });
+
+    it('counts the whole /64 of an IPv6 connection as one address', async () => {
+      expect(addressKey('203.0.113.7')).toBe('203.0.113.7');
+      expect(addressKey('::ffff:203.0.113.7')).toBe('203.0.113.7');
+      expect(addressKey('2001:0db8:0:1:aaaa:bbbb:cccc:dddd')).toBe('2001:db8:0:1::/64');
+      expect(addressKey('2001:db8:0:1::5')).toBe('2001:db8:0:1::/64');
+      expect(addressKey('2001:db8::5')).toBe('2001:db8:0:0::/64');
+      expect(addressKey('::1')).toBe('0:0:0:0::/64');
+      for (let i = 1; i <= 5; i += 1) {
+        await api.call('POST', '/api/admin/login', {
+          body: { password: 'errada-errada' },
+          headers: { 'CF-Connecting-IP': `2001:db8:0:1::${i}` },
+        });
+      }
+      const result = await api.call('POST', '/api/admin/login', {
+        body: { password: ADMIN_PASSWORD },
+        headers: { 'CF-Connecting-IP': '2001:db8:0:1::99' },
+      });
+      expect(result.status).toBe(429);
     });
 
     it('a successful login clears the wrong attempts of that address', async () => {
@@ -255,14 +306,10 @@ export function adminSuite(getDb: () => D1Like): void {
       const other = cookieFrom(
         await api.call('POST', '/api/admin/login', { body: { password: ADMIN_PASSWORD } }),
       );
-      const change = (currentPassword: string, newPassword: string) =>
-        api.call('POST', '/api/admin/password', {
-          cookie: mine,
-          body: { currentPassword, newPassword },
-        });
-      expect((await change('errada-errada', 'nova-senha-bem-grande')).status).toBe(401);
-      expect((await change(ADMIN_PASSWORD, 'curta')).status).toBe(400);
-      expect((await change(ADMIN_PASSWORD, 'nova-senha-bem-grande')).status).toBe(200);
+      const change = (newPassword: string) =>
+        api.call('POST', '/api/admin/password', { cookie: mine, body: { newPassword } });
+      expect((await change('curta')).status).toBe(400);
+      expect((await change('nova-senha-bem-grande')).status).toBe(200);
       expect((await api.call('GET', '/api/admin/me', { cookie: mine })).status).toBe(200);
       expect((await api.call('GET', '/api/admin/me', { cookie: other })).status).toBe(401);
       expect(
@@ -278,8 +325,24 @@ export function adminSuite(getDb: () => D1Like): void {
       const stored = await api.db
         .prepare("SELECT value FROM settings WHERE key = 'admin_password'")
         .first<{ value: string }>();
-      expect(stored?.value).toMatch(/^pbkdf2-sha256\$100000\$/);
+      expect(stored?.value).toMatch(/^pbkdf2-sha256\$10000\$/);
       expect(stored?.value).not.toContain('nova-senha');
+    });
+
+    it('a new password needs the current one typed in the last minute', async () => {
+      const cookie = await api.login();
+      api.advance(2 * MINUTE);
+      const body = { newPassword: 'nova-senha-bem-grande' };
+      const stale = await api.call('POST', '/api/admin/password', { cookie, body });
+      expect(stale.status).toBe(403);
+      expect(stale.body.error).toBe('login_again');
+      const again = cookieFrom(
+        await api.call('POST', '/api/admin/login', { body: { password: ADMIN_PASSWORD } }),
+      );
+      expect((await api.call('POST', '/api/admin/password', { cookie: again, body })).status).toBe(
+        200,
+      );
+      expect((await api.call('GET', '/api/admin/me', { cookie })).status).toBe(401);
     });
   });
 
