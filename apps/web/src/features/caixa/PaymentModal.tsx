@@ -17,7 +17,7 @@ import {
   removePayment,
   totalChange,
 } from '@caixa/domain/payment';
-import { PAYMENT_METHODS, type Cart, type PaymentMethod } from '@caixa/domain/v1/types';
+import { PAYMENT_METHODS, type Cart, type PaymentMethod } from '@caixa/domain/types';
 import { useHotkeys } from '../../hooks/useHotkeys';
 import { errorMessage } from '../../lib/errorMessages';
 import { PAYMENT_LABEL, formatBRL } from '../../lib/format';

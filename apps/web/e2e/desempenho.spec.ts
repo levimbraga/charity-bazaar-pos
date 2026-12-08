@@ -1,7 +1,7 @@
 // Performance budget of spec section 3, measured on the production build with a
 // full bazaar day already recorded (300 sales): the 301st sale must be as fast
 // as the first.
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { brl, goToSale, openRegister, scan, total, waitForServiceWorker } from './helpers';
 
 const DAY_SALES = 300;
@@ -13,10 +13,10 @@ test('stays within the time budget after a full day of sales', async ({ page }) 
 
   // A whole day through the real screen: scan two labels, pay, finalize.
   const methods = ['1', '2', '3', '4'];
-  const banner = page.getByRole('status').filter({ hasText: /Venda \d+ registrada/ });
+  const banner = page.getByRole('status').filter({ hasText: /Venda A-\d+ registrada/ });
   for (let sale = 1; sale <= DAY_SALES; sale++) {
-    await scan(page, 'BZ003');
-    await scan(page, sale % 3 === 0 ? 'BZ005' : 'BZ002');
+    await scan(page, 'BZ002');
+    await scan(page, sale % 3 === 0 ? 'BZ004' : 'BZ001');
     await page.keyboard.press('F4');
     const payment = page.getByRole('dialog', { name: 'Pagamento' });
     await expect(payment).toBeVisible();
@@ -28,7 +28,7 @@ test('stays within the time budget after a full day of sales', async ({ page }) 
       await expect(payment.getByText(/na maquininha|Pix/).first()).toBeVisible();
     }
     await payment.getByRole('button', { name: /FINALIZAR/ }).click();
-    await expect(banner).toContainText(`Venda ${sale} registrada`);
+    await expect(banner).toContainText(`Venda A-${sale} registrada`);
   }
 
   // Cached start: from navigation until the sale screen can read a label.
@@ -58,7 +58,7 @@ test('stays within the time budget after a full day of sales', async ({ page }) 
         const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
         const start = performance.now();
         let typed = '';
-        for (const char of 'BZ006') {
+        for (const char of 'BZ005') {
           press(char);
           typed += char;
           setValue.call(field, typed);
@@ -75,7 +75,7 @@ test('stays within the time budget after a full day of sales', async ({ page }) 
     .getByRole('dialog', { name: 'Pagamento' })
     .getByRole('button', { name: /FINALIZAR/ })
     .click();
-  await expect(banner).toContainText(`Venda ${DAY_SALES + 1} registrada`);
+  await expect(banner).toContainText(`Venda A-${DAY_SALES + 1} registrada`);
   const finalizeMs = await page.evaluate(
     () => (window as Window & { __lastFinalizeMs?: number }).__lastFinalizeMs,
   );
@@ -83,7 +83,7 @@ test('stays within the time budget after a full day of sales', async ({ page }) 
   // The sales list and the closing screen with the whole day.
   const listStartedAt = Date.now();
   await page.getByRole('link', { name: 'Vendas', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Ver venda 1', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Ver venda A-1', exact: true })).toBeVisible();
   const listMs = Date.now() - listStartedAt;
   await page.goto('/sobre');
   await expect(page.getByTestId('integrity-ok')).toContainText(`${DAY_SALES + 1} vendas`);

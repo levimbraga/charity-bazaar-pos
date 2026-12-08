@@ -1,18 +1,17 @@
 // @vitest-environment jsdom
 // The update prompt must never reload the app in the middle of a sale (spec 19).
 import 'fake-indexeddb/auto'; // must come before anything that opens the database
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '../components/Toast';
 import { saveDraft } from '../db/repo/draftRepo';
-import { openSession } from '../db/repo/sessionsRepo';
-import { markBackupDone } from '../db/repo/settingsRepo';
+import { SETTING_KEYS, setSetting } from '../db/repo/settingsRepo';
 import { listTiers } from '../db/repo/tiersRepo';
 import { addTier, emptyCart } from '@caixa/domain/cart';
-import { at, resetDb } from '../test/db';
-import { T0 } from '@caixa/domain/v1/test/factories';
+import { nowIso } from '../lib/format';
+import { at, resetDb, resetSellingDb } from '../test/db';
 import { CartProvider } from './CartProvider';
 import { useCart } from './cartContext';
 import { Layout } from './Layout';
@@ -46,10 +45,9 @@ function renderLayout() {
 }
 
 beforeEach(async () => {
-  await resetDb();
+  await resetSellingDb(nowIso());
   pwa.needRefresh = true;
   pwa.update.mockClear();
-  await openSession({ registerName: 'Caixa 1', operatorName: 'Maria', openingFloatCents: 0 }, T0);
 });
 
 describe('update notice', () => {
@@ -78,16 +76,50 @@ describe('update notice', () => {
   });
 });
 
-describe('backup reminder in the top bar', () => {
-  it('appears only when the last backup is more than a week old', async () => {
+describe('who is at the register', () => {
+  it('shows the computer, the operator and the synchronisation state', async () => {
     pwa.needRefresh = false;
-    await markBackupDone(new Date(Date.now() - 2 * 86_400_000).toISOString());
     renderLayout();
-    await screen.findByRole('navigation', { name: 'Principal' });
-    expect(screen.queryByText(/não é feito um backup/)).toBeNull();
+    await waitFor(() =>
+      expect(screen.getByRole('banner').textContent).toContain('Caixa 1 · Operador: Maria'),
+    );
+    // One operation (the opening of the day) is waiting to be sent.
+    expect((await screen.findByTestId('sync-indicator')).textContent).toContain('1 a enviar');
+  });
 
-    await markBackupDone(new Date(Date.now() - 9 * 86_400_000).toISOString());
-    expect(await screen.findByText('Faz mais de 7 dias que não é feito um backup.')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Fazer backup nas Configurações' })).toBeTruthy();
+  it('another person takes over with "Trocar"', async () => {
+    pwa.needRefresh = false;
+    renderLayout();
+    await userEvent.click(await screen.findByRole('button', { name: 'Trocar' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Trocar operador' });
+    await userEvent.type(within(dialog).getByLabelText('Nome de quem vai atender'), 'Joana');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Trocar' }));
+    await waitFor(() =>
+      expect(screen.getByRole('banner').textContent).toContain('Caixa 1 · Operador: Joana'),
+    );
+  });
+
+  it('a computer removed in the panel says so and offers to link it again', async () => {
+    pwa.needRefresh = false;
+    await setSetting(SETTING_KEYS.syncBlocked, 'terminal_revoked');
+    renderLayout();
+    expect(await screen.findByText(/foi desligado do bazar/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Ligar de novo com um código' })).toBeTruthy();
+    expect((await screen.findByTestId('sync-indicator')).textContent).toContain(
+      'Computador desligado do bazar',
+    );
+  });
+});
+
+describe('a computer that was never linked', () => {
+  it('shows the pairing screen instead of the register, and no menu', async () => {
+    pwa.needRefresh = false;
+    await resetDb();
+    renderLayout();
+    expect(
+      await screen.findByRole('heading', { name: 'Ligar este computador ao bazar' }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Vender' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'test: clear cart' })).toBeNull();
   });
 });

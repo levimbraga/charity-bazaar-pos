@@ -1,4 +1,4 @@
-import type { PriceTier } from '@caixa/domain/v1/types';
+import type { PriceTier } from '@caixa/domain/types';
 
 export interface TierButtonsProps {
   tiers: PriceTier[];

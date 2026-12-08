@@ -1,7 +1,7 @@
 // Cheap accessibility sweep over every screen: each control has a name a
 // screen reader can say, and is big enough for a finger or a hurried mouse.
-import { expect, test, type Page } from '@playwright/test';
-import { openRegister, scan } from './helpers';
+import { expect, test, type Page } from './fixtures';
+import { openRegister, pair, scan } from './helpers';
 
 const MIN_TARGET_PX = 40;
 
@@ -59,6 +59,9 @@ test('every control has a name and a comfortable size', async ({ page }) => {
   const check = async (screen: string) => problems.push(...(await sweep(page, screen)));
 
   await page.goto('/');
+  await expect(page.getByLabel('Código de 6 números')).toBeVisible();
+  await check('ligar o computador');
+  await pair(page);
   await expect(page.getByRole('heading', { name: 'O caixa está fechado' })).toBeVisible();
   await check('caixa fechado');
   await page.getByRole('link', { name: 'Abrir caixa' }).click();
@@ -67,8 +70,8 @@ test('every control has a name and a comfortable size', async ({ page }) => {
 
   await openRegister(page);
   await check('venda vazia');
-  await scan(page, 'BZ003');
   await scan(page, 'BZ002');
+  await scan(page, 'BZ001');
   await expect(page.getByText('2 peças')).toBeVisible();
   await check('venda em andamento');
   await page.keyboard.press('F2');
@@ -85,24 +88,40 @@ test('every control has a name and a comfortable size', async ({ page }) => {
   await expect(page.getByRole('dialog', { name: 'Ajuda e atalhos' })).toBeVisible();
   await check('ajuda');
   await page.keyboard.press('Escape');
+  await page.keyboard.press('F9');
+  const movement = page.getByRole('dialog', { name: 'Movimentar gaveta' });
+  await movement.getByRole('button', { name: 'Retirar dinheiro' }).click();
+  await expect(movement.getByLabel('Motivo')).toBeVisible();
+  await check('movimentar gaveta');
+  await page.keyboard.press('Escape');
+  await expect(movement).toBeHidden();
+  await page.getByRole('button', { name: 'Trocar', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Trocar operador' })).toBeVisible();
+  await check('trocar operador');
+  await page.keyboard.press('Escape');
   await page.keyboard.press('F4');
   await payment.getByRole('button', { name: /^Pix/ }).click();
   await payment.getByRole('button', { name: /FINALIZAR/ }).click();
-  await expect(page.getByText('Venda 1 registrada')).toBeVisible();
+  await expect(page.getByText('Venda A-1 registrada')).toBeVisible();
   await check('venda registrada');
 
   await page.getByRole('link', { name: 'Vendas', exact: true }).click();
-  await page.getByRole('button', { name: 'Ver venda 1' }).click();
-  await expect(page.getByRole('dialog', { name: /^Venda 1/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Ver venda A-1' }).click();
+  await expect(page.getByRole('dialog', { name: /^Venda A-1/ })).toBeVisible();
   await check('venda detalhe');
   await page.getByRole('dialog').getByRole('button', { name: 'Cancelar venda' }).click();
-  await expect(page.getByRole('dialog', { name: /Cancelar a venda 1/ })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: /Cancelar a venda A-1/ })).toBeVisible();
   await check('cancelar venda');
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('dialog', { name: /Cancelar a venda 1/ })).toBeHidden();
+  await expect(page.getByRole('dialog', { name: /Cancelar a venda A-1/ })).toBeHidden();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await check('vendas');
+  await page.getByRole('tab', { name: /^Movimentos da gaveta/ }).click();
+  await check('vendas movimentos');
+  await page.getByTestId('sync-indicator').click();
+  await expect(page.getByRole('heading', { name: 'Sincronização', level: 1 })).toBeVisible();
+  await check('sincronização');
 
   await page.getByRole('link', { name: 'Etiquetas' }).click();
   await expect(page.getByRole('heading', { name: 'Etiquetas', level: 1 })).toBeVisible();
@@ -116,7 +135,12 @@ test('every control has a name and a comfortable size', async ({ page }) => {
   await check('config pin');
   await page.keyboard.type('1234');
   const sections = page.getByRole('navigation', { name: 'Seções das configurações' });
-  for (const name of ['Faixas de preço', 'Caixa', 'Modelos de etiqueta', 'Backup', 'PIN']) {
+  for (const name of [
+    'Faixas de preço',
+    'Este computador',
+    'Modelos de etiqueta',
+    'Cópia e planilhas',
+  ]) {
     await sections.getByRole('button', { name }).click();
     await expect(page.locator('main h2').first()).toBeVisible();
     await check(`config ${name}`);
@@ -140,23 +164,26 @@ test('every control has a name and a comfortable size', async ({ page }) => {
   await check('página não encontrada');
 
   await page.goto('/fechar');
-  await expect(page.getByLabel(/Quanto dinheiro tem na gaveta agora/)).toBeVisible();
-  await check('fechar caixa');
+  await expect(page.getByTestId('terminal-status')).toContainText('em dia', { timeout: 30_000 });
+  await check('fechar o dia');
   await page.getByLabel(/Quanto dinheiro tem na gaveta agora/).fill('50');
-  await page.getByRole('button', { name: 'Fechar caixa' }).click();
-  await page
-    .getByRole('dialog', { name: 'Fechar o caixa?' })
-    .getByRole('button', { name: 'Fechar caixa' })
-    .click();
-  await expect(page.getByRole('heading', { name: 'Resumo do caixa', level: 1 })).toBeVisible();
+  await page.getByRole('button', { name: 'Fechar o dia' }).click();
+  const confirm = page.getByRole('dialog', { name: 'Fechar o dia?' });
+  await expect(confirm).toBeVisible();
+  await check('fechar o dia confirmação');
+  await confirm.getByRole('button', { name: 'Fechar o dia' }).click();
+  await expect(page.getByRole('heading', { name: /^Resumo do dia/, level: 1 })).toBeVisible();
   await check('resumo');
+  await page.getByRole('link', { name: 'Vender' }).click();
+  await expect(page.getByRole('heading', { name: 'O caixa de hoje já foi fechado' })).toBeVisible();
+  await check('dia já fechado');
 
   expect(problems).toEqual([]);
 });
 
 test('modals trap the focus, close with Esc and give the focus back', async ({ page }) => {
   await openRegister(page);
-  await scan(page, 'BZ003');
+  await scan(page, 'BZ002');
   await page.keyboard.press('F4');
   const payment = page.getByRole('dialog', { name: 'Pagamento' });
   await expect(payment).toBeVisible();

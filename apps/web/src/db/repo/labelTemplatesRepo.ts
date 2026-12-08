@@ -1,6 +1,6 @@
 import { InvalidTemplateError } from '@caixa/domain/errors';
 import { validateTemplate } from '@caixa/domain/labels';
-import type { LabelTemplate } from '@caixa/domain/v1/types';
+import type { LabelTemplate } from '@caixa/domain/types';
 import { db, newId } from '../schema';
 
 /** Default first, then by name. */

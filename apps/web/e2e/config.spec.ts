@@ -1,10 +1,12 @@
-// Configurações: PIN, price tiers, backup/restore round trip and CSV by period.
+// Configurações on a terminal: the PIN gate, the official price tiers (read-only
+// here, managed in the panel), the extra copy of this computer and the CSV by period.
 import { readFile } from 'node:fs/promises';
-import { expect, test, type Page } from '@playwright/test';
-import { brl, goToSale, openRegister, quickSale, scan, total } from './helpers';
+import { expect, test, type Page } from './fixtures';
+import { server } from './fixtures';
+import { brl, goToSale, openRegister, pair, quickSale, scan, total } from './helpers';
 
-async function openConfig(page: Page, pin = '1234', link = 'Configurações'): Promise<void> {
-  await page.getByRole('link', { name: link, exact: true }).click();
+async function openConfig(page: Page, pin = '1234'): Promise<void> {
+  await page.getByRole('link', { name: 'Configurações', exact: true }).click();
   await expect(page.getByRole('group', { name: /Digite o PIN/ })).toBeFocused();
   await page.keyboard.type(pin);
 }
@@ -12,55 +14,51 @@ async function openConfig(page: Page, pin = '1234', link = 'Configurações'): P
 const section = (page: Page, name: string) =>
   page.getByRole('navigation', { name: 'Seções das configurações' }).getByRole('button', { name });
 
-/** Clicks the backup button and returns the downloaded file's parsed content. */
-async function downloadBackup(page: Page): Promise<{ path: string; json: BackupJson }> {
-  const [download] = await Promise.all([
-    page.waitForEvent('download'),
-    page.getByRole('button', { name: 'Fazer backup agora' }).click(),
-  ]);
-  expect(download.suggestedFilename()).toMatch(/^bazar-backup-\d{4}-\d{2}-\d{2}-\d{4}\.json$/);
-  const path = await download.path();
-  return { path, json: JSON.parse(await readFile(path, 'utf8')) as BackupJson };
-}
-
 interface BackupJson {
   app: string;
   exportedAt: string;
-  data: Record<string, { id?: string; key?: string; value?: unknown }[]>;
+  data: {
+    terminal: { name: string } | null;
+    sales: unknown[];
+    priceTiers: unknown[];
+    settings: { key: string }[];
+  };
 }
 
-/** Everything in the file except its own date (each backup records when it was made). */
-const sortedData = (backup: BackupJson) =>
-  Object.fromEntries(
-    Object.entries(backup.data).map(([table, rows]) => [
-      table,
-      rows
-        .filter((row) => row.key !== 'lastBackupAt')
-        .sort((a, b) => (a.id ?? a.key ?? '').localeCompare(b.id ?? b.key ?? '')),
-    ]),
+/** The secret that identifies this computer to the server, straight from its database. */
+const terminalToken = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<string>((resolve) => {
+        const open = indexedDB.open('caixa-bazar');
+        open.onsuccess = () => {
+          const request = open.result
+            .transaction('settings')
+            .objectStore('settings')
+            .get('identity');
+          request.onsuccess = () => {
+            open.result.close();
+            resolve((request.result as { value: { token: string } }).value.token);
+          };
+        };
+      }),
   );
 
-test('PIN: wrong one is refused, default asks to be changed, new one is required after', async ({
+test('PIN: a wrong one is refused; the one set in the panel replaces the default', async ({
   page,
 }) => {
-  await page.goto('/');
+  await pair(page);
   await openConfig(page, '9999');
   await expect(page.getByText('PIN incorreto. Tente de novo.')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Faixas de preço' })).toBeHidden();
 
   await page.keyboard.type('1234');
   await expect(page.getByRole('heading', { name: 'Faixas de preço' })).toBeVisible();
-  await expect(page.getByText('Troque o PIN padrão (1234).')).toBeVisible();
+  await expect(page.getByText(/O PIN ainda é o padrão \(1234\)/)).toBeVisible();
 
-  await page.getByRole('button', { name: 'Trocar agora' }).click();
-  await expect(page.getByText(/Não é uma senha de segurança/)).toBeVisible();
-  await expect(page.getByRole('group', { name: /Novo PIN/ })).toBeFocused();
-  await page.keyboard.type('4826');
-  await expect(page.getByRole('group', { name: /Repita o novo PIN/ })).toBeFocused();
-  await page.keyboard.type('4826');
-  await expect(page.getByText('PIN alterado. Anote num lugar seguro.')).toBeVisible();
-  await section(page, 'Faixas de preço').click();
-  await expect(page.getByText('Troque o PIN padrão (1234).')).toBeHidden();
+  // The person in charge changes the PIN in the panel: it reaches this computer by itself.
+  await server().admin('PUT', '/settings', { pin: '4826' });
+  await expect(page.getByText(/O PIN ainda é o padrão \(1234\)/)).toBeHidden({ timeout: 30_000 });
 
   // Leaving the page locks it again; the old PIN no longer works.
   await page.getByRole('link', { name: 'Vender' }).click();
@@ -70,133 +68,88 @@ test('PIN: wrong one is refused, default asks to be changed, new one is required
   await expect(page.getByRole('heading', { name: 'Faixas de preço' })).toBeVisible();
 });
 
-test('a new price tier sells right away; inactive leaves the buttons but old labels still read', async ({
+test('price tiers come from the panel: read-only here, a new one sells, an inactive one still reads', async ({
   page,
 }) => {
   await openRegister(page);
   await openConfig(page);
-  await page.getByRole('button', { name: 'Nova faixa' }).click();
-  const form = page.getByRole('dialog', { name: 'Nova faixa de preço' });
-  await form.getByLabel('Valor').fill('35');
-  await form.getByRole('button', { name: 'Criar faixa' }).click();
-  const row = page.getByRole('row').filter({ hasText: 'BZ008' });
-  await expect(row).toContainText(brl('R$ 35,00'));
+  const tiers = page.getByRole('table');
+  await expect(tiers.getByRole('row')).toHaveCount(6); // header + the five official tiers
+  await expect(tiers.getByRole('row').filter({ hasText: 'BZ003' })).toContainText(brl('R$ 15,00'));
+  // Nothing here creates, edits or deactivates a tier.
+  await expect(
+    page.getByRole('button', { name: /Nova faixa|Editar|Desativar|Ativar|Salvar/ }),
+  ).toHaveCount(0);
+
+  // The person in charge creates a tier in the panel; it gets the next code, never a reused one.
+  const created = await server().admin<{ tier: { id: string; code: string } }>('POST', '/tiers', {
+    priceCents: 3500,
+    colorKey: 'teal',
+  });
+  expect(created.tier.code).toBe('BZ006');
+  await expect(tiers.getByRole('row').filter({ hasText: 'BZ006' })).toContainText(brl('R$ 35,00'), {
+    timeout: 30_000,
+  });
 
   await goToSale(page);
-  await scan(page, 'BZ008');
+  await expect(page.getByRole('button', { name: /^R\$\s35$/ })).toBeVisible();
+  await scan(page, 'BZ006');
   await expect(total(page)).toContainText(brl('R$ 35,00'));
   await page.getByRole('button', { name: /Limpar/ }).click();
-  await page
-    .getByRole('dialog')
-    .getByRole('button', { name: /Limpar/ })
-    .click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Limpar venda' }).click();
   await expect(page.getByText('Leia a primeira etiqueta para começar')).toBeVisible();
 
-  await openConfig(page);
-  await page
-    .getByRole('row')
-    .filter({ hasText: 'BZ008' })
-    .getByRole('button', { name: /^Desativar/ })
-    .click();
-  await expect(page.getByRole('row').filter({ hasText: 'BZ008' })).toContainText('Inativa');
-  await goToSale(page);
+  // Deactivated in the panel: it leaves the buttons, but clothes with the old label still sell.
+  await server().admin('PATCH', `/tiers/${created.tier.id}`, { active: false });
+  await expect(page.getByRole('button', { name: /^R\$\s35$/ })).toHaveCount(0, { timeout: 30_000 });
   await expect(page.getByRole('button', { name: /^R\$\s10$/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: /^R\$\s35$/ })).toHaveCount(0);
-  await scan(page, 'BZ008');
+  await scan(page, 'BZ006');
   await expect(page.getByText(/Esta etiqueta é de uma faixa desativada/)).toBeVisible();
   await expect(total(page)).toContainText(brl('R$ 35,00'));
+
+  await openConfig(page);
+  await expect(page.getByRole('row').filter({ hasText: 'BZ006' })).toContainText('Inativa');
 });
 
-test('backup and restore give back exactly the same data', async ({ page }) => {
+test('the extra copy of this computer has the sales and never the secret of the terminal', async ({
+  page,
+}) => {
   await openRegister(page);
-  await quickSale(page, ['BZ003', 'BZ002'], 'Pix');
-  await quickSale(page, ['BZ005'], 'Dinheiro', '50');
+  await quickSale(page, ['BZ002', 'BZ001'], 'Pix');
+  await quickSale(page, ['BZ004'], 'Dinheiro', '50');
   await openConfig(page);
-  await section(page, 'Backup').click();
+  await section(page, 'Cópia e planilhas').click();
   await expect(page.getByTestId('last-backup')).toHaveText('Nunca');
 
-  const first = await downloadBackup(page);
-  await expect(page.getByText(/Backup salvo na pasta Downloads/)).toBeVisible();
-  await expect(page.getByTestId('last-backup')).not.toHaveText('Nunca');
-  expect(first.json.app).toBe('caixa-bazar');
-  expect(first.json.data.sales).toHaveLength(2);
-  expect(first.json.data.settings).toContainEqual({
-    key: 'lastBackupAt',
-    value: first.json.exportedAt,
-  });
-
-  // Change things after the backup: one more sale and another register name.
-  await goToSale(page);
-  await quickSale(page, ['BZ001'], 'Débito');
-  await openConfig(page);
-  await section(page, 'Caixa').click();
-  await page.getByLabel('Nome deste caixa').fill('Caixa dos fundos');
-  await page.getByRole('button', { name: 'Salvar nome' }).click();
-  await expect(page.getByText(/Nome salvo: Caixa dos fundos/)).toBeVisible();
-
-  // A file that is not a backup is refused without touching anything.
-  await section(page, 'Backup').click();
-  await page.getByRole('button', { name: 'Restaurar backup' }).click();
-  let [chooser] = await Promise.all([
-    page.waitForEvent('filechooser'),
-    page.getByRole('dialog').getByRole('button', { name: 'Escolher o arquivo' }).click(),
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Fazer cópia deste computador' }).click(),
   ]);
-  await chooser.setFiles({
-    name: 'lista.json',
-    mimeType: 'application/json',
-    buffer: Buffer.from('{"compras":["pão"]}'),
-  });
-  await expect(page.getByText(/não é um backup válido/)).toBeVisible();
-
-  // Restore the real one: summary, then type RESTAURAR.
-  await page.getByRole('button', { name: 'Restaurar backup' }).click();
-  [chooser] = await Promise.all([
-    page.waitForEvent('filechooser'),
-    page.getByRole('dialog').getByRole('button', { name: 'Escolher o arquivo' }).click(),
-  ]);
-  await chooser.setFiles(first.path);
-  const restore = page.getByRole('dialog', { name: 'Restaurar este backup?' });
-  await expect(restore.getByTestId('backup-summary')).toContainText(
-    '1 abertura de caixa, 2 vendas, 7 faixas de preço e 2 modelos de etiqueta',
-  );
-  const confirm = restore.getByRole('button', { name: 'Restaurar backup' });
-  await expect(confirm).toBeDisabled();
-  await restore.getByLabel(/Para confirmar, digite RESTAURAR/).fill('RESTAURAR');
-  await confirm.click();
-
-  await expect(page.getByText('Backup restaurado.')).toBeVisible();
-  await expect(page).toHaveURL(/\/$/);
-  await page.getByRole('link', { name: 'Vendas', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Ver venda 2' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Ver venda 3' })).toHaveCount(0);
-
-  // A second backup of the restored data is identical to the first.
-  await openConfig(page);
-  await section(page, 'Caixa').click();
-  await expect(page.getByLabel('Nome deste caixa')).toHaveValue('Caixa 1');
-  await section(page, 'Backup').click();
+  expect(download.suggestedFilename()).toMatch(/^bazar-backup-\d{4}-\d{2}-\d{2}-\d{4}\.json$/);
+  await expect(page.getByText(/Cópia salva na pasta Downloads/)).toBeVisible();
   await expect(page.getByTestId('last-backup')).not.toHaveText('Nunca');
-  const second = await downloadBackup(page);
-  expect(sortedData(second.json)).toEqual(sortedData(first.json));
-});
 
-test('restore is blocked while a sale is in progress', async ({ page }) => {
-  await openRegister(page);
-  await scan(page, 'BZ001');
-  await expect(page.getByText('1 peça')).toBeVisible();
-  await openConfig(page);
-  await section(page, 'Backup').click();
-  await page.getByRole('button', { name: 'Restaurar backup' }).click();
-  await expect(page.getByRole('dialog', { name: 'Há uma venda em andamento' })).toBeVisible();
+  const text = await readFile(await download.path(), 'utf8');
+  const backup = JSON.parse(text) as BackupJson;
+  expect(backup.app).toBe('caixa-bazar');
+  expect(backup.data.terminal?.name).toBe('Caixa 1');
+  expect(backup.data.sales).toHaveLength(2);
+  expect(backup.data.priceTiers).toHaveLength(5);
+  // The file can be e-mailed: it does not carry what would let someone pose as this computer.
+  expect(backup.data.settings.map((setting) => setting.key)).not.toContain('identity');
+  expect(text).not.toContain(await terminalToken(page));
+
+  // There is no "restore" on a terminal any more: the official data is on the server.
+  await expect(page.getByRole('button', { name: /Restaurar/ })).toHaveCount(0);
 });
 
 test('CSV by period opens right in Excel pt-BR: BOM, semicolons, decimal comma', async ({
   page,
 }) => {
   await openRegister(page);
-  await quickSale(page, ['BZ003', 'BZ002'], 'Pix');
+  await quickSale(page, ['BZ002', 'BZ001'], 'Pix');
   await openConfig(page);
-  await section(page, 'Backup').click();
+  await section(page, 'Cópia e planilhas').click();
 
   const downloads: { name: string; path: Promise<string> }[] = [];
   page.on('download', (download) =>
@@ -213,9 +166,10 @@ test('CSV by period opens right in Excel pt-BR: BOM, semicolons, decimal comma',
   expect(header).toContain(';');
   expect(header).not.toContain(',');
   expect(firstRow).toContain('15,00');
+  expect(firstRow).toContain('A-1'); // the sale number carries the computer's letter
   const items = await readFile(await downloads[1]!.path, 'utf8');
   expect(items.charCodeAt(0)).toBe(0xfeff);
-  expect(items).toContain('BZ003');
+  expect(items).toContain('BZ002');
 
   // A period without sales downloads nothing and says so.
   await page.getByLabel('De', { exact: true }).fill('2020-01-01');
@@ -225,39 +179,18 @@ test('CSV by period opens right in Excel pt-BR: BOM, semicolons, decimal comma',
   expect(downloads).toHaveLength(2);
 });
 
-test('top bar reminds about the backup after more than a week; Sobre shows the health', async ({
+test('there is no backup nag any more; "Este computador" and Sobre show the health', async ({
   page,
 }) => {
   await openRegister(page);
-  await quickSale(page, ['BZ003'], 'Pix');
-  await expect(page.getByText(/não é feito um backup/)).toBeHidden();
+  await quickSale(page, ['BZ002'], 'Pix');
+  await expect(page.getByText(/backup/i)).toHaveCount(0);
 
-  // Pretend the last backup was 9 days ago.
-  await page.evaluate(
-    () =>
-      new Promise<void>((resolve, reject) => {
-        const open = indexedDB.open('caixa-bazar');
-        open.onsuccess = () => {
-          const tx = open.result.transaction('settings', 'readwrite');
-          const old = new Date(Date.now() - 9 * 86_400_000).toISOString();
-          tx.objectStore('settings').put({ key: 'lastBackupAt', value: old });
-          tx.oncomplete = () => {
-            open.result.close();
-            resolve();
-          };
-          tx.onerror = () => reject(new Error('could not write the setting'));
-        };
-      }),
-  );
-  await page.reload();
-  await expect(page.getByText('Faz mais de 7 dias que não é feito um backup.')).toBeVisible();
-  await openConfig(page, '1234', 'Fazer backup nas Configurações');
-  await section(page, 'Backup').click();
-  await expect(page.getByText('Faz mais de 7 dias sem backup. Faça um agora.')).toBeVisible();
-  await downloadBackup(page);
-  await expect(page.getByText('Faz mais de 7 dias sem backup. Faça um agora.')).toBeHidden();
-  await page.getByRole('link', { name: 'Vender' }).click();
-  await expect(page.getByText(/não é feito um backup/)).toBeHidden();
+  await openConfig(page);
+  await section(page, 'Este computador').click();
+  await expect(page.getByText(/Nome: Caixa 1 · Letra das vendas: A/)).toBeVisible();
+  await page.getByRole('link', { name: 'Ver a sincronização' }).click();
+  await expect(page.getByRole('heading', { name: 'Sincronização', level: 1 })).toBeVisible();
 
   await page.goto('/sobre');
   await expect(page.getByRole('heading', { name: 'Sobre o Caixa do Bazar' })).toBeVisible();

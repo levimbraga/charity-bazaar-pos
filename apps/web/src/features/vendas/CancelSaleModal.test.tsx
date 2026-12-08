@@ -5,30 +5,34 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '../../components/Toast';
 import { finalizeSale, getSaleDetail } from '../../db/repo/salesRepo';
-import { openSession } from '../../db/repo/sessionsRepo';
 import { addCustom, emptyCart } from '@caixa/domain/cart';
 import { addPayment } from '@caixa/domain/payment';
-import type { Sale } from '@caixa/domain/v1/types';
-import { at, resetDb } from '../../test/db';
-import { T0 } from '@caixa/domain/v1/test/factories';
+import type { Sale } from '@caixa/domain/types';
+import { nowIso } from '../../lib/format';
+import { resetSellingDb } from '../../test/db';
 import { CancelSaleModal } from './CancelSaleModal';
 
 let sale: Sale;
 
 beforeEach(async () => {
-  await resetDb();
-  await openSession({ registerName: 'Caixa 1', operatorName: 'Maria', openingFloatCents: 0 }, T0);
+  // The modal cancels with the real clock, so the day is opened "today".
+  await resetSellingDb(nowIso());
   const cart = addPayment(addCustom(emptyCart(), 3700, 'line-1'), { method: 'pix' });
-  sale = await finalizeSale(cart, at(1000));
+  sale = await finalizeSale(cart, nowIso());
 });
 
 const dialogAlert = () => within(screen.getByRole('dialog')).getByRole('alert');
 
-function renderModal() {
+function renderModal(terminalName: string | null = null) {
   const onCancelled = vi.fn();
   render(
     <ToastProvider>
-      <CancelSaleModal sale={sale} onClose={() => undefined} onCancelled={onCancelled} />
+      <CancelSaleModal
+        sale={sale}
+        terminalName={terminalName}
+        onClose={() => undefined}
+        onCancelled={onCancelled}
+      />
     </ToastProvider>,
   );
   return { onCancelled, user: userEvent.setup() };
@@ -39,7 +43,7 @@ describe('CancelSaleModal', () => {
     renderModal();
     expect(screen.getByRole('dialog').getAttribute('aria-labelledby')).toBeTruthy();
     expect(screen.getByRole('heading').textContent?.replace(/\s/g, ' ')).toBe(
-      'Cancelar a venda 1 de R$ 37,00?',
+      'Cancelar a venda A-1 de R$ 37,00?',
     );
   });
 
@@ -78,5 +82,18 @@ describe('CancelSaleModal', () => {
     await user.type(screen.getByLabelText('Escreva o motivo'), '  Cobrado em dobro  {Enter}');
     await waitFor(() => expect(onCancelled).toHaveBeenCalledOnce());
     expect((await getSaleDetail(sale.id))?.sale.cancelReason).toBe('Cobrado em dobro');
+  });
+
+  it('says where the sale was made when it is from another computer, and records who cancelled', async () => {
+    const { user, onCancelled } = renderModal('Caixa 2');
+    expect(screen.getByRole('dialog').textContent).toContain('Esta venda foi feita em Caixa 2');
+    await user.click(screen.getByRole('button', { name: 'Valor errado' }));
+    await user.click(screen.getByRole('button', { name: 'Cancelar venda' }));
+    await waitFor(() => expect(onCancelled).toHaveBeenCalledOnce());
+    expect((await getSaleDetail(sale.id))?.sale).toMatchObject({
+      status: 'cancelled',
+      cancelledByOperator: 'Maria',
+      cancelledByTerminalId: 'term-0000000a',
+    });
   });
 });

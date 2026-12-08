@@ -1,0 +1,192 @@
+// The queue of operations waiting for the server. A business record and its
+// outbox entry are always written in the same transaction, so nothing that was
+// done on this computer can be missing from the queue.
+import { PUSH_MAX_BYTES, PUSH_MAX_OPS, type OpResult, type SyncOp } from '@caixa/domain/sync';
+import type { ISODateTime, UUID } from '@caixa/domain/types';
+import { db, type OutboxEntry, type SyncProblem } from '../schema';
+
+export type { SyncProblem };
+
+/** After this many failures of the server on one operation alone, it is set aside so the others can go. */
+export const MAX_ATTEMPTS = 5;
+
+/** What an operation is about: its sale, movement or day. */
+export function refOf(op: SyncOp): string {
+  switch (op.type) {
+    case 'day.open':
+      return op.dayId;
+    case 'sale.create':
+      return op.sale.id;
+    case 'sale.cancel':
+      return op.saleId;
+    case 'movement.create':
+      return op.movement.id;
+  }
+}
+
+/** Call inside the transaction that writes the record (it must include `db.outbox`). */
+export async function enqueue(
+  op: SyncOp,
+  now: ISODateTime,
+  notBefore: ISODateTime | null = null,
+): Promise<void> {
+  await db.outbox.add({
+    opId: op.opId,
+    op,
+    ref: refOf(op),
+    createdAt: now,
+    notBefore,
+    attempts: 0,
+  });
+}
+
+export async function pendingCount(): Promise<number> {
+  return db.outbox.count();
+}
+
+/**
+ * The next operations to send, oldest first: at most `maxOps` and never past
+ * one that is still being held (a cancellation must not overtake its sale).
+ */
+export async function readyBatch(now: ISODateTime, maxOps = PUSH_MAX_OPS): Promise<OutboxEntry[]> {
+  const entries = await db.outbox.orderBy('seq').limit(Math.min(maxOps, PUSH_MAX_OPS)).toArray();
+  const batch: OutboxEntry[] = [];
+  // Room for the envelope around the operations.
+  let bytes = 512;
+  for (const entry of entries) {
+    if (entry.notBefore !== null && entry.notBefore > now) break;
+    bytes += new TextEncoder().encode(JSON.stringify(entry.op)).length + 1;
+    if (batch.length > 0 && bytes > PUSH_MAX_BYTES) break;
+    batch.push(entry);
+  }
+  return batch;
+}
+
+/** When the first held operation may go, or null when nothing is being held. */
+export async function nextReleaseAt(now: ISODateTime): Promise<ISODateTime | null> {
+  const first = await db.outbox.orderBy('seq').first();
+  return first && first.notBefore !== null && first.notBefore > now ? first.notBefore : null;
+}
+
+async function markSynced(op: SyncOp, at: ISODateTime): Promise<void> {
+  switch (op.type) {
+    case 'day.open':
+      await db.cashDays.where('id').equals(op.dayId).modify({ syncedAt: at });
+      break;
+    case 'sale.create': {
+      const stamp = { syncedAt: at };
+      await db.sales.where('id').equals(op.sale.id).modify(stamp);
+      await db.saleItems.where('saleId').equals(op.sale.id).modify(stamp);
+      await db.payments.where('saleId').equals(op.sale.id).modify(stamp);
+      break;
+    }
+    case 'sale.cancel':
+      await db.sales.where('id').equals(op.saleId).modify({ syncedAt: at });
+      break;
+    case 'movement.create':
+      await db.cashMovements.where('id').equals(op.movement.id).modify({ syncedAt: at });
+      break;
+  }
+}
+
+async function setAside(
+  entry: OutboxEntry,
+  problem: Pick<SyncProblem, 'status' | 'reason' | 'detail'>,
+  at: ISODateTime,
+): Promise<void> {
+  await db.syncProblems.put({ opId: entry.opId, op: entry.op, ref: entry.ref, at, ...problem });
+  await db.outbox.where('opId').equals(entry.opId).delete();
+}
+
+export const OUTBOX_TABLES = () => [
+  db.outbox,
+  db.syncProblems,
+  db.cashDays,
+  db.sales,
+  db.saleItems,
+  db.payments,
+  db.cashMovements,
+];
+
+/**
+ * Records the server's answer to a push. Confirmed operations leave the queue;
+ * refused ones leave it too, but go to the problems list - never to nowhere.
+ * Returns how many operations left the queue.
+ */
+export async function applyPushResults(
+  sent: readonly OutboxEntry[],
+  results: readonly OpResult[],
+  serverTime: ISODateTime,
+): Promise<number> {
+  const byOpId = new Map(results.map((result) => [result.opId, result]));
+  return db.transaction('rw', OUTBOX_TABLES(), async () => {
+    let done = 0;
+    for (const entry of sent) {
+      const result = byOpId.get(entry.opId);
+      if (!result) continue; // not answered: it stays in the queue
+      if (result.status === 'ok') {
+        await db.outbox.where('opId').equals(entry.opId).delete();
+        await markSynced(entry.op, serverTime);
+      } else if (result.status === 'rejected') {
+        await setAside(
+          entry,
+          { status: 'rejected', reason: result.reason, detail: result.detail },
+          serverTime,
+        );
+      } else {
+        await setAside(
+          entry,
+          { status: 'conflict', reason: 'conflict', detail: result.detail },
+          serverTime,
+        );
+      }
+      done += 1;
+    }
+    return done;
+  });
+}
+
+/**
+ * The server failed (or refused the envelope) with this operation alone.
+ * It is tried again a few times; then it is set aside so the queue can move.
+ */
+export async function recordFailure(
+  entry: OutboxEntry,
+  detail: string,
+  at: ISODateTime,
+  giveUp = false,
+): Promise<'kept' | 'set-aside'> {
+  return db.transaction('rw', [db.outbox, db.syncProblems], async () => {
+    const attempts = entry.attempts + 1;
+    if (giveUp || attempts >= MAX_ATTEMPTS) {
+      await setAside(entry, { status: 'failed', reason: 'server_error', detail }, at);
+      return 'set-aside';
+    }
+    await db.outbox.where('opId').equals(entry.opId).modify({ attempts });
+    return 'kept';
+  });
+}
+
+/** Newest first. */
+export async function listProblems(): Promise<SyncProblem[]> {
+  return (await db.syncProblems.orderBy('at').toArray()).reverse();
+}
+
+/** "Tentar enviar de novo": the operation goes back to the end of the queue. */
+export async function retryProblem(opId: UUID, now: ISODateTime): Promise<void> {
+  await db.transaction('rw', [db.outbox, db.syncProblems], async () => {
+    const problem = await db.syncProblems.get(opId);
+    if (!problem) return;
+    if (!(await db.outbox.where('opId').equals(opId).first())) {
+      await db.outbox.add({
+        opId,
+        op: problem.op,
+        ref: problem.ref,
+        createdAt: now,
+        notBefore: null,
+        attempts: 0,
+      });
+    }
+    await db.syncProblems.delete(opId);
+  });
+}

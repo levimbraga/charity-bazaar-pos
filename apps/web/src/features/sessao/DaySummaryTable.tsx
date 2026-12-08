@@ -1,5 +1,5 @@
-import { differenceLevel, type DifferenceLevel, type SessionSummary } from '@caixa/domain/v1/closing';
-import { PAYMENT_METHODS } from '@caixa/domain/v1/types';
+import { differenceLevel, type DaySummary, type DifferenceLevel } from '@caixa/domain/closing';
+import { PAYMENT_METHODS } from '@caixa/domain/types';
 import { PAYMENT_LABEL, formatBRL } from '../../lib/format';
 
 function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
@@ -13,8 +13,20 @@ function Row({ label, value, strong }: { label: string; value: string; strong?: 
   );
 }
 
-/** The numbers of a cash session, used on "Fechar caixa" and on the printed summary. */
-export function SessionSummaryTable({ summary }: { summary: SessionSummary }) {
+const countAndValue = (count: number, cents: number) =>
+  count === 0 ? 'Nenhuma' : `${count} (${formatBRL(cents)})`;
+
+/**
+ * The numbers of a cash day, all computers together. `showExpected` is off
+ * while the drawer is being counted: the count is blind.
+ */
+export function DaySummaryTable({
+  summary,
+  showExpected = true,
+}: {
+  summary: DaySummary;
+  showExpected?: boolean;
+}) {
   return (
     <table className="w-full border-collapse text-lg">
       <tbody>
@@ -30,18 +42,24 @@ export function SessionSummaryTable({ summary }: { summary: SessionSummary }) {
         ))}
         <Row
           label="Vendas canceladas"
-          value={
-            summary.cancelledCount === 0
-              ? 'Nenhuma'
-              : `${summary.cancelledCount} (${formatBRL(summary.cancelledCents)})`
-          }
+          value={countAndValue(summary.cancelledCount, summary.cancelledCents)}
         />
         <Row label="Fundo de troco (abertura)" value={formatBRL(summary.openingFloatCents)} />
         <Row
-          label="Dinheiro esperado na gaveta"
-          value={formatBRL(summary.expectedCashCents)}
-          strong
+          label="Reforços de troco"
+          value={countAndValue(summary.depositsCount, summary.depositsCents)}
         />
+        <Row
+          label="Sangrias (retiradas)"
+          value={countAndValue(summary.withdrawalsCount, summary.withdrawalsCents)}
+        />
+        {showExpected && (
+          <Row
+            label="Dinheiro esperado na gaveta"
+            value={formatBRL(summary.cash.expectedCents)}
+            strong
+          />
+        )}
       </tbody>
     </table>
   );
@@ -53,8 +71,14 @@ const DIFFERENCE_STYLE: Record<DifferenceLevel, string> = {
   large: 'border-danger bg-red-50 text-danger',
 };
 
-/** "Confere!" / "Sobrou R$ X" / "Faltou R$ X" (spec 11.5). Colour is never the only signal. */
-export function DifferenceMessage({ differenceCents }: { differenceCents: number }) {
+/** "Confere!" / "Sobrou R$ X" / "Faltou R$ X". Colour is never the only signal. */
+export function DifferenceMessage({
+  differenceCents,
+  what = 'Dinheiro',
+}: {
+  differenceCents: number;
+  what?: string;
+}) {
   const level = differenceLevel(differenceCents);
   return (
     <div
@@ -65,15 +89,16 @@ export function DifferenceMessage({ differenceCents }: { differenceCents: number
       <p className="text-3xl font-bold">
         {differenceCents === 0 ? (
           <>
-            <span aria-hidden="true">✓ </span>Confere!
+            <span aria-hidden="true">✓ </span>
+            {what}: confere!
           </>
         ) : differenceCents > 0 ? (
           <>
-            Sobrou <span className="money">{formatBRL(differenceCents)}</span>
+            {what}: sobrou <span className="money">{formatBRL(differenceCents)}</span>
           </>
         ) : (
           <>
-            Faltou <span className="money">{formatBRL(-differenceCents)}</span>
+            {what}: faltou <span className="money">{formatBRL(-differenceCents)}</span>
           </>
         )}
       </p>

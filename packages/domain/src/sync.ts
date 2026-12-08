@@ -1,6 +1,6 @@
 // The contract between a terminal and the server. Pure types and rules: the
 // client (apps/web) and the Worker (apps/api) both import this file.
-import { checkSalesIntegrity, type IntegrityProblem } from './closing';
+import { checkSalesIntegrity, type DaySummary, type IntegrityProblem } from './closing';
 import type {
   CashDay,
   CashDayId,
@@ -204,6 +204,18 @@ export interface TerminalStatus {
   pendingCount: number;
   /** It closed the app cleanly after its last contact. */
   leftAt: ISODateTime | null;
+}
+
+/** Answer of `GET /api/days/:id/status`: the day and how each terminal stands. */
+export interface DayStatusResponse {
+  day: ServerCashDay;
+  terminals: TerminalStatus[];
+  serverTime: ISODateTime;
+}
+
+/** Answer of the closing preview and of the closing itself: the same, plus the consolidated totals. */
+export interface DaySummaryResponse extends DayStatusResponse {
+  summary: DaySummary;
 }
 
 export type TerminalReadiness = 'ready' | 'pending' | 'stale';

@@ -4,7 +4,7 @@ import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { useToast } from '../../components/toastContext';
 import { deleteTemplate, saveTemplate } from '../../db/repo/labelTemplatesRepo';
 import { labelsPerSheet } from '@caixa/domain/labels';
-import type { LabelTemplate, PriceTier } from '@caixa/domain/v1/types';
+import type { LabelTemplate, PriceTier } from '@caixa/domain/types';
 import { encodeCode128 } from '../../lib/code128';
 import { errorMessage } from '../../lib/errorMessages';
 import { AlignmentSheet, LabelSheet } from './LabelSheet';

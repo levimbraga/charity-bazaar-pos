@@ -6,21 +6,21 @@ import { useEffect } from 'react';
 import { act, render, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { getDraft, hasDraft } from '../db/repo/draftRepo';
-import { getSaleDetail, listSalesBySession } from '../db/repo/salesRepo';
-import { openSession } from '../db/repo/sessionsRepo';
+import { getDayData } from '../db/repo/cashDaysRepo';
+import { getSaleDetail } from '../db/repo/salesRepo';
 import { listTiers } from '../db/repo/tiersRepo';
 import { addTier, cartTotal } from '@caixa/domain/cart';
 import { addPayment } from '@caixa/domain/payment';
-import type { PriceTier } from '@caixa/domain/v1/types';
-import { at, resetDb } from '../test/db';
-import { T0 } from '@caixa/domain/v1/test/factories';
+import type { PriceTier } from '@caixa/domain/types';
+import { SEVEN_TIERS, at, resetSellingDb, setTiers } from '../test/db';
 import { CartProvider } from './CartProvider';
 import { useCart } from './cartContext';
 import type { CartApi } from './cartContext';
 
 let api: CartApi;
 let tiers: PriceTier[];
-let sessionId: string;
+let dayId: string;
+const salesOfDay = async () => (await getDayData(dayId)).sales;
 const tier = (code: string) => tiers.find((candidate) => candidate.code === code)!;
 
 function Probe() {
@@ -32,10 +32,8 @@ function Probe() {
 }
 
 beforeEach(async () => {
-  await resetDb();
-  sessionId = (
-    await openSession({ registerName: 'Caixa 1', operatorName: 'Maria', openingFloatCents: 0 }, T0)
-  ).id;
+  dayId = (await resetSellingDb()).id;
+  await setTiers(SEVEN_TIERS);
   tiers = await listTiers();
   render(
     <CartProvider>
@@ -61,7 +59,7 @@ describe('CartProvider ordering', () => {
       await finalize;
     });
 
-    const sales = await listSalesBySession(sessionId);
+    const sales = await salesOfDay();
     expect(sales).toHaveLength(1);
     expect(sales[0]?.totalCents).toBe(1000);
     // Screen and disk agree: only the new piece, not the one already sold.
@@ -77,7 +75,7 @@ describe('CartProvider ordering', () => {
       const [first, second] = await Promise.all([api.finalize(at(1000)), api.finalize(at(1001))]);
       expect(second.id).toBe(first.id);
     });
-    expect(await listSalesBySession(sessionId)).toHaveLength(1);
+    expect(await salesOfDay()).toHaveLength(1);
     expect(api.cart.lines).toEqual([]);
     expect(await hasDraft()).toBe(false);
   });
@@ -96,7 +94,9 @@ describe('CartProvider ordering', () => {
 
     expect(cartTotal(api.cart)).toBe(1500);
     await waitFor(async () => expect(cartTotal(await getDraft())).toBe(1500));
-    expect((await getSaleDetail(saleId))?.sale.status).toBe('cancelled');
+    // Undone while still held back from the server: the sale is erased for real.
+    expect(await getSaleDetail(saleId)).toBeUndefined();
+    expect(await salesOfDay()).toHaveLength(0);
   });
 
   it('a failed finalize keeps the cart, including what was read meanwhile', async () => {
@@ -109,7 +109,7 @@ describe('CartProvider ordering', () => {
       await expect(finalize).rejects.toThrow();
     });
     expect(cartTotal(api.cart)).toBe(1500);
-    expect(await listSalesBySession(sessionId)).toHaveLength(0);
+    expect(await salesOfDay()).toHaveLength(0);
     await waitFor(async () => expect(cartTotal(await getDraft())).toBe(1500));
   });
 });

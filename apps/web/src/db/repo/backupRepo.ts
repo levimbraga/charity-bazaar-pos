@@ -1,56 +1,63 @@
-import { serializeBackup, validateBackup } from '@caixa/domain/v1/backup';
+import { serializeBackup } from '@caixa/domain/backup';
 import { daysBetween } from '@caixa/domain/dates';
-import type { BackupFile, ISODateTime } from '@caixa/domain/v1/types';
-import { db } from '../schema';
+import type { BackupFile, ISODateTime } from '@caixa/domain/types';
+import { LEGACY_TABLES, db } from '../schema';
+import { SETTING_KEYS } from './settingsRepo';
+import type { Identity } from './terminalRepo';
 
-const BUSINESS_TABLES = [
-  db.priceTiers,
-  db.cashSessions,
-  db.sales,
-  db.saleItems,
-  db.payments,
-  db.settings,
-  db.labelTemplates,
-];
-
-/** Snapshot of everything except the draft cart, read in a single transaction. */
+/**
+ * Safety copy of what is on this computer, read in a single transaction:
+ * the mirror of the cash days, what is still waiting to be sent, what the
+ * server refused and the phase 1 data. The terminal's secret is left out, so
+ * the file can be e-mailed. Since phase 2 the server holds the official data:
+ * this file is for a person to read if something goes wrong, not to restore.
+ */
 export async function exportBackup(now: ISODateTime, appVersion: string): Promise<BackupFile> {
-  return db.transaction('r', BUSINESS_TABLES, async () => {
-    const [priceTiers, cashSessions, sales, saleItems, payments, settings, labelTemplates] =
-      await Promise.all([
-        db.priceTiers.toArray(),
-        db.cashSessions.toArray(),
-        db.sales.toArray(),
-        db.saleItems.toArray(),
-        db.payments.toArray(),
-        db.settings.toArray(),
-        db.labelTemplates.toArray(),
-      ]);
+  return db.transaction('r', db.tables, async () => {
+    const [
+      priceTiers,
+      cashDays,
+      sales,
+      saleItems,
+      payments,
+      cashMovements,
+      settings,
+      labelTemplates,
+      outbox,
+      problems,
+    ] = await Promise.all([
+      db.priceTiers.toArray(),
+      db.cashDays.toArray(),
+      db.sales.toArray(),
+      db.saleItems.toArray(),
+      db.payments.toArray(),
+      db.cashMovements.toArray(),
+      db.settings.toArray(),
+      db.labelTemplates.toArray(),
+      db.outbox.orderBy('seq').toArray(),
+      db.syncProblems.toArray(),
+    ]);
+    const identity = settings.find((setting) => setting.key === SETTING_KEYS.identity)?.value as
+      Identity | undefined;
+    const legacy: Record<string, unknown[]> = {};
+    for (const name of LEGACY_TABLES) legacy[name] = await db.table(name).toArray();
     return serializeBackup(
-      { priceTiers, cashSessions, sales, saleItems, payments, settings, labelTemplates },
+      {
+        terminal: identity?.terminal ?? null,
+        priceTiers,
+        cashDays,
+        sales,
+        saleItems,
+        payments,
+        cashMovements,
+        settings: settings.filter((setting) => setting.key !== SETTING_KEYS.identity),
+        labelTemplates,
+        pendingOperations: [...outbox, ...problems],
+        legacy,
+      },
       { exportedAt: now, appVersion },
     );
   });
-}
-
-/**
- * Replaces ALL data with the content of a backup. The file is validated again
- * here, before anything is touched; then everything is swapped in one
- * transaction (all or nothing). The draft cart is discarded.
- */
-export async function restoreBackup(raw: unknown): Promise<BackupFile> {
-  const backup = validateBackup(raw);
-  await db.transaction('rw', [...BUSINESS_TABLES, db.draftCart], async () => {
-    await Promise.all([...BUSINESS_TABLES, db.draftCart].map((table) => table.clear()));
-    await db.priceTiers.bulkAdd(backup.data.priceTiers);
-    await db.cashSessions.bulkAdd(backup.data.cashSessions);
-    await db.sales.bulkAdd(backup.data.sales);
-    await db.saleItems.bulkAdd(backup.data.saleItems);
-    await db.payments.bulkAdd(backup.data.payments);
-    await db.settings.bulkAdd(backup.data.settings);
-    await db.labelTemplates.bulkAdd(backup.data.labelTemplates);
-  });
-  return backup;
 }
 
 export const BACKUP_REMINDER_DAYS = 7;
@@ -62,13 +69,13 @@ export interface BackupStatus {
 }
 
 export async function getBackupStatus(now: ISODateTime): Promise<BackupStatus> {
-  const record = await db.settings.get('lastBackupAt');
+  const record = await db.settings.get(SETTING_KEYS.lastBackupAt);
   const lastBackupAt = (record?.value as ISODateTime | null | undefined) ?? null;
   if (lastBackupAt) {
     return { lastBackupAt, overdue: daysBetween(lastBackupAt, now) > BACKUP_REMINDER_DAYS };
   }
-  // Never backed up: only nag once the first cash session is more than a week old.
-  const first = await db.cashSessions.orderBy('openedAt').first();
+  // Never backed up: only nag once the first cash day is more than a week old.
+  const first = await db.cashDays.orderBy('id').first();
   return {
     lastBackupAt: null,
     overdue: first !== undefined && daysBetween(first.openedAt, now) > BACKUP_REMINDER_DAYS,

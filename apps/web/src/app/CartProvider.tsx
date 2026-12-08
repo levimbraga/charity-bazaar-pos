@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { getDraft, saveDraft } from '../db/repo/draftRepo';
 import { finalizeSale, undoSale } from '../db/repo/salesRepo';
 import { emptyCart } from '@caixa/domain/cart';
-import type { Cart, ISODateTime, Sale, UUID } from '@caixa/domain/v1/types';
+import type { Cart, ISODateTime, Sale, UUID } from '@caixa/domain/types';
 import { nowIso } from '../lib/format';
 import { CartContext, type CartApi } from './cartContext';
 

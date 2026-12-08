@@ -6,6 +6,7 @@ const SHORTCUTS: [keys: string, action: string][] = [
   ['F2', 'Valor avulso (peça sem etiqueta)'],
   ['F4', 'Pagar'],
   ['F8', 'Limpar a venda'],
+  ['F9', 'Movimentar gaveta (sangria ou reforço de troco)'],
   ['F1 ou ?', 'Abrir esta ajuda'],
   ['Esc', 'Fechar a janela aberta'],
   ['1 · 2 · 3 · 4', 'No pagamento: Dinheiro · Débito · Crédito · Pix'],

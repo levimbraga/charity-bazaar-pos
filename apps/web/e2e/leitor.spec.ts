@@ -1,6 +1,6 @@
 // Findings of the independent cashier-experience review, kept as regression
 // tests on the real build: slow readers, lost focus, labels read on the wrong screen.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures';
 import { brl, openRegister, scan, total, waitForDraftPayments } from './helpers';
 
 /** A reader set to wait between characters (a common factory setting on cheap models). */
@@ -27,7 +27,7 @@ const savedSales = (page: Page) =>
 
 test('a slow reader never becomes money received and never finalizes a sale', async ({ page }) => {
   await openRegister(page);
-  await slowScan(page, 'BZ004'); // on the sale screen a slow reader simply works
+  await slowScan(page, 'BZ003'); // on the sale screen a slow reader simply works
   await expect(total(page)).toContainText(brl('R$ 15,00'));
 
   await page.keyboard.press('F4');
@@ -37,7 +37,7 @@ test('a slow reader never becomes money received and never finalizes a sale', as
   await expect(received).toBeFocused();
 
   for (const gap of [37, 45, 53]) {
-    await slowScan(page, 'BZ005', gap);
+    await slowScan(page, 'BZ004', gap);
     await expect(received).toHaveValue('');
     await page.waitForTimeout(350);
   }
@@ -55,12 +55,12 @@ test('a slow reader never becomes money received and never finalizes a sale', as
   expect(await savedSales(page)).toBe(0);
 
   await page.keyboard.press('Enter'); // the person's own Enter still works
-  await expect(page.getByText(/Venda 1 registrada/)).toBeVisible();
+  await expect(page.getByText(/Venda A-1 registrada/)).toBeVisible();
 });
 
 test('mouse only: after a quick value, Enter and Esc still work', async ({ page }) => {
   await openRegister(page);
-  await scan(page, 'BZ005');
+  await scan(page, 'BZ004');
   await page.getByRole('button', { name: 'PAGAR' }).click();
   const payment = page.getByRole('dialog', { name: 'Pagamento' });
   await payment.getByRole('button', { name: /^Dinheiro/ }).click();
@@ -77,13 +77,13 @@ test('mouse only: after a quick value, Enter and Esc still work', async ({ page 
   await page.getByRole('button', { name: 'PAGAR' }).click();
   await expect(payment.getByText('TROCO')).toBeVisible();
   await page.keyboard.press('Enter');
-  await expect(page.getByText(/Venda 1 registrada/)).toBeVisible();
+  await expect(page.getByText(/Venda A-1 registrada/)).toBeVisible();
   await expect(page.getByText(brl('R$ 30,00'))).toBeVisible();
 });
 
 test('cash typed wrong is refused instead of becoming a part payment', async ({ page }) => {
   await openRegister(page);
-  await scan(page, 'BZ005');
+  await scan(page, 'BZ004');
   await page.keyboard.press('F4');
   const payment = page.getByRole('dialog', { name: 'Pagamento' });
   await page.keyboard.press('1');
@@ -98,13 +98,13 @@ test('cash typed wrong is refused instead of becoming a part payment', async ({ 
   await expect(payment.getByText('TROCO')).toBeVisible();
   await expect(payment.getByText(brl('R$ 80,00'))).toBeVisible();
   await page.keyboard.press('Enter');
-  await expect(page.getByText(/Venda 1 registrada/)).toBeVisible();
+  await expect(page.getByText(/Venda A-1 registrada/)).toBeVisible();
   await expect(page.getByText(brl('R$ 80,00'))).toBeVisible();
 });
 
 test('split with the mouse: the keypad replaces the suggested amount', async ({ page }) => {
   await openRegister(page);
-  await scan(page, 'BZ006');
+  await scan(page, 'BZ005');
   await page.getByRole('button', { name: 'PAGAR' }).click();
   const payment = page.getByRole('dialog', { name: 'Pagamento' });
   await payment.getByRole('button', { name: 'Dividir pagamento' }).click();
@@ -132,12 +132,12 @@ test('a label read on another screen is explained; "?" opens the help', async ({
   // A key pressed by accident does not ruin the next label.
   await page.keyboard.press('5');
   await page.waitForTimeout(400);
-  await scan(page, 'BZ003');
+  await scan(page, 'BZ002');
   await expect(total(page)).toContainText(brl('R$ 10,00'));
   await page.getByRole('button', { name: 'Remover R$ 10' }).click();
 
   await page.getByRole('link', { name: 'Vendas', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Vendas' })).toBeVisible();
-  await scan(page, 'BZ003');
+  await scan(page, 'BZ002');
   await expect(page.getByText('Para ler etiquetas, volte para a tela Vender.')).toBeVisible();
 });

@@ -1,14 +1,16 @@
 // Labels: the preview, the physical size of the barcode and the A4 PDF (spec section 14).
 import { writeFileSync } from 'node:fs';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures';
+import { pair } from './helpers';
 
 const PX_PER_MM = 96 / 25.4;
 const mm = (px: number) => px / PX_PER_MM;
 
 async function queueLabels(page: Page) {
+  await pair(page); // the price tiers come from the bazaar's server
   await page.goto('/etiquetas');
   await expect(page.getByRole('heading', { name: 'Etiquetas', level: 1 })).toBeVisible();
-  // 1 whole sheet of R$ 10, then 10 loose labels of R$ 5 and 3 of R$ 50 on the next sheet.
+  // 1 whole sheet of R$ 10, then 10 loose labels of R$ 5 and 3 of R$ 30 on the next sheet.
   await page
     .getByRole('group', { name: 'Valor da etiqueta' })
     .getByRole('button', { name: 'R$ 10' })
@@ -22,7 +24,7 @@ async function queueLabels(page: Page) {
   await page.getByRole('button', { name: 'Adicionar à fila' }).click();
   await page
     .getByRole('group', { name: 'Valor da etiqueta' })
-    .getByRole('button', { name: 'R$ 50' })
+    .getByRole('button', { name: 'R$ 30' })
     .click();
   await page.getByRole('textbox', { name: /^Etiquetas \(1 a 500\)/ }).fill('3');
   await page.getByRole('button', { name: 'Adicionar à fila' }).click();
@@ -44,7 +46,7 @@ test('mixed queue is printed as A4 sheets with a barcode within spec', async ({ 
   expect(mm(sheetBox.height)).toBeCloseTo(297, 1);
 
   const firstLabel = sheet.locator('[data-label-code]').first();
-  await expect(firstLabel).toHaveAttribute('data-label-code', 'BZ003');
+  await expect(firstLabel).toHaveAttribute('data-label-code', 'BZ002');
   const bars = await firstLabel.locator('[data-barcode] rect').evaluateAll((rects) =>
     rects.map((rect) => {
       const box = rect.getBoundingClientRect();
@@ -78,8 +80,8 @@ test('mixed queue is printed as A4 sheets with a barcode within spec', async ({ 
 
   // 21 labels on the first sheet, 13 on the second; the sheets differ.
   await expect(sheet.locator('[data-label-code]')).toHaveCount(21);
-  await expect(sheetsOnPage.nth(1).locator('[data-label-code="BZ002"]')).toHaveCount(10);
-  await expect(sheetsOnPage.nth(1).locator('[data-label-code="BZ007"]')).toHaveCount(3);
+  await expect(sheetsOnPage.nth(1).locator('[data-label-code="BZ001"]')).toHaveCount(10);
+  await expect(sheetsOnPage.nth(1).locator('[data-label-code="BZ005"]')).toHaveCount(3);
 
   // --- The PDF: exactly one A4 page per sheet, nothing else -------------------
   const pdf = await page.pdf({ preferCSSPageSize: true, printBackground: true });
@@ -99,6 +101,7 @@ test('mixed queue is printed as A4 sheets with a barcode within spec', async ({ 
 });
 
 test('"começar na etiqueta" leaves the first positions blank', async ({ page }) => {
+  await pair(page);
   await page.goto('/etiquetas');
   await page.getByRole('button', { name: 'Mudar opções' }).click();
   await page.getByRole('textbox', { name: 'Começar na etiqueta nº' }).fill('5');
@@ -120,6 +123,7 @@ test('"começar na etiqueta" leaves the first positions blank', async ({ page })
 });
 
 test('alignment test sheet has label outlines and a 100 mm ruler', async ({ page }) => {
+  await pair(page);
   await page.goto('/etiquetas');
   await page.getByRole('button', { name: 'Imprimir folha de teste de alinhamento' }).click();
   const sheet = page.getByRole('img', { name: 'Folha de teste de alinhamento' });

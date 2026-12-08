@@ -1,23 +1,26 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { PinPad } from '../../components/PinPad';
-import { isDefaultPin, verifyPin } from '../../db/repo/settingsRepo';
+import { verifyPin } from '../../db/repo/settingsRepo';
 import { useAppSettings } from '../../hooks/useAppSettings';
+import { useIsDefaultPin } from '../../hooks/useIsDefaultPin';
+import { useRegister } from '../../hooks/useRegister';
 import { useTemplates } from '../../hooks/useTemplates';
 import { useTiers } from '../../hooks/useTiers';
 import { DEFAULT_PIN } from '../../lib/pin';
 import { BackupSection } from './BackupSection';
-import { PIN_DISCLAIMER, PinSection } from './PinSection';
-import { RegisterSection } from './RegisterSection';
+import { ComputerSection } from './ComputerSection';
 import { TemplatesSection } from './TemplatesSection';
 import { TiersSection } from './TiersSection';
 
 const SECTIONS = [
   ['tiers', 'Faixas de preço'],
-  ['register', 'Caixa'],
+  ['computer', 'Este computador'],
   ['templates', 'Modelos de etiqueta'],
-  ['backup', 'Backup'],
-  ['pin', 'PIN'],
+  ['backup', 'Cópia e planilhas'],
 ] as const;
+
+const PIN_DISCLAIMER =
+  'O PIN só evita mudanças sem querer. Ele é o mesmo em todos os computadores e quem troca é a responsável, no painel.';
 type SectionKey = (typeof SECTIONS)[number][0];
 
 function PinGate({ defaultPin, onUnlock }: { defaultPin: boolean; onUnlock: () => void }) {
@@ -66,20 +69,12 @@ export default function ConfigPage() {
   const tiers = useTiers();
   const templates = useTemplates();
   const settings = useAppSettings();
+  const register = useRegister();
   const [unlocked, setUnlocked] = useState(false);
   const [section, setSection] = useState<SectionKey>('tiers');
-  const [defaultPin, setDefaultPin] = useState<boolean | null>(null);
-  const [pinVersion, setPinVersion] = useState(0);
-
-  useEffect(() => {
-    let alive = true;
-    void isDefaultPin().then((value) => alive && setDefaultPin(value));
-    return () => {
-      alive = false;
-    };
-  }, [pinVersion]);
-
-  if (!tiers || !templates || !settings || defaultPin === null) return null;
+  // Watched: the person in charge can change the PIN in the panel at any moment.
+  const defaultPin = useIsDefaultPin();
+  if (!tiers || !templates || !settings || !register || defaultPin === undefined) return null;
   if (!unlocked) return <PinGate defaultPin={defaultPin} onUnlock={() => setUnlocked(true)} />;
 
   return (
@@ -104,23 +99,17 @@ export default function ConfigPage() {
         ))}
       </nav>
       <div className="min-h-0 min-w-0 flex-1 overflow-y-auto p-4">
-        {defaultPin && section !== 'pin' && (
-          <p className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border-2 border-amber-600 bg-amber-50 px-4 py-2 text-lg font-semibold text-amber-950">
-            Troque o PIN padrão ({DEFAULT_PIN}).
-            <button
-              type="button"
-              onClick={() => setSection('pin')}
-              className="min-h-10 rounded px-2 underline"
-            >
-              Trocar agora
-            </button>
+        {defaultPin && (
+          <p className="mb-3 rounded-lg border-2 border-amber-600 bg-amber-50 px-4 py-2 text-lg font-semibold text-amber-950">
+            O PIN ainda é o padrão ({DEFAULT_PIN}). A responsável pode trocar no painel.
           </p>
         )}
         {section === 'tiers' && <TiersSection tiers={tiers} />}
-        {section === 'register' && <RegisterSection settings={settings} />}
+        {section === 'computer' && (
+          <ComputerSection settings={settings} terminal={register.identity?.terminal ?? null} />
+        )}
         {section === 'templates' && <TemplatesSection templates={templates} tiers={tiers} />}
         {section === 'backup' && <BackupSection />}
-        {section === 'pin' && <PinSection onChanged={() => setPinVersion((value) => value + 1)} />}
       </div>
     </div>
   );

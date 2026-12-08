@@ -1,53 +1,25 @@
-import { useState } from 'react';
-import { Button } from '../../components/Button';
-import { useToast } from '../../components/toastContext';
-import { confirmExampleTiers, setTierActive } from '../../db/repo/tiersRepo';
 import { tierColor } from '@caixa/domain/tiers';
-import type { PriceTier } from '@caixa/domain/v1/types';
-import { errorMessage } from '../../lib/errorMessages';
-import { formatBRL, nowIso } from '../../lib/format';
-import { TierFormModal } from './TierFormModal';
+import type { PriceTier } from '@caixa/domain/types';
+import { formatBRL } from '../../lib/format';
 
+/**
+ * The official price tiers, as received from the panel. Read-only here: one
+ * list for every computer, so a label always means the same price everywhere.
+ */
 export function TiersSection({ tiers }: { tiers: PriceTier[] }) {
-  const toast = useToast();
-  const [editing, setEditing] = useState<PriceTier | 'new' | null>(null);
-  const hasExamples = tiers.some((tier) => tier.isExample);
-
-  async function toggle(tier: PriceTier) {
-    try {
-      await setTierActive(tier.id, !tier.active, nowIso());
-      toast.show({
-        kind: 'success',
-        message: tier.active
-          ? `Faixa ${tier.label} desativada: saiu dos botões do caixa. Etiquetas antigas dela continuam sendo lidas.`
-          : `Faixa ${tier.label} ativada de novo.`,
-        durationMs: 6000,
-      });
-    } catch (error) {
-      toast.show({ kind: 'error', message: errorMessage(error) });
-    }
-  }
-
   return (
     <section aria-labelledby="config-tiers">
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
-        <h2 id="config-tiers" className="text-xl font-bold">
-          Faixas de preço
-        </h2>
-        <Button variant="primary" onClick={() => setEditing('new')}>
-          Nova faixa
-        </Button>
-      </div>
-
-      {hasExamples && (
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border-2 border-amber-600 bg-amber-50 px-4 py-2 text-amber-950">
-          <p className="text-lg font-semibold">
-            Estes valores são exemplos. Ajuste para os valores reais do bazar.
-          </p>
-          <Button onClick={() => void confirmExampleTiers(nowIso())}>
-            Os valores já estão certos
-          </Button>
-        </div>
+      <h2 id="config-tiers" className="mb-2 text-xl font-bold">
+        Faixas de preço
+      </h2>
+      <p className="mb-3 rounded-lg border border-line bg-white px-4 py-2 text-lg">
+        As faixas são as mesmas em todos os computadores. Quem cria ou muda uma faixa é a
+        responsável, no painel; a mudança chega aqui sozinha.
+      </p>
+      {tiers.length === 0 && (
+        <p className="mb-3 rounded-lg border-2 border-amber-600 bg-amber-50 px-4 py-2 text-lg font-semibold text-amber-950">
+          As faixas ainda não chegaram a este computador. Confira a internet.
+        </p>
       )}
 
       <div className="overflow-hidden rounded-lg border border-line bg-white">
@@ -68,9 +40,6 @@ export function TiersSection({ tiers }: { tiers: PriceTier[] }) {
               </th>
               <th scope="col" className="px-3 py-2 font-semibold">
                 Situação
-              </th>
-              <th scope="col" className="px-3 py-2">
-                <span className="sr-only">Ações</span>
               </th>
             </tr>
           </thead>
@@ -101,43 +70,15 @@ export function TiersSection({ tiers }: { tiers: PriceTier[] }) {
                     <span className="font-semibold text-muted">Inativa</span>
                   )}
                 </td>
-                <td className="px-3 py-1.5">
-                  <span className="flex justify-end gap-2">
-                    <Button
-                      onClick={() => setEditing(tier)}
-                      aria-label={`Editar faixa ${tier.label} (${tier.code})`}
-                    >
-                      Editar
-                    </Button>
-                    <Button
-                      onClick={() => void toggle(tier)}
-                      aria-label={`${tier.active ? 'Desativar' : 'Ativar'} faixa ${tier.label} (${tier.code})`}
-                      className="min-w-28"
-                    >
-                      {tier.active ? 'Desativar' : 'Ativar'}
-                    </Button>
-                  </span>
-                </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
       <p className="mt-2 text-muted">
-        Faixas não são apagadas: pode haver roupa com a etiqueta antiga. Desative a que não usa
-        mais.
+        Faixas não são apagadas nem têm o código reaproveitado: pode haver roupa com a etiqueta
+        antiga. Uma faixa inativa sai dos botões, mas a etiqueta dela continua sendo lida.
       </p>
-
-      {editing && (
-        <TierFormModal
-          tier={editing === 'new' ? null : editing}
-          usedColors={tiers.filter((tier) => tier.active).map((tier) => tier.colorKey)}
-          otherActiveTiers={tiers.filter(
-            (tier) => tier.active && (editing === 'new' || tier.id !== editing.id),
-          )}
-          onClose={() => setEditing(null)}
-        />
-      )}
     </section>
   );
 }

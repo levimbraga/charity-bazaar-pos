@@ -3,8 +3,8 @@ import { ToastProvider } from '../components/Toast';
 import { initDatabase } from '../db/init';
 import { useAudioSetup } from '../hooks/useBeep';
 import { useSingleTab } from '../hooks/useSingleTab';
-import { nowIso } from '../lib/format';
 import { installScanGuard } from '../lib/scanGuard';
+import { syncEngine } from '../sync/engine';
 import { CartProvider } from './CartProvider';
 
 function FullScreenMessage({ title, children }: { title: string; children?: ReactNode }) {
@@ -27,7 +27,8 @@ type Boot = { state: 'loading' } | { state: 'ready' } | { state: 'failed'; detai
 
 /**
  * Start-up gates, in order: only one tab may run the register; the local
- * database must open. Only then the app itself is mounted.
+ * database must open. Only then the app itself is mounted and the background
+ * synchronisation starts.
  */
 export function Providers({ children }: { children: ReactNode }) {
   const tab = useSingleTab();
@@ -37,8 +38,13 @@ export function Providers({ children }: { children: ReactNode }) {
     if (tab !== 'active') return;
     let alive = true;
     installScanGuard();
-    initDatabase(nowIso()).then(
-      () => alive && setBoot({ state: 'ready' }),
+    initDatabase().then(
+      () => {
+        if (!alive) return;
+        // From here on the terminal talks to the server in the background; selling never waits for it.
+        syncEngine.start();
+        setBoot({ state: 'ready' });
+      },
       (error: unknown) => {
         console.error('Could not open the local database', error);
         if (alive) setBoot({ state: 'failed', detail: String(error) });
@@ -46,6 +52,7 @@ export function Providers({ children }: { children: ReactNode }) {
     );
     return () => {
       alive = false;
+      syncEngine.stop();
     };
   }, [tab]);
 

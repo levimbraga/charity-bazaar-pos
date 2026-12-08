@@ -26,6 +26,7 @@
     "react-router": "^8.5.3"
   },
   "devDependencies": {
+    "@caixa/api": "workspace:*",
     "@playwright/test": "1.63.0",
     "@tailwindcss/vite": "^4.3.5",
     "@testing-library/dom": "^10.4.2",

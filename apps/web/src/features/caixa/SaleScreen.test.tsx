@@ -9,27 +9,25 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { CartProvider } from '../../app/CartProvider';
 import { ToastProvider } from '../../components/Toast';
 import { getDraft } from '../../db/repo/draftRepo';
-import { getSessionSalesData, listSalesBySession } from '../../db/repo/salesRepo';
-import { openSession } from '../../db/repo/sessionsRepo';
+import { getDayData } from '../../db/repo/cashDaysRepo';
 import { listTiers } from '../../db/repo/tiersRepo';
-import type { PriceTier } from '@caixa/domain/v1/types';
+import type { PriceTier } from '@caixa/domain/types';
 import { setAudioEnabled } from '../../lib/audio';
 import { installScanGuard, resetScanGuardForTests } from '../../lib/scanGuard';
 import { simulateScan } from '../../lib/simulateScan';
-import { resetDb } from '../../test/db';
-import { T0 } from '@caixa/domain/v1/test/factories';
+import { nowIso } from '../../lib/format';
+import { SEVEN_TIERS, resetSellingDb, setTiers } from '../../test/db';
 import { SaleScreen } from './SaleScreen';
 
 let tiers: PriceTier[];
-let sessionId: string;
+let dayId: string;
+const dayData = () => getDayData(dayId);
+const salesOfDay = async () => (await dayData()).sales;
 
 beforeEach(async () => {
-  await resetDb();
-  const session = await openSession(
-    { registerName: 'Caixa 1', operatorName: 'Maria', openingFloatCents: 5000 },
-    T0,
-  );
-  sessionId = session.id;
+  // The screen looks at the real clock, so the day is opened "today".
+  dayId = (await resetSellingDb(nowIso())).id;
+  await setTiers(SEVEN_TIERS);
   tiers = await listTiers();
   setAudioEnabled(false);
   installScanGuard();
@@ -145,7 +143,7 @@ describe('scanner while the payment window is open', () => {
     expect(received.value).toBe('20');
     expect(await screen.findByText('Feche esta janela antes de ler etiquetas.')).toBeTruthy();
     expect(screen.getByRole('dialog', { name: 'Pagamento' })).toBeTruthy();
-    expect(await listSalesBySession(sessionId)).toHaveLength(0);
+    expect(await salesOfDay()).toHaveLength(0);
     // Nothing was added to the sale either.
     expect((await getDraft()).lines).toHaveLength(1);
     expect((await getDraft()).lines[0]?.qty).toBe(1);
@@ -161,14 +159,14 @@ describe('scanner while the payment window is open', () => {
 
     expect(received.value).toBe('20');
     expect(screen.getByRole('dialog', { name: 'Pagamento' })).toBeTruthy();
-    expect(await listSalesBySession(sessionId)).toHaveLength(0);
+    expect(await salesOfDay()).toHaveLength(0);
   });
 
   it('a numeric barcode does not become the amount received', async () => {
     const { received } = await openPaymentInCash();
     await simulateScan('7891234567895');
     expect(received.value).toBe('');
-    expect(await listSalesBySession(sessionId)).toHaveLength(0);
+    expect(await salesOfDay()).toHaveLength(0);
     expect((await getDraft()).payments).toHaveLength(0);
   });
 
@@ -184,7 +182,7 @@ describe('scanner while the payment window is open', () => {
     await pause(120);
     expect((await getDraft()).payments).toHaveLength(0);
     expect(within(dialog).queryByText(/na maquininha/)).toBeNull();
-    expect(await listSalesBySession(sessionId)).toHaveLength(0);
+    expect(await salesOfDay()).toHaveLength(0);
   });
 
   it('the shortcut still works for a person: 2 chooses Débito, Enter finalizes', async () => {
@@ -198,8 +196,8 @@ describe('scanner while the payment window is open', () => {
     await user.keyboard('2');
     expect(await within(dialog).findByText('Passe R$ 10,00 na maquininha (débito).')).toBeTruthy();
     await user.keyboard('{Enter}');
-    expect(await screen.findByText(/Venda 1 registrada/)).toBeTruthy();
-    const { sales, payments } = await getSessionSalesData(sessionId);
+    expect(await screen.findByText(/Venda A-1 registrada/)).toBeTruthy();
+    const { sales, payments } = await dayData();
     expect(sales).toHaveLength(1);
     expect(payments.map((payment) => [payment.method, payment.amountCents])).toEqual([
       ['debit', 1000],
@@ -217,7 +215,7 @@ describe('scanner while the payment window is open', () => {
     expect(received.value).toBe('');
     expect(await screen.findByText('Feche esta janela antes de ler etiquetas.')).toBeTruthy();
     expect((await getDraft()).payments).toHaveLength(0);
-    expect(await listSalesBySession(sessionId)).toHaveLength(0);
+    expect(await salesOfDay()).toHaveLength(0);
   });
 
   it('a slow reader keeps what was already typed in the field', async () => {
@@ -228,7 +226,7 @@ describe('scanner while the payment window is open', () => {
     await pause(60);
 
     expect(received.value).toBe('50');
-    expect(await listSalesBySession(sessionId)).toHaveLength(0);
+    expect(await salesOfDay()).toHaveLength(0);
   });
 
   it('a slow reader cannot finalize a sale that is ready, nor pick a payment method', async () => {
@@ -252,7 +250,7 @@ describe('scanner while the payment window is open', () => {
     await pause(120);
 
     expect(screen.getByRole('dialog', { name: 'Pagamento' })).toBeTruthy();
-    expect(await listSalesBySession(sessionId)).toHaveLength(0);
+    expect(await salesOfDay()).toHaveLength(0);
     expect((await getDraft()).payments.map((payment) => payment.method)).toEqual(['pix']);
   });
 
@@ -287,14 +285,14 @@ describe('scanner while the payment window is open', () => {
       'Falta R$ 5,00.',
     );
     expect((await getDraft()).payments).toHaveLength(0);
-    expect(await listSalesBySession(sessionId)).toHaveLength(0);
+    expect(await salesOfDay()).toHaveLength(0);
 
     await user.clear(received);
     await user.type(received, '50');
     await pause(80);
     await user.keyboard('{Enter}');
-    await screen.findByText(/Venda 1 registrada/);
-    const { payments } = await getSessionSalesData(sessionId);
+    await screen.findByText(/Venda A-1 registrada/);
+    const { payments } = await dayData();
     expect(payments).toHaveLength(1);
     expect(payments[0]).toMatchObject({
       amountCents: 1000,
@@ -320,8 +318,8 @@ describe('scanner while the payment window is open', () => {
     );
     await pause(80);
     await user.keyboard('{Enter}');
-    await screen.findByText(/Venda 1 registrada/);
-    const { payments } = await getSessionSalesData(sessionId);
+    await screen.findByText(/Venda A-1 registrada/);
+    const { payments } = await dayData();
     expect(payments).toHaveLength(1);
     expect(payments[0]).toMatchObject({
       amountCents: 1000,
@@ -340,7 +338,7 @@ describe('scanner while the payment window is open', () => {
     // An Enter right behind a scan (< 150 ms) is taken for the reader's second Enter.
     await pause(200);
     await user.keyboard('{Enter}');
-    expect(await screen.findByText(/Venda 1 registrada/)).toBeTruthy();
+    expect(await screen.findByText(/Venda A-1 registrada/)).toBeTruthy();
   });
 
   it('Enter and Esc work even when the focus is on the page body', async () => {
@@ -379,15 +377,52 @@ describe('scanner while the payment window is open', () => {
     expect(await screen.findByText('TROCO')).toBeTruthy();
     await pause(80);
     await user.keyboard('{Enter}');
-    const banner = (await screen.findByText(/Venda 1 registrada/)).closest('[role="status"]');
+    const banner = (await screen.findByText(/Venda A-1 registrada/)).closest('[role="status"]');
     expect(plain(banner?.textContent)).toContain('Troco');
     expect(plain(banner?.textContent)).toContain('R$ 40,00');
-    const { payments } = await getSessionSalesData(sessionId);
+    const { payments } = await dayData();
     expect(payments[0]).toMatchObject({
       method: 'cash',
       amountCents: 1000,
       receivedCents: 5000,
       changeCents: 4000,
     });
+  });
+});
+
+describe('drawer movements on the Caixa screen', () => {
+  it('F9 writes down a withdrawal with its reason', async () => {
+    const user = userEvent.setup();
+    await renderScreen();
+    await user.keyboard('{F9}');
+    const dialog = await screen.findByRole('dialog', { name: 'Movimentar gaveta' });
+    await user.click(within(dialog).getByRole('button', { name: /^Retirar dinheiro/ }));
+    await user.type(within(dialog).getByLabelText('Valor'), '100');
+    await user.click(within(dialog).getByRole('button', { name: 'Guardar no cofre' }));
+    await user.click(within(dialog).getByRole('button', { name: /^Anotar/ }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const { movements } = await dayData();
+    expect(movements).toHaveLength(1);
+    expect(movements[0]).toMatchObject({
+      type: 'withdrawal',
+      amountCents: 10_000,
+      reason: 'Guardar no cofre',
+      operatorName: 'Maria',
+      terminalCode: 'A',
+    });
+  });
+
+  it('asks for the type, the amount and the reason before writing anything', async () => {
+    const user = userEvent.setup();
+    await renderScreen();
+    await user.keyboard('{F9}');
+    const dialog = await screen.findByRole('dialog', { name: 'Movimentar gaveta' });
+    await user.click(within(dialog).getByRole('button', { name: /^Anotar/ }));
+    expect(await within(dialog).findByText('Escolha: retirar ou colocar dinheiro.')).toBeTruthy();
+    await user.click(within(dialog).getByRole('button', { name: /^Colocar dinheiro/ }));
+    await user.click(within(dialog).getByRole('button', { name: /^Anotar/ }));
+    expect(await within(dialog).findByText('Digite o valor, por exemplo 100,00.')).toBeTruthy();
+    expect(within(dialog).getByText('Escreva o motivo (pelo menos 3 letras).')).toBeTruthy();
+    expect((await dayData()).movements).toHaveLength(0);
   });
 });

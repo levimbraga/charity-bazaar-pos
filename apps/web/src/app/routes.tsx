@@ -28,7 +28,25 @@ export const router = createBrowserRouter([
         }),
       },
       {
-        path: 'resumo/:sessionId',
+        path: 'fechar/:dayId',
+        lazy: async () => ({
+          Component: (await import('../features/sessao/FecharCaixaPage')).default,
+        }),
+      },
+      {
+        path: 'parear',
+        lazy: async () => ({
+          Component: (await import('../features/pareamento/PairingPage')).default,
+        }),
+      },
+      {
+        path: 'sincronizacao',
+        lazy: async () => ({
+          Component: (await import('../features/sincronizacao/SincronizacaoPage')).default,
+        }),
+      },
+      {
+        path: 'resumo/:dayId',
         lazy: async () => ({ Component: (await import('../features/sessao/ResumoPage')).default }),
       },
       {

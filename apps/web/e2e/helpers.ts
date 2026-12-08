@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test';
+import { server } from './fixtures';
 
 /** What a USB scanner does: types the code very fast and presses Enter. */
 export async function scan(page: Page, code: string): Promise<void> {
@@ -12,13 +13,48 @@ export async function waitForServiceWorker(page: Page): Promise<void> {
   });
 }
 
+const scanField = (page: Page) => page.getByPlaceholder('Leia a etiqueta ou digite o código');
+
+/** Links this browser to the bazaar with a fresh code, as the person in charge would hand out. */
+export async function pair(page: Page, name = 'Caixa 1'): Promise<void> {
+  const code = await server().pairingCode();
+  await page.goto('/');
+  await page.getByLabel('Código de 6 números').fill(code);
+  await page.getByLabel('Nome deste computador').fill(name);
+  await page.getByRole('button', { name: 'Ligar este computador' }).click();
+  await expect(page.getByRole('link', { name: 'Vender' })).toBeVisible();
+  // The first synchronisation brings the price tiers.
+  await waitForSync(page);
+}
+
+/** Waits until this terminal has nothing left to send and the last round worked. */
+export async function waitForSync(page: Page): Promise<void> {
+  await expect(page.getByTestId('sync-indicator')).toHaveAttribute('data-sync', 'ok', {
+    timeout: 30_000,
+  });
+}
+
+/** Pairs the computer (if needed) and opens today's cash day. */
 export async function openRegister(page: Page, operator = 'Maria', float = '50'): Promise<void> {
   await page.goto('/');
+  await expect(
+    page.getByRole('link', { name: 'Vender' }).or(page.getByLabel('Código de 6 números')),
+  ).toBeVisible();
+  if (await page.getByLabel('Código de 6 números').isVisible()) await pair(page);
   await page.getByRole('link', { name: 'Abrir caixa' }).click();
   await page.getByLabel('Seu nome').fill(operator);
   await page.getByLabel(/fundo de troco/).fill(float);
   await page.getByRole('button', { name: 'Abrir caixa' }).click();
-  await expect(page.getByPlaceholder('Leia a etiqueta ou digite o código')).toBeFocused();
+  await expect(scanField(page)).toBeFocused();
+}
+
+/** On a paired computer whose day was opened elsewhere: only the name is asked. */
+export async function joinRegister(page: Page, operator: string): Promise<void> {
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Entrar no caixa' }).click();
+  await page.getByLabel('Seu nome').fill(operator);
+  await page.getByRole('button', { name: 'Entrar no caixa' }).click();
+  await expect(scanField(page)).toBeFocused();
 }
 
 /** Goes back to the sale screen and waits until it is ready to read labels. */
@@ -84,6 +120,6 @@ export async function quickSale(
     }
   }
   await payment.getByRole('button', { name: /FINALIZAR/ }).click();
-  await expect(page.getByText(/Venda \d+ registrada/)).toBeVisible();
+  await expect(page.getByText(/Venda [A-Z]+-\d+ registrada/)).toBeVisible();
   await expect(payment).toBeHidden();
 }

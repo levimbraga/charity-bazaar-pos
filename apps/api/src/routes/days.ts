@@ -3,8 +3,12 @@ import { validateClosingInput } from '@caixa/domain/cashDay';
 import type { DaySummary } from '@caixa/domain/closing';
 import { cashDayIdFor, isCashDayId } from '@caixa/domain/dates';
 import { ClosingSchema } from '@caixa/domain/schemas';
-import { closeBlockers, type ServerCashDay, type TerminalStatus } from '@caixa/domain/sync';
-import type { ISODateTime } from '@caixa/domain/types';
+import {
+  closeBlockers,
+  type DayStatusResponse,
+  type DaySummaryResponse,
+  type TerminalStatus,
+} from '@caixa/domain/sync';
 import { Hono } from 'hono';
 import * as v from 'valibot';
 import { actorOf, requireTerminalOrAdmin } from '../auth';
@@ -22,15 +26,7 @@ import {
 } from '../repo';
 import { dayFromRow, type DayRow, type OpeningRow } from '../rows';
 
-export interface DayStatusResponse {
-  day: ServerCashDay;
-  terminals: TerminalStatus[];
-  serverTime: ISODateTime;
-}
-
-export interface DaySummaryResponse extends DayStatusResponse {
-  summary: DaySummary;
-}
+export type { DayStatusResponse, DaySummaryResponse };
 
 /** What is typed at closing, before confirming: the differences are shown from it. */
 const PreviewSchema = v.pick(ClosingSchema, [

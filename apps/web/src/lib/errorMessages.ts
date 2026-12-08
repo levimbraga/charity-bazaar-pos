@@ -1,9 +1,9 @@
 import { CartLimitError, DomainError, InvalidTemplateError } from '@caixa/domain/errors';
 
 const MESSAGES: Record<DomainError['code'], string> = {
-  NO_OPEN_SESSION: 'O caixa está fechado. Abra o caixa para vender.',
-  SESSION_ALREADY_OPEN: 'O caixa já está aberto.',
-  SESSION_CLOSED: 'Este caixa já foi fechado. Não dá para alterar as vendas dele.',
+  NO_OPEN_SESSION: 'O caixa está fechado. Abra ou entre no caixa para continuar.',
+  SESSION_ALREADY_OPEN: 'O caixa de hoje já está aberto.',
+  SESSION_CLOSED: 'Este dia já foi fechado. Não dá para alterar as vendas dele.',
   CART_NOT_EMPTY: 'Termine ou limpe a venda em andamento antes de continuar.',
   CART_EMPTY: 'Não há peças nesta venda.',
   CART_LIMIT: 'Limite de itens atingido nesta venda.',

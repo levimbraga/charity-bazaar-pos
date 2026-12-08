@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { checkAllSalesIntegrity } from '../../db/repo/salesRepo';
-import type { IntegrityIssue } from '@caixa/domain/v1/closing';
+import type { IntegrityIssue } from '@caixa/domain/closing';
 import { useAppSettings } from '../../hooks/useAppSettings';
 import { useBackupStatus } from '../../hooks/useBackupStatus';
 import { formatDateTime } from '../../lib/format';
@@ -53,8 +53,8 @@ export default function SobrePage() {
     <section className="mx-auto w-full max-w-3xl p-4">
       <h1 className="text-3xl font-bold">Sobre o Caixa do Bazar</h1>
       <p className="mt-1 text-lg text-muted">
-        Caixa do bazar beneficente da Casa Transitória. Funciona sem internet: tudo fica guardado
-        neste computador.
+        Caixa do bazar beneficente da Casa Transitória. Funciona sem internet: cada venda fica
+        guardada neste computador e segue para a nuvem do bazar quando há conexão.
       </p>
 
       <div className="mt-4 rounded-lg border border-line bg-white px-4 py-1">
@@ -69,8 +69,8 @@ export default function SobrePage() {
                 </span>
               ) : granted === false ? (
                 <span className="font-semibold text-amber-800">
-                  Não — instale o aplicativo (ícone “Instalar” na barra de endereço) e faça backup
-                  sempre.
+                  Não — instale o aplicativo (ícone “Instalar” na barra de endereço), para o
+                  navegador não apagar vendas que ainda não foram enviadas.
                 </span>
               ) : (
                 'Não foi possível verificar neste navegador.'
@@ -100,11 +100,11 @@ export default function SobrePage() {
                     : `Foram encontrados ${integrity.issues.length} problemas nos dados`}
                   {problemSales.length > 0 &&
                     ` (${problemSales.length === 1 ? 'venda' : 'vendas'} nº ${problemSales.join(', ')})`}
-                  . Faça um backup e avise a responsável.
+                  . Faça uma cópia deste computador (em Configurações) e avise a responsável.
                 </span>
               )}
             </Row>
-            <Row label="Último backup">
+            <Row label="Última cópia deste computador">
               {backup === undefined
                 ? '…'
                 : backup.lastBackupAt
@@ -120,7 +120,10 @@ export default function SobrePage() {
           Guia do operador (para imprimir)
         </Link>
         <Link to="/config" className="text-link">
-          Configurações e backup
+          Configurações
+        </Link>
+        <Link to="/sincronizacao" className="text-link">
+          Sincronização
         </Link>
       </p>
       <p className="mt-4 text-muted">

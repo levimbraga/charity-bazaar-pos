@@ -3,8 +3,9 @@ import { Button } from '../../components/Button';
 import { Modal } from '../../components/Modal';
 import { useToast } from '../../components/toastContext';
 import { cancelSale } from '../../db/repo/salesRepo';
-import { CANCEL_REASON_MAX, CANCEL_REASON_MIN, QUICK_CANCEL_REASONS } from '@caixa/domain/v1/sales';
-import type { Sale } from '@caixa/domain/v1/types';
+import { CANCEL_REASON_MAX, CANCEL_REASON_MIN, QUICK_CANCEL_REASONS } from '@caixa/domain/sales';
+import { formatSaleNumber } from '@caixa/domain/cashDay';
+import type { Sale } from '@caixa/domain/types';
 import { errorMessage } from '../../lib/errorMessages';
 import { formatBRL, nowIso } from '../../lib/format';
 
@@ -13,10 +14,13 @@ const OTHER = 'Outro…';
 /** Asks why and cancels the sale. The sale is never deleted, only marked (spec 11.4). */
 export function CancelSaleModal({
   sale,
+  terminalName = null,
   onClose,
   onCancelled,
 }: {
   sale: Sale;
+  /** Set when the sale was made on another computer: the operator is told so. */
+  terminalName?: string | null;
   onClose: () => void;
   onCancelled: () => void;
 }) {
@@ -27,6 +31,7 @@ export function CancelSaleModal({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  const label = formatSaleNumber(sale);
   const reason = choice === OTHER ? otherText.trim() : (choice ?? '');
   const reasonOk = reason.length >= CANCEL_REASON_MIN && reason.length <= CANCEL_REASON_MAX;
 
@@ -43,7 +48,7 @@ export function CancelSaleModal({
     setBusy(true);
     try {
       await cancelSale(sale.id, reason, nowIso());
-      toast.show({ kind: 'success', message: `Venda ${sale.number} cancelada.` });
+      toast.show({ kind: 'success', message: `Venda ${label} cancelada.` });
       onCancelled();
     } catch (failure) {
       console.error('Could not cancel the sale', failure);
@@ -54,7 +59,7 @@ export function CancelSaleModal({
 
   return (
     <Modal
-      title={`Cancelar a venda ${sale.number} de ${formatBRL(sale.totalCents)}?`}
+      title={`Cancelar a venda ${label} de ${formatBRL(sale.totalCents)}?`}
       onClose={onClose}
       size="md"
       footer={
@@ -68,6 +73,11 @@ export function CancelSaleModal({
         </>
       }
     >
+      {terminalName && (
+        <p className="mb-3 rounded-lg border-2 border-amber-600 bg-amber-50 px-3 py-2 text-lg text-amber-950">
+          Esta venda foi feita em <strong>{terminalName}</strong> por {sale.operatorName}.
+        </p>
+      )}
       <p className="mb-2 text-lg font-semibold" id={`${otherId}-legend`}>
         Qual o motivo?
       </p>

@@ -6,7 +6,7 @@ import { MoneyInput } from '../../components/MoneyInput';
 import { NumericKeypad } from '../../components/NumericKeypad';
 import { MAX_CUSTOM_LABEL_LENGTH } from '@caixa/domain/cart';
 import { parseBRLDetailed } from '@caixa/domain/money';
-import type { Cents } from '@caixa/domain/v1/types';
+import type { Cents } from '@caixa/domain/types';
 
 export function CustomAmountModal({
   onAdd,

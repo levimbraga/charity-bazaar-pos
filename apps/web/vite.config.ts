@@ -82,12 +82,18 @@ export default defineConfig({
         // Precache everything; no runtime caching of third parties (spec section 19).
         globPatterns: ['**/*.{js,css,html,png,svg,ico,webmanifest}'],
         navigateFallback: 'index.html',
+        // The API is never answered by the service worker: it must reach the server or fail.
+        navigateFallbackDenylist: [/^\/api\//],
         cleanupOutdatedCaches: true,
       },
     }),
   ],
   build: {
     target: 'es2022',
+  },
+  server: {
+    // `pnpm dev` talks to the API of `pnpm --filter @caixa/api dev` (wrangler dev).
+    proxy: { '/api': 'http://localhost:8787' },
   },
   test: {
     environment: 'node',

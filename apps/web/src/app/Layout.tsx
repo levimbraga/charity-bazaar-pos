@@ -1,25 +1,45 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import { useAnyModalOpen } from '../components/modalStack';
 import { useToast } from '../components/toastContext';
-import { useBackupStatus } from '../hooks/useBackupStatus';
-import { useCurrentSession } from '../hooks/useCurrentSession';
+import type { RegisterSnapshot } from '../db/repo/terminalRepo';
+import { dayKeyOfCashDay, formatDayKey } from '@caixa/domain/dates';
+import { SYNC_WARNING_AFTER_MS } from '@caixa/domain/sync';
+import PairingPage from '../features/pareamento/PairingPage';
 import { useHotkeys } from '../hooks/useHotkeys';
-import { useOnline } from '../hooks/useOnline';
+import { useRegister } from '../hooks/useRegister';
+import { useSyncInfo } from '../hooks/useSync';
+import { nowMs } from '../lib/clock';
 import { formatTime } from '../lib/format';
 import { setFallbackScanHandler } from '../lib/scanGuard';
 import { useCart } from './cartContext';
 import { HelpModal } from './HelpModal';
+import { OperatorModal } from './OperatorModal';
 import { usePwaUpdate } from './pwa';
-import { RESTORED_FLAG } from './restoredFlag';
+import { SyncIndicator } from './SyncIndicator';
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
   `inline-flex min-h-12 items-center rounded-lg px-3 font-semibold whitespace-nowrap ${
     isActive ? 'bg-white text-primary' : 'text-white hover:bg-white/15'
   }`;
 
+/** Screens that work on a computer that is not linked to the bazaar yet. */
+const OPEN_PATHS = ['/guia', '/sobre'];
+
 export function LoadingScreen() {
   return <p className="p-8 text-center text-lg text-muted">Carregando…</p>;
+}
+
+function Notice({ tone, children }: { tone: 'warn' | 'danger'; children: ReactNode }) {
+  return (
+    <div
+      className={`no-print flex flex-wrap items-center justify-center gap-x-3 px-4 py-1 ${
+        tone === 'danger' ? 'bg-red-100 text-red-950' : 'bg-amber-100 text-amber-950'
+      }`}
+    >
+      {children}
+    </div>
+  );
 }
 
 function UpdateNotice() {
@@ -43,36 +63,135 @@ function UpdateNotice() {
   );
 }
 
-function BackupNotice() {
-  const status = useBackupStatus();
+/** What needs somebody's attention, said in one line each, above every screen. */
+function RegisterNotices({ register }: { register: RegisterSnapshot }) {
+  const info = useSyncInfo();
   const { pathname } = useLocation();
-  if (!status?.overdue || pathname.startsWith('/config')) return null;
+  const { state } = register;
+  const forgotten = 'forgotten' in state ? state.forgotten : [];
+  const lateSelling = state.kind === 'selling' && state.operator.late;
+  const lastSyncAt = info?.lastSyncAt ?? null;
+  const longWithoutSync =
+    info !== undefined &&
+    info.pending > 0 &&
+    !info.blocked &&
+    lastSyncAt !== null &&
+    nowMs() - Date.parse(lastSyncAt) > SYNC_WARNING_AFTER_MS;
+
   return (
-    <div className="no-print flex flex-wrap items-center justify-center gap-x-3 bg-amber-100 px-4 py-1 text-amber-950">
-      <span className="font-semibold">
-        {status.lastBackupAt
-          ? 'Faz mais de 7 dias que não é feito um backup.'
-          : 'Ainda não foi feito nenhum backup.'}
-      </span>
-      <Link to="/config" className="inline-flex min-h-10 items-center font-semibold underline">
-        Fazer backup nas Configurações
-      </Link>
-    </div>
+    <>
+      {info?.blocked && pathname !== '/parear' && (
+        <Notice tone="danger">
+          <span className="font-semibold">
+            Este computador foi desligado do bazar. As vendas feitas aqui continuam guardadas.
+          </span>
+          <Link to="/parear" className="inline-flex min-h-10 items-center font-semibold underline">
+            Ligar de novo com um código
+          </Link>
+        </Notice>
+      )}
+      {forgotten.map(
+        (day) =>
+          !pathname.startsWith('/fechar') && (
+            <Notice key={day.id} tone="warn">
+              <span className="font-semibold">
+                O caixa do dia {formatDayKey(dayKeyOfCashDay(day.id))} ficou aberto.
+              </span>
+              <Link
+                to={`/fechar/${day.id}`}
+                className="inline-flex min-h-10 items-center font-semibold underline"
+              >
+                Fechar esse dia
+              </Link>
+            </Notice>
+          ),
+      )}
+      {lateSelling && (
+        <Notice tone="warn">
+          <span className="font-semibold">
+            O caixa de hoje já foi fechado. As vendas feitas agora entram marcadas como “após o
+            fechamento”.
+          </span>
+        </Notice>
+      )}
+      {longWithoutSync && (
+        <Notice tone="warn">
+          <span className="font-semibold">
+            Faz tempo que este computador não consegue enviar as vendas. Elas estão guardadas aqui.
+          </span>
+          <Link
+            to="/sincronizacao"
+            className="inline-flex min-h-10 items-center font-semibold underline"
+          >
+            Ver sincronização
+          </Link>
+        </Notice>
+      )}
+    </>
+  );
+}
+
+/** The second line of the header: what this computer can do right now. */
+function registerLine(state: RegisterSnapshot['state']): string {
+  switch (state.kind) {
+    case 'selling':
+      return state.operator.late ? 'Dia já fechado' : `Aberto às ${formatTime(state.day.openedAt)}`;
+    case 'needs-join':
+      return 'Caixa aberto · falta entrar';
+    case 'closed-today':
+      return 'Dia fechado';
+    default:
+      return 'Caixa fechado';
+  }
+}
+
+function RegisterTitle({
+  register,
+  onChangeOperator,
+}: {
+  register: RegisterSnapshot | undefined;
+  onChangeOperator: () => void;
+}) {
+  if (!register?.identity) return <p className="font-semibold">Caixa do Bazar</p>;
+  const { terminal } = register.identity;
+  const { state } = register;
+  return (
+    <>
+      <div className="min-w-0 leading-tight">
+        <p className="truncate font-semibold">
+          {terminal.name}
+          {state.kind === 'selling' && (
+            <>
+              {' · '}
+              {/* On a small screen the name matters more than the word before it. */}
+              <span className="hidden xl:inline">Operador: </span>
+              {state.operator.name}
+            </>
+          )}
+        </p>
+        <p className="truncate text-sm text-blue-100">{registerLine(state)}</p>
+      </div>
+      {state.kind === 'selling' && (
+        <button
+          type="button"
+          onClick={onChangeOperator}
+          className="inline-flex min-h-10 shrink-0 items-center rounded-lg border border-white/50 px-3 font-semibold hover:bg-white/15"
+        >
+          Trocar
+        </button>
+      )}
+      <SyncIndicator />
+    </>
   );
 }
 
 export function Layout() {
-  const { loading, session } = useCurrentSession();
-  const online = useOnline();
+  const register = useRegister();
   const anyModalOpen = useAnyModalOpen();
+  const { pathname } = useLocation();
   const [helpOpen, setHelpOpen] = useState(false);
+  const [operatorOpen, setOperatorOpen] = useState(false);
   const toast = useToast();
-
-  useEffect(() => {
-    if (sessionStorage.getItem(RESTORED_FLAG) === null) return;
-    sessionStorage.removeItem(RESTORED_FLAG);
-    toast.show({ kind: 'success', message: 'Backup restaurado.', durationMs: 8000 });
-  }, [toast]);
 
   // A label read on a screen that does not sell: say why nothing happened.
   useEffect(() => {
@@ -84,45 +203,36 @@ export function Layout() {
 
   useHotkeys({ F1: () => setHelpOpen(true), '?': () => setHelpOpen(true) }, !anyModalOpen);
 
+  const paired = register?.identity != null;
+  const unpaired = register !== undefined && !paired;
+  const operatorName = register?.state.kind === 'selling' ? register.state.operator.name : null;
+
   return (
     <div className="flex h-screen min-h-0 flex-col print:h-auto">
       <header className="no-print flex items-center justify-between gap-3 bg-primary px-3 py-1 text-white">
-        <div className="min-w-0 leading-tight">
-          {loading ? (
-            <p className="font-semibold">Caixa do Bazar</p>
-          ) : session ? (
-            <>
-              <p className="truncate font-semibold">
-                {session.registerName} · Operador: {session.operatorName}
-              </p>
-              <p className="truncate text-sm text-blue-100">
-                Aberto às {formatTime(session.openedAt)}
-                {!online && <span> · ● Funcionando sem internet</span>}
-              </p>
-            </>
-          ) : (
-            <>
-              <p className="font-semibold">Caixa fechado</p>
-              {!online && <p className="text-sm text-blue-100">● Funcionando sem internet</p>}
-            </>
-          )}
+        <div className="flex min-w-0 items-center gap-2">
+          <RegisterTitle register={register} onChangeOperator={() => setOperatorOpen(true)} />
         </div>
         <nav aria-label="Principal" className="flex shrink-0 items-center gap-0.5">
-          <NavLink to="/" end className={linkClass}>
-            Vender
-          </NavLink>
-          <NavLink to="/vendas" className={linkClass}>
-            Vendas
-          </NavLink>
-          <NavLink to="/etiquetas" className={linkClass}>
-            Etiquetas
-          </NavLink>
-          <NavLink to="/fechar" className={linkClass}>
-            Fechar caixa
-          </NavLink>
-          <NavLink to="/config" className={linkClass}>
-            <span aria-hidden="true">⚙&nbsp;</span>Configurações
-          </NavLink>
+          {paired && (
+            <>
+              <NavLink to="/" end className={linkClass}>
+                Vender
+              </NavLink>
+              <NavLink to="/vendas" className={linkClass}>
+                Vendas
+              </NavLink>
+              <NavLink to="/etiquetas" className={linkClass}>
+                Etiquetas
+              </NavLink>
+              <NavLink to="/fechar" className={linkClass}>
+                Fechar o dia
+              </NavLink>
+              <NavLink to="/config" className={linkClass}>
+                <span aria-hidden="true">⚙&nbsp;</span>Configurações
+              </NavLink>
+            </>
+          )}
           <button
             type="button"
             onClick={() => setHelpOpen(true)}
@@ -134,11 +244,18 @@ export function Layout() {
         </nav>
       </header>
       <UpdateNotice />
-      <BackupNotice />
+      {register && paired && <RegisterNotices register={register} />}
       <main className="flex min-h-0 flex-1 flex-col overflow-auto print:overflow-visible">
-        <Outlet />
+        {register === undefined ? null : unpaired && !OPEN_PATHS.includes(pathname) ? (
+          <PairingPage />
+        ) : (
+          <Outlet />
+        )}
       </main>
       {helpOpen && <HelpModal onClose={() => setHelpOpen(false)} />}
+      {operatorOpen && operatorName !== null && (
+        <OperatorModal current={operatorName} onClose={() => setOperatorOpen(false)} />
+      )}
     </div>
   );
 }

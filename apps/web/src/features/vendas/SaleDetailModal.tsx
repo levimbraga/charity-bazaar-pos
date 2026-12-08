@@ -1,31 +1,41 @@
 import { Button } from '../../components/Button';
 import { Modal } from '../../components/Modal';
-import type { Payment, Sale, SaleItem } from '@caixa/domain/v1/types';
+import { formatSaleNumber } from '@caixa/domain/cashDay';
+import type { Payment, Sale, SaleItem } from '@caixa/domain/types';
 import { PAYMENT_LABEL, formatBRL, formatTime, pieces } from '../../lib/format';
-import { StatusBadge } from './StatusBadge';
+import { LateBadge, StatusBadge } from './StatusBadge';
 
 export function SaleDetailModal({
   sale,
+  terminalName,
   items,
   payments,
   canCancel,
-  sessionClosed,
+  whyNot,
   onCancelSale,
   onClose,
 }: {
   sale: Sale;
+  /** The computer where the sale was made. */
+  terminalName: string;
   items: SaleItem[];
   payments: Payment[];
   canCancel: boolean;
-  sessionClosed: boolean;
+  /** Why a completed sale cannot be cancelled now; null when it can (or is already cancelled). */
+  whyNot: string | null;
   onCancelSale: () => void;
   onClose: () => void;
 }) {
   const change = payments.reduce((sum, payment) => sum + (payment.changeCents ?? 0), 0);
   return (
     <Modal
-      title={`Venda ${sale.number} · ${formatTime(sale.createdAt)}`}
-      titleExtra={<StatusBadge status={sale.status} />}
+      title={`Venda ${formatSaleNumber(sale)} · ${formatTime(sale.createdAt)}`}
+      titleExtra={
+        <span className="flex items-center gap-1">
+          {sale.lateAfterClose && <LateBadge />}
+          <StatusBadge status={sale.status} />
+        </span>
+      }
       onClose={onClose}
       size="md"
       footer={
@@ -41,6 +51,9 @@ export function SaleDetailModal({
         </>
       }
     >
+      <p className="mb-2 text-muted">
+        Feita em {terminalName} por {sale.operatorName}.
+      </p>
       <table className="w-full border-collapse text-lg">
         <caption className="sr-only">Peças da venda</caption>
         <thead className="text-left text-base text-muted">
@@ -113,15 +126,14 @@ export function SaleDetailModal({
 
       {sale.status === 'cancelled' && (
         <p className="mt-3 rounded-lg border border-danger bg-red-50 px-3 py-2 text-lg">
-          <strong>Cancelada{sale.cancelledAt ? ` às ${formatTime(sale.cancelledAt)}` : ''}.</strong>{' '}
+          <strong>
+            Cancelada{sale.cancelledAt ? ` às ${formatTime(sale.cancelledAt)}` : ''}
+            {sale.cancelledByOperator ? ` por ${sale.cancelledByOperator}` : ''}.
+          </strong>{' '}
           Motivo: {sale.cancelReason}
         </p>
       )}
-      {sale.status === 'completed' && sessionClosed && (
-        <p className="mt-3 text-muted">
-          Este caixa já foi fechado: a venda não pode mais ser cancelada.
-        </p>
-      )}
+      {whyNot && <p className="mt-3 text-muted">{whyNot}</p>}
     </Modal>
   );
 }

@@ -16,10 +16,11 @@ import {
   incrementLine,
   removeLine,
 } from '@caixa/domain/cart';
+import { formatSaleNumber } from '@caixa/domain/cashDay';
 import { CartNotEmptyError } from '@caixa/domain/errors';
 import { remaining, totalChange } from '@caixa/domain/payment';
-import { UNDO_WINDOW_MS } from '@caixa/domain/v1/sales';
-import type { Cart, PriceTier } from '@caixa/domain/v1/types';
+import { UNDO_WINDOW_MS } from '@caixa/domain/sales';
+import type { Cart, PriceTier } from '@caixa/domain/types';
 import { useBeep } from '../../hooks/useBeep';
 import { useHotkeys } from '../../hooks/useHotkeys';
 import { useScanner } from '../../hooks/useScanner';
@@ -30,11 +31,12 @@ import { CartList } from './CartList';
 import { CustomAmountModal } from './CustomAmountModal';
 import { DevScannerPanel } from './DevScannerPanel';
 import { LastSaleBanner, type LastSale } from './LastSaleBanner';
+import { MovementModal } from './MovementModal';
 import { PaymentModal } from './PaymentModal';
 import { TierButtons } from './TierButtons';
 
 type Notice = { kind: 'error' | 'warn'; text: string; key: number };
-type OpenModal = 'custom' | 'payment' | 'clear' | null;
+type OpenModal = 'custom' | 'payment' | 'clear' | 'movement' | null;
 
 const SCAN_ERROR_MS = 3000;
 const SCAN_WARNING_MS = 4000;
@@ -187,7 +189,7 @@ export function SaleScreen({ tiers }: { tiers: PriceTier[] }) {
       clearTimeout(timers.current.notice);
       setNotice(null);
       beep.saleDone();
-      setLastSale({ saleId: sale.id, number: sale.number, changeCents, paidWithCash });
+      setLastSale({ saleId: sale.id, label: formatSaleNumber(sale), changeCents, paidWithCash });
       setCanUndo(true);
       clearTimeout(timers.current.undo);
       clearTimeout(timers.current.lastSale);
@@ -211,7 +213,7 @@ export function SaleScreen({ tiers }: { tiers: PriceTier[] }) {
       await undo(lastSale.saleId, nowIso());
       toast.show({
         kind: 'info',
-        message: `Venda ${lastSale.number} desfeita. As peças voltaram para a tela.`,
+        message: `Venda ${lastSale.label} desfeita. As peças voltaram para a tela.`,
       });
       setLastSale(null);
       setCanUndo(false);
@@ -243,6 +245,7 @@ export function SaleScreen({ tiers }: { tiers: PriceTier[] }) {
       F2: () => setModal('custom'),
       F4: openPayment,
       F8: () => !isEmpty && setModal('clear'),
+      F9: () => setModal('movement'),
     },
     !anyModalOpen,
   );
@@ -355,6 +358,12 @@ export function SaleScreen({ tiers }: { tiers: PriceTier[] }) {
 
       <aside className="flex w-[22rem] shrink-0 flex-col gap-3 bg-surface p-3 xl:w-[27rem]">
         <div className="min-h-0 flex-1 overflow-y-auto">
+          {activeTiers.length === 0 && (
+            <p className="mb-2 rounded-lg border-2 border-amber-600 bg-amber-50 px-3 py-2 font-semibold text-amber-950">
+              As faixas de preço ainda não chegaram a este computador. Confira a internet; elas
+              aparecem aqui sozinhas.
+            </p>
+          )}
           <TierButtons tiers={activeTiers} onPick={(tier) => addTierToCart(tier)}>
             <button
               type="button"
@@ -366,6 +375,9 @@ export function SaleScreen({ tiers }: { tiers: PriceTier[] }) {
             </button>
           </TierButtons>
         </div>
+        <Button onClick={() => setModal('movement')} hotkey="F9">
+          Movimentar gaveta
+        </Button>
         <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-2">
           <Button
             size="xl"
@@ -408,6 +420,7 @@ export function SaleScreen({ tiers }: { tiers: PriceTier[] }) {
           onClose={() => setModal(null)}
         />
       )}
+      {modal === 'movement' && <MovementModal onClose={() => setModal(null)} />}
       {modal === 'clear' && (
         <ConfirmDialog
           title="Limpar esta venda?"

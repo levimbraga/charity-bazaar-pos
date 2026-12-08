@@ -1,11 +1,10 @@
 // The operator guide must fit on one printed A4 page (spec section 21).
 import { writeFileSync } from 'node:fs';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 test('the operator guide prints on a single A4 page', async ({ page }) => {
-  await page.goto('/');
-  await page.getByRole('button', { name: 'Ajuda e atalhos' }).click();
-  await page.getByRole('link', { name: 'Guia do operador' }).click();
+  // The guide opens even on a computer that was not linked yet: it is what explains how.
+  await page.goto('/guia');
   await expect(page.getByRole('heading', { name: 'Guia do operador', level: 1 })).toBeVisible();
   await expect(page.getByRole('heading', { name: '7. Fazer o backup' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Imprimir o guia' })).toBeVisible();
