@@ -321,3 +321,14 @@
 
 - Verificação: typecheck, lint, 641 testes (319 domínio + 109 API + 213 app), build, 36 e2e e 10 sequências de capturas.
   A medição da tabela variou nas repetições (finalizar com CPU 4× mais lenta: 50 a 116 ms), sempre dentro do limite.
+
+## F2-M9 — Publicação preparada (aguardando autorização)
+
+- `wrangler.jsonc` com local, staging e production; `pnpm cloudflare:login`, `deploy:staging`, `deploy:production`,
+  `admin:set-password` e `smoke`.
+- README, "Publicar (passo a passo para leigos)": conta com o e-mail do bazar, banco, publicação, senha, conferência,
+  ligar os computadores, versão nova, voltar atrás.
+- Testes dos scripts (`publish.node.test.ts`). Ensaio sem publicar (`wrangler deploy --dry-run`) nos dois ambientes e
+  `pnpm smoke` contra o servidor local.
+- **Não foi feito:** conta, banco na nuvem e publicação. Dependem da autorização no chat.
+- Verificação: typecheck, lint, 647 testes (1 pulado), build e 36 testes de ponta a ponta passando.

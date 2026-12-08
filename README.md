@@ -36,18 +36,51 @@ por `pnpm screenshots`.
 
 ## 3. Como rodar
 
-Precisa de [Node.js](https://nodejs.org) 22 ou mais novo e do [pnpm](https://pnpm.io).
+Precisa de [Node.js](https://nodejs.org) 22 ou mais novo e do [pnpm](https://pnpm.io). Tudo roda neste computador, sem
+conta na nuvem.
+
+Na primeira vez, instale, crie o banco local e escolha uma senha para o painel (10 caracteres ou mais):
 
 ```bash
 pnpm i
 ```
 
 ```bash
-pnpm dev
+pnpm --filter @caixa/api db:migrate:local
 ```
 
-Abra o endereço que aparecer (normalmente `http://localhost:5173`). No modo de desenvolvimento a tela do caixa mostra
-um painel que simula o leitor, para testar sem o leitor de verdade.
+```bash
+pnpm admin:set-password
+```
+
+Depois, monte o aplicativo e ligue o servidor:
+
+```bash
+pnpm build
+```
+
+```bash
+pnpm --filter @caixa/api dev
+```
+
+- Caixa: <http://localhost:8787>
+- Painel da responsável: <http://localhost:8787/admin>
+
+### Testar com três computadores em um só
+
+Cada "computador" precisa guardar os próprios dados. Use **três perfis diferentes do Chrome** (foto do perfil →
+_Adicionar_), um para cada caixa; duas abas do mesmo perfil contam como o mesmo computador.
+
+1. Entre no painel e abra _Computadores → Adicionar computador do caixa_. Aparece um código.
+2. No primeiro perfil, abra o endereço do caixa, digite o código e o nome "Caixa 1".
+3. Repita para "Caixa 2" e "Caixa 3", com um código novo para cada um.
+4. Venda nos três e acompanhe pelo painel. Para simular a falta de internet em um deles, use as ferramentas do
+   desenvolvedor do Chrome (F12 → _Network_ → _Offline_).
+
+### Mexer no código
+
+Com o servidor acima ligado, rode `pnpm dev` em outro terminal e abra <http://localhost:5173>. As mudanças aparecem na
+hora, e a tela do caixa mostra um painel que simula o leitor.
 
 ## 4. Testes
 
@@ -90,40 +123,130 @@ O resultado fica na pasta `dist/` (só arquivos estáticos, cerca de 800 kB). Pa
 pnpm preview
 ```
 
-## 6. Publicar no Cloudflare Pages
+## 6. Publicar (passo a passo para leigos)
 
-O aplicativo é um site estático; qualquer hospedagem de arquivos com HTTPS serve. O passo a passo abaixo é para o
-Cloudflare Pages (plano gratuito). **Nada disto foi executado por este projeto: não há conta, deploy nem domínio
-configurados.**
+O sistema fica em um serviço da Cloudflare: o aplicativo, o servidor e o banco de dados juntos, em um endereço só. O
+plano gratuito basta para o bazar (as contas estão em [`notes/decisions.md`](notes/decisions.md)). **Nada foi publicado
+ainda: não há conta, endereço nem banco na nuvem.**
 
-**Opção A — enviar a pasta pronta (mais simples)**
+São dois ambientes separados, cada um com o seu banco:
 
-1. Crie uma conta em <https://dash.cloudflare.com> (só na primeira vez).
-2. No computador de desenvolvimento, gere a versão de produção: `pnpm build`.
-3. Entre na conta pelo terminal: `pnpm dlx wrangler login`.
-4. Crie o projeto (só na primeira vez): `pnpm dlx wrangler pages project create` — escolha um nome, por exemplo
-   `caixa-bazar`, e `main` como branch de produção.
-5. Envie a pasta: `pnpm dlx wrangler pages deploy dist`.
-6. O endereço será `https://<nome-do-projeto>.pages.dev`.
+- **staging**: para testar. Pode errar à vontade.
+- **production**: o que o bazar usa.
 
-**Opção B — ligado ao repositório Git**
+Faça tudo primeiro no staging. Precisa de um computador com [Node.js](https://nodejs.org) 22 ou mais novo, o
+[pnpm](https://pnpm.io) e esta pasta. Os comandos são digitados no terminal, dentro da pasta, um de cada vez.
 
-1. Suba o repositório para o GitHub.
-2. No painel do Cloudflare: _Workers & Pages_ → _Create_ → _Pages_ → _Connect to Git_ e escolha o repositório.
-3. Configure: comando de build `pnpm build`, pasta de saída `dist`, variável de ambiente `NODE_VERSION` = `22`.
-4. A cada `git push` na branch principal o Cloudflare publica de novo.
+### Passo 1. Criar a conta (uma vez só)
 
-Observações:
+1. Use **o e-mail do bazar**, não o de um voluntário. Assim o sistema continua com a instituição quando as pessoas mudam.
+2. Crie a conta em <https://dash.cloudflare.com/sign-up> e confirme o e-mail. Não precisa de cartão de crédito.
+3. Ligue a verificação em duas etapas em _My Profile → Authentication_ e guarde os códigos de recuperação com a
+   coordenação.
+4. No menu _Workers & Pages_, escolha o nome da conta que vai aparecer no endereço (por exemplo `<your-account>`).
 
-- Não crie um arquivo `404.html` na raiz: sem ele o Pages devolve o `index.html` para qualquer endereço, que é o que
-  um aplicativo de página única precisa (`/vendas`, `/etiquetas` etc.).
-- Depois de publicar uma versão nova, o caixa mostra "Nova versão disponível" na próxima vez que abrir com internet.
-  A atualização só acontece quando alguém toca em "Atualizar agora", e o botão fica desativado durante uma venda.
-- O endereço precisa ser HTTPS (o `pages.dev` já é). Sem HTTPS o navegador não deixa instalar nem funcionar offline.
+### Passo 2. Entrar na conta pelo computador
+
+```bash
+pnpm i
+```
+
+```bash
+pnpm cloudflare:login
+```
+
+O navegador abre e pergunta se pode autorizar. Confira se a conta é a do bazar antes de aceitar.
+
+### Passo 3. Criar o banco de dados (uma vez por ambiente)
+
+```bash
+pnpm --filter @caixa/api exec wrangler d1 create caixa-bazar-staging
+```
+
+Aparece um número comprido (`database_id`). Se o comando perguntar se pode alterar o arquivo de configuração, responda
+**não**. Abra [`apps/api/wrangler.jsonc`](apps/api/wrangler.jsonc) e cole o número no lugar de
+`PREENCHER-COM-O-ID-DO-BANCO-DE-STAGING`. Esse número não é segredo.
+
+### Passo 4. Publicar
+
+```bash
+pnpm deploy:staging
+```
+
+O comando mostra a conta que será usada, roda os testes, monta o aplicativo, cria as tabelas e as cinco faixas de preço
+oficiais (R$ 5, 10, 15, 20 e 30) e publica. No fim aparece o endereço, parecido com
+`https://<your-worker>.workers.dev`. Ele pode levar alguns minutos para funcionar na primeira vez.
+
+### Passo 5. Definir a senha do painel
+
+```bash
+pnpm admin:set-password --env staging
+```
+
+Digite a senha duas vezes (ela não aparece na tela). Use pelo menos 10 letras ou números; uma frase curta é boa. A senha
+não fica escrita em nenhum arquivo. **Esqueceu a senha?** Rode o mesmo comando de novo. Enquanto ninguém fizer este
+passo, o painel não deixa ninguém entrar.
+
+### Passo 6. Conferir
+
+```bash
+pnpm smoke https://<your-worker>.workers.dev
+```
+
+Troque pelo endereço que apareceu no passo 4. Tem que terminar com "Tudo certo". Se aparecer "o plano gratuito não teve
+processamento para a senha (1102)", repita; se continuar, veja "Problemas" abaixo.
+
+### Passo 7. Ligar os computadores do caixa
+
+1. No celular ou no computador da responsável, abra o endereço com `/admin` no fim e entre com a senha.
+2. Em _Configurações_, troque o PIN dos computadores (o de fábrica é 1234).
+3. Em _Computadores → Adicionar computador do caixa_ aparece um código de 6 números, que vale por pouco tempo.
+4. No computador do caixa, abra o endereço (sem `/admin`), digite o código e um nome ("Caixa 1"). Repita para cada um.
+5. Instale o aplicativo em cada computador (seção 7).
+
+### Passo 8. Publicar de verdade
+
+Testou no staging com os três computadores? Repita os passos 3 a 7 para o ambiente **production**:
+
+```bash
+pnpm --filter @caixa/api exec wrangler d1 create caixa-bazar
+```
+
+```bash
+pnpm deploy:production
+```
+
+```bash
+pnpm admin:set-password --env production
+```
+
+O `deploy:production` pede para digitar `PUBLICAR`. O banco começa sem nenhuma venda: o que foi testado no staging não
+vai junto.
+
+### Publicar uma versão nova depois
+
+Rode `pnpm deploy:staging`, teste, e depois `pnpm deploy:production` **com o caixa fechado**. Os computadores mostram
+"Nova versão disponível"; a troca só acontece quando alguém toca em "Atualizar agora", nunca no meio de uma venda.
+
+Deu errado? Este comando volta o programa para a versão anterior (o banco de dados não muda):
+
+```bash
+pnpm --filter @caixa/api exec wrangler rollback --env production
+```
+
+### Problemas
+
+- **"Ninguém entrou na conta":** repita o passo 2.
+- **"Falta o número do banco de dados":** repita o passo 3 e confira se o número foi colado no ambiente certo.
+- **Erro 1102 ao entrar no painel:** o plano gratuito dá pouco tempo de processamento por pedido, e conferir a senha usa
+  mais do que o resto do sistema. Isso ainda não foi medido na nuvem. Se acontecer com frequência, a saída simples é o
+  plano pago do Workers. As vendas não são afetadas.
+- **A Cloudflare fora do ar ou limite do dia atingido:** os caixas continuam vendendo e enviam depois.
 
 ## 7. Instalar no computador do caixa
 
-1. Com internet, abra o endereço do aplicativo no **Google Chrome** (ou Microsoft Edge).
+1. Com internet, abra o endereço do aplicativo no **Google Chrome** (ou Microsoft Edge) e ligue o computador ao bazar com
+   o código do painel (seção 6, passo 7).
 2. Espere a tela aparecer por completo. Nesse momento o aplicativo inteiro é guardado no computador.
 3. Na barra de endereço, clique no ícone **Instalar** (um monitor com uma seta) e confirme. Em alguns computadores a
    opção fica no menu ⋮ → "Transmitir, salvar e compartilhar" → "Instalar página como app".
@@ -134,7 +257,8 @@ Observações:
 
 Cuidados:
 
-- **Não use janela anônima** e não mande "limpar dados de navegação" desse computador: isso apaga as vendas.
+- **Não use janela anônima** e não mande "limpar dados de navegação" desse computador: isso apaga as vendas que ainda não
+  foram enviadas e desliga o computador do bazar.
 - Use sempre o mesmo navegador e o mesmo usuário do Windows; os dados ficam ligados a eles.
 - O caixa só funciona em uma aba por vez. Se abrir outra, ela avisa e não deixa vender.
 

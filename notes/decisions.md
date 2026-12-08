@@ -512,3 +512,21 @@ Versões: Hono 4.13.24, Wrangler 4.171.1 (workerd 1.20261203), `@cloudflare/vite
 - **A nuvem é o backup enquanto o computador fala com ela.** Configurações mostra "Os dados estão guardados na nuvem
   (última sincronização: …)", ou quantos registros faltam enviar. O lembrete de fazer cópia só aparece quando as
   duas coisas são verdade: mais de 7 dias sem nuvem e mais de 7 dias sem cópia.
+
+## Publicação (F2-M9)
+
+- **Um comando por ambiente** (`pnpm deploy:staging`, `pnpm deploy:production`), sempre na mesma ordem: confere a
+  configuração e a conta → testes → monta o aplicativo → muda o banco → publica. O banco vai antes do programa,
+  então toda migration precisa manter a versão anterior funcionando.
+- **Produção pede para digitar PUBLICAR** e se recusa a rodar sem uma pessoa no terminal. Sem publicação automática a
+  partir do Git: ninguém técnico acompanharia uma publicação quebrada.
+- **Endereço `workers.dev`.** A documentação recomenda domínio próprio para uso crítico; para o bazar o gratuito basta e o
+  caixa vende sem internet. Se a instituição tiver domínio, muda-se depois; os computadores precisam ser ligados de
+  novo, porque os dados do navegador pertencem ao endereço.
+- **`preview_urls: false`:** sem um endereço extra por versão antiga apontando para o mesmo banco.
+- **`ALLOW_TEST_RESET: "0"` escrito nos ambientes publicados.** Não seria preciso (a rota também exige
+  `ENVIRONMENT=local`), mas sem isso o Wrangler avisa que "falta" a variável e sugere copiá-la, um convite ao erro.
+- **`pnpm smoke <endereço>`** não cria nada e não precisa de senha. Tenta uma senha errada de propósito para saber se o
+  plano gratuito aguenta o cálculo (o risco do erro 1102). Manda um `User-Agent` próprio, porque o `workers.dev`
+  recusa o padrão de alguns programas (erro 1010).
+- **Seed de produção é a migration 0002** (as cinco faixas oficiais): entra junto com as tabelas e só uma vez.
