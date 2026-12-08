@@ -231,3 +231,21 @@
 - Achados ao olhar as telas e corrigidos: nome do operador cortado em 1024 px; "Caixa fechado" no cabeçalho
   com o dia aberto em outro computador; botões pequenos no cabeçalho; aviso do PIN padrão que não sumia
   sozinho; venda após o fechamento só aparecia marcada depois de chegar ao servidor.
+
+## F2-M5 — Fechar o dia (concluído)
+
+- Fechamento em 4 passos (`/fechar/:dia`): 1. os computadores enviaram tudo? (situação de cada um, atualizada
+  a cada 5 s; pendente só passa marcando "Fechar mesmo assim…") → 2. contagem cega do dinheiro → 3. total da
+  maquininha ("+ outra maquininha") e Pix conferido (opcional) → 4. conferência (esperado × informado com as
+  mesmas cores para dinheiro, cartão e Pix), totais do dia, tabela por computador, observações e "Fechar o dia".
+- "Contar o dinheiro de novo" volta ao passo 2 e o resumo registra quantas recontagens houve.
+- Resumo do dia refeito: conferência dos três meios, "Chegou depois do fechamento" (vendas e movimentos
+  tardios, destacados), abertura em mais de um computador, tabela por computador (vendas, peças, dinheiro,
+  débito, crédito, Pix, total, canceladas, sangrias, reforços) e linha "Todos". Imprime em uma folha A4.
+- "Movimentar gaveta" agora pede confirmação ("Retirar R$ 100,00 da gaveta?") antes de gravar.
+- Testes: `closingText.test.ts` (textos de situação e leitura dos campos), `fechamento.spec.ts` (passo a passo
+  com duas maquininhas, Pix, recontagem, PDF de uma página e CSV; nada conferido em cartão/Pix; computador
+  offline no fechamento → fechado de propósito → venda tardia aceita e destacada), e os e2e antigos adaptados.
+- Screenshots refeitos (56 por tamanho) e conferidos. Achados corrigidos: resumo impresso ocupava duas folhas
+  e cortava a tabela por computador; aviso "Pronto: este computador…" aparecia por cima de algumas capturas.
+- Verificação: typecheck, lint, 561 testes (292 domínio + 109 API + 160 app), build e 29 e2e passando.

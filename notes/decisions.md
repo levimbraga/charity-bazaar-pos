@@ -396,3 +396,29 @@ Versões: Hono 4.13.24, Wrangler 4.171.1 (workerd 1.20261203), `@cloudflare/vite
 - **Sem aviso em tempo real entre computadores:** cada um pergunta ao servidor a cada 10 s (e na hora, ao
   vender, ao voltar a internet e ao voltar para a aba). Mais simples e suficiente para três caixas; WebSocket ou
   Durable Object ficariam fora do plano gratuito simples.
+
+## Fechar o dia (F2-M5)
+
+- **Fechamento em quatro passos, um de cada vez.** Uma tela só com tudo (computadores, contagem, maquininha,
+  Pix, totais) assustava e deixava a pessoa ver número antes de contar. Em passos, cada tela tem uma pergunta e
+  um botão; "Voltar" nunca perde o que foi digitado.
+- **Cartão e Pix também às cegas.** Os passos 2 e 3 não mostram nenhum valor em reais: o esperado e a
+  diferença só aparecem no passo 4, depois de tudo digitado. Vale a mesma lógica da contagem do dinheiro.
+- **Campo em branco quer dizer "não conferi", nunca zero.** Maquininha ou Pix em branco aparecem como "Cartão:
+  não foi conferido" / "Pix: não foi conferido", sem diferença calculada. Só o dinheiro é obrigatório (exceto
+  em dia esquecido aberto).
+- **Abrir a tela de fechamento libera as vendas em espera.** A espera de 15 s do "Desfazer" não faz sentido
+  para quem já foi fechar; sem isso o próprio computador que fecha apareceria como "pendente".
+- **"Fechar mesmo assim" vale para a lista de pendentes daquele momento.** Se outro computador ficar pendente
+  depois de marcado, a caixa desmarca e a pessoa lê o aviso novo. No passo 4 a confirmação final repete quem
+  está pendente.
+- **Recontagem fica registrada.** "Contar o dinheiro de novo" apaga a contagem e volta ao passo 2; o resumo
+  diz quantas vezes isso aconteceu depois de a diferença aparecer (transparência para a coordenação, sem
+  impedir a correção de um erro honesto de contagem).
+- **Sangria e reforço pedem confirmação** com o valor e o motivo por extenso, porque depois de gravados não se
+  apagam (entram na conta do dinheiro esperado). "Corrigir" volta ao formulário com tudo preenchido.
+- **Tardios no resumo:** aviso no topo ("Chegaram depois do fechamento: 1 venda (R$ 15,00)") e uma tabela com
+  cada venda ou movimento tardio. Eles já entram nos totais e na diferença; nada é descartado.
+- **Resumo impresso em uma folha:** na impressão as três conferências ficam lado a lado e a tabela por
+  computador usa letra menor. Com muitos tardios pode passar para a segunda folha; não se corta nada.
+- **Linha "Dia aberto por … às …" no cabeçalho** só a partir de 1280 px; em 1024 px fica "Aberto às 08:02".
