@@ -28,7 +28,7 @@ async function expectFitsThePhone(page: Page, screen: string): Promise<void> {
   expect(overflow, `${screen} scrolls sideways`).toBeLessThanOrEqual(0);
 }
 
-test('the person in charge follows the bazaar from her phone', async ({ page, browser }) => {
+test('the coordinator follows the bazaar from a phone', async ({ page, browser }) => {
   const problems: Problem[] = [];
   const check = async (screen: string) => {
     problems.push(...(await sweep(page, screen, MIN_TOUCH_TARGET_PX)));
