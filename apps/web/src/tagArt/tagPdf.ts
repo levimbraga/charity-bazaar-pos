@@ -429,3 +429,86 @@ export async function buildProofPdf(
   drawInstructions(newPage(), arts, options.generatedAt);
   return doc.save();
 }
+
+// ---- Sheet to cut (A4) ---------------------------------------------------------------
+
+/** Where the tag number `index` of the sheet to cut starts, in mm from the top left corner. */
+export function cutSpot(
+  index: number,
+  { widthMm, heightMm }: Pick<TagArt, 'widthMm' | 'heightMm'>,
+  columns: number,
+): { left: number; top: number } {
+  return {
+    left: (A4.height - columns * widthMm) / 2 + (index % columns) * widthMm,
+    top: CUT_TOP + Math.floor(index / columns) * heightMm,
+  };
+}
+const CUT_TOP = 22;
+/** Below the tags: the ruler. */
+const CUT_BOTTOM = 14;
+
+/**
+ * Every price side by side, repeated in rows on one A4 lying down, in real size: to print
+ * on paper, cut and try with the scanner before the print shop delivers. One cut serves
+ * two tags. The ruler tells whether the printer kept the size.
+ */
+export async function buildCutSheetPdf(
+  arts: readonly TierArt[],
+  options: FileOptions,
+): Promise<Uint8Array> {
+  const first = arts[0];
+  if (!first) throw new RangeError('No price chosen');
+  const { widthMm, heightMm } = first.art;
+  const rows = Math.floor((A4.width - CUT_TOP - CUT_BOTTOM) / heightMm);
+  if (rows < 1 || arts.length * widthMm > A4.height - 2 * 8) {
+    throw new RangeError('The tags do not fit on one sheet');
+  }
+  const { doc, tagFont } = await newDocument(
+    'Bazar Casa Transitória — tags para recortar e testar',
+    options,
+  );
+  const page = doc.addPage([pt(A4.height), pt(A4.width)]);
+  const writer: Writer = {
+    page,
+    regular: await doc.embedFont(StandardFonts.Helvetica),
+    bold: await doc.embedFont(StandardFonts.HelveticaBold),
+  };
+  const { left } = cutSpot(0, first.art, arts.length);
+  write(writer, 'Tags para recortar e testar a leitura', { x: left, y: 11, size: 15, bold: true });
+  write(
+    writer,
+    'Imprima em escala 100% (sem “ajustar à página”). Recorte nas linhas e leia cada tag com o leitor, na tela Vender.',
+    { x: left, y: 17, size: 10, grey: true },
+  );
+  const y = (mm: number) => page.getHeight() - pt(mm);
+  const line = (x1: number, y1: number, x2: number, y2: number, dash?: number[]) =>
+    page.drawLine({
+      start: { x: pt(x1), y: y(y1) },
+      end: { x: pt(x2), y: y(y2) },
+      thickness: 0.4,
+      color: GREY,
+      ...(dash ? { dashArray: dash } : {}),
+    });
+  for (let index = 0; index < rows * arts.length; index += 1) {
+    const spot = cutSpot(index, first.art, arts.length);
+    drawTag(page, arts[index % arts.length]!.art, tagFont, spot.left, spot.top);
+  }
+  const right = left + arts.length * widthMm;
+  const bottom = CUT_TOP + rows * heightMm;
+  for (let column = 0; column <= arts.length; column += 1) {
+    const x = left + column * widthMm;
+    line(x, CUT_TOP, x, bottom, [3, 2]);
+  }
+  for (let row = 0; row <= rows; row += 1) {
+    line(left, CUT_TOP + row * heightMm, right, CUT_TOP + row * heightMm, [3, 2]);
+  }
+  const ruler = bottom + 8;
+  line(left, ruler, left + 100, ruler);
+  for (let mm = 0; mm <= 100; mm += 10) line(left + mm, ruler - 2, left + mm, ruler);
+  write(writer, 'Esta linha tem que medir 10 cm na régua. Se medir menos, a impressão encolheu.', {
+    x: left + 104,
+    y: ruler,
+    size: 10,
+  });
+  return doc.save();
+}

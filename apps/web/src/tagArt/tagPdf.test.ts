@@ -13,7 +13,15 @@ import { PDFDocument } from 'pdf-lib';
 import { describe, expect, it } from 'vitest';
 import { drawPage, pageSizesMm, readCode128 } from '../test/readBarcodes';
 import { buildTag, settingsProblems, type TagSettings } from './buildTag';
-import { buildArtPdf, buildProofPdf, proofGrid, proofSpot, type TierArt } from './tagPdf';
+import {
+  buildArtPdf,
+  buildCutSheetPdf,
+  buildProofPdf,
+  cutSpot,
+  proofGrid,
+  proofSpot,
+  type TierArt,
+} from './tagPdf';
 
 const font = new Uint8Array(
   readFileSync(new URL('../assets/fonts/BebasNeue-Regular.ttf', import.meta.url)),
@@ -141,5 +149,33 @@ describe('the proof and the instructions', () => {
     }));
     const pdf = await buildProofPdf(arts(many), { font, generatedAt });
     expect(pageSizesMm(pdf)).toHaveLength(4);
+  });
+});
+
+describe('the sheet to cut', () => {
+  it('has every price in each row, in real size, and every code reads back', async () => {
+    const five = arts(TIERS.slice(0, 5));
+    const pdf = await buildCutSheetPdf(five, { font, generatedAt });
+    const [sheet, ...others] = pageSizesMm(pdf);
+    expect(others).toHaveLength(0);
+    expect(sheet!.width).toBeCloseTo(297, 0);
+    expect(sheet!.height).toBeCloseTo(210, 0);
+    // The last row ends on the sheet, with room for the ruler.
+    const last = cutSpot(9, five[0]!.art, 5);
+    expect(last.left + 49.8).toBeLessThan(297 - 8);
+    expect(last.top + 84.9).toBeLessThan(210 - 10);
+    // A home printer (300 dpi) and an old one (203 dpi).
+    for (const dpi of [300, 203]) {
+      const picture = drawPage(pdf, 0, dpi);
+      const read = Array.from({ length: 10 }, (_, index) => {
+        const { left, top } = cutSpot(index, five[0]!.art, 5);
+        return readCode128(picture, { x: left + 6.75, y: top + 43, width: 36.3, height: 10 });
+      });
+      expect(read).toEqual([...five, ...five].map(({ tier }) => tier.code));
+    }
+  });
+
+  it('refuses tags that do not fit instead of cutting them', async () => {
+    await expect(buildCutSheetPdf(arts(), { font, generatedAt })).rejects.toThrow('do not fit');
   });
 });

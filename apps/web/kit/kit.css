@@ -1,0 +1,117 @@
+/* Sheets to print: black on white, readable from a counter, boxes big enough for a pen. */
+@page {
+  size: A4;
+  margin: 12mm 13mm;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  color: #111827;
+  font:
+    10.5pt/1.35 system-ui,
+    'Noto Sans',
+    Arial,
+    sans-serif;
+}
+h1 {
+  margin: 0;
+  font-size: 20pt;
+  line-height: 1.15;
+}
+h2 {
+  display: flex;
+  align-items: center;
+  gap: 2.5mm;
+  margin: 0 0 1.5mm;
+  font-size: 12.5pt;
+}
+p {
+  margin: 0;
+}
+.number {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 7mm;
+  height: 7mm;
+  border-radius: 50%;
+  background: #1e3a8a;
+  color: #fff;
+  font-size: 11pt;
+  font-weight: 700;
+  print-color-adjust: exact;
+}
+.address {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.muted {
+  color: #374151;
+}
+ul.checks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+ul.checks li {
+  position: relative;
+  padding: 0.7mm 0 0.7mm 7mm;
+}
+ul.checks li::before,
+.box {
+  border: 0.4mm solid #111827;
+  border-radius: 0.6mm;
+}
+ul.checks li::before {
+  content: '';
+  position: absolute;
+  top: 1.2mm;
+  left: 0;
+  width: 4.2mm;
+  height: 4.2mm;
+}
+.box {
+  display: inline-block;
+  width: 4.2mm;
+  height: 4.2mm;
+  vertical-align: -0.8mm;
+}
+.fill {
+  display: inline-block;
+  border-bottom: 0.3mm solid #111827;
+}
+.notes {
+  margin-top: 1.5mm;
+  color: #374151;
+  font-size: 9pt;
+}
+.notes::after {
+  content: '';
+  display: block;
+  height: 6mm;
+  border-bottom: 0.25mm dotted #6b7280;
+}
+table {
+  /* The outer line of the last column is half outside of the table. */
+  width: calc(100% - 0.5mm);
+  border-collapse: collapse;
+}
+th,
+td {
+  border: 0.25mm solid #6b7280;
+  padding: 1mm 1.8mm;
+  text-align: left;
+  font-size: 9.5pt;
+}
+th {
+  background: #eef2ff;
+  print-color-adjust: exact;
+}
+td.mark {
+  text-align: center;
+}
+section {
+  break-inside: avoid;
+}

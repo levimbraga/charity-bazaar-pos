@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <title>Ensaio do Caixa do Bazar — lista para marcar</title>
+    <style>
+      /*KIT_CSS*/
+      header {
+        border-bottom: 0.6mm solid #1e3a8a;
+        padding-bottom: 2.5mm;
+      }
+      .who {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 2.5mm 5mm;
+        margin-top: 3mm;
+      }
+      main section {
+        margin-top: 4mm;
+      }
+      .second {
+        break-before: page;
+      }
+      .second section:first-child {
+        margin-top: 0;
+      }
+      table.problems td {
+        height: 11.5mm;
+      }
+      table.equipment td {
+        height: 8mm;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Ensaio do caixa — lista para marcar</h1>
+      <p class="muted">
+        Marque cada caixinha quando der certo. Não deu certo? Deixe em branco, anote embaixo e siga
+        em frente. As vendas do ensaio não valem: este é o endereço de teste.
+      </p>
+      <p class="address">{{STAGING}}</p>
+      <div class="who">
+        <span>Data: <span class="fill" style="width: 30mm"></span></span>
+        <span>Quem conduziu: <span class="fill" style="width: 85mm"></span></span>
+        <span>Caixa 1: <span class="fill" style="width: 42mm"></span></span>
+        <span>Caixa 2: <span class="fill" style="width: 42mm"></span></span>
+        <span>Caixa 3: <span class="fill" style="width: 42mm"></span></span>
+      </div>
+    </header>
+
+    <main>
+      <section>
+        <h2><span class="number">0</span>Antes de começar</h2>
+        <ul class="checks">
+          <li>
+            Os três computadores estão ligados ao bazar (folha “Como ligar este computador ao
+            bazar”).
+          </li>
+          <li>O painel está aberto no celular da responsável, na tela <strong>Hoje</strong>.</li>
+          <li>Cada computador tem o guia do operador do lado, o leitor e uma tag de cada valor.</li>
+          <li>A linha de teste da folha de tags mede 10 cm na régua.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2><span class="number">1</span>Abrir o caixa, ler as tags e fazer as primeiras vendas</h2>
+        <ul class="checks">
+          <li>
+            Um computador tocou em <strong>Abrir caixa</strong>, com R$
+            <span class="fill" style="width: 22mm"></span> de troco na gaveta.
+          </li>
+          <li>
+            Os outros dois tocaram em <strong>Entrar no caixa</strong>, e o sistema só pediu o nome.
+          </li>
+        </ul>
+        <table style="margin-top: 1.5mm">
+          <tr>
+            <th></th>
+            <th colspan="5">O leitor leu a tag de…</th>
+            <th colspan="3">Fez uma venda em…</th>
+          </tr>
+          <tr>
+            <th>Computador</th>
+            <th>R$ 5</th>
+            <th>R$ 10</th>
+            <th>R$ 15</th>
+            <th>R$ 20</th>
+            <th>R$ 30</th>
+            <th>dinheiro, com troco certo</th>
+            <th>cartão</th>
+            <th>Pix</th>
+          </tr>
+          {{COMPUTER_ROWS}}
+        </table>
+        <p class="notes">Problemas:</p>
+      </section>
+
+      <section>
+        <h2><span class="number">2</span>Os três vendendo ao mesmo tempo</h2>
+        <ul class="checks">
+          <li>Os três computadores venderam juntos, sem travar.</li>
+          <li>
+            Meio minuto depois, os totais são iguais. Tela <strong>Vendas</strong>: R$
+            <span class="fill" style="width: 22mm"></span> &nbsp; Painel: R$
+            <span class="fill" style="width: 22mm"></span>
+          </li>
+        </ul>
+        <p class="notes">Problemas:</p>
+      </section>
+
+      <section>
+        <h2><span class="number">3</span>Um computador sem internet</h2>
+        <ul class="checks">
+          <li>
+            Desligaram a internet do Caixa <span class="fill" style="width: 10mm"></span> e ele fez
+            2 vendas assim mesmo.
+          </li>
+          <li>
+            Ligaram a internet de novo, e as duas vendas apareceram no painel,
+            <strong>uma vez só</strong>.
+          </li>
+        </ul>
+        <p class="notes">Problemas:</p>
+      </section>
+
+      <section>
+        <h2><span class="number">4</span>Fechar a janela com vendas por enviar</h2>
+        <ul class="checks">
+          <li>
+            Logo depois de uma venda, tentaram fechar a janela. O navegador
+            <strong>perguntou antes</strong>, e eles cancelaram.
+          </li>
+        </ul>
+        <p class="notes">Problemas:</p>
+      </section>
+
+      <div class="second">
+        <section>
+          <h2><span class="number">5</span>Cancelar, trocar de pessoa e mexer na gaveta</h2>
+          <ul class="checks">
+            <li>
+              Cancelaram uma venda em <strong>Vendas</strong>, e a tela disse quanto devolver.
+            </li>
+            <li>Trocaram o operador em <strong>Trocar</strong>, no alto da tela.</li>
+            <li>
+              Anotaram uma retirada em <strong>Movimentar gaveta</strong>: R$
+              <span class="fill" style="width: 24mm"></span>
+            </li>
+          </ul>
+          <p class="notes">Problemas:</p>
+        </section>
+
+        <section>
+          <h2><span class="number">6</span>Fechar o dia com um computador sem internet</h2>
+          <ul class="checks">
+            <li>
+              Desligaram a internet do Caixa <span class="fill" style="width: 10mm"></span> e
+              fizeram uma venda nele.
+            </li>
+            <li>
+              Em outro computador, tocaram em <strong>Fechar o dia</strong>, marcaram
+              <strong>Fechar mesmo assim</strong> e foram até o fim.
+            </li>
+            <li>
+              A conta da gaveta:
+              <span class="box"></span> confere &nbsp; <span class="box"></span> sobrou &nbsp;
+              <span class="box"></span> faltou &nbsp; R$
+              <span class="fill" style="width: 24mm"></span>
+            </li>
+            <li>
+              Ligaram a internet de novo, e a venda dele entrou no dia como
+              <strong>“após o fechamento”</strong>.
+            </li>
+          </ul>
+          <p class="notes">Problemas:</p>
+        </section>
+
+        <section>
+          <h2><span class="number">7</span>O mês, no painel</h2>
+          <ul class="checks">
+            <li>Abriram <strong>Mês</strong> e o dia do ensaio está lá, com o total certo.</li>
+            <li>Baixaram a planilha (<strong>Baixar Excel</strong>) e ela abriu.</li>
+          </ul>
+          <p class="notes">Problemas:</p>
+        </section>
+
+        <section>
+          <h2>Problemas que apareceram</h2>
+          <p class="muted" style="margin-bottom: 1.5mm">
+            Se der, tire uma foto da tela antes de mexer.
+          </p>
+          <table class="problems">
+            <tr>
+              <th style="width: 15mm">Hora</th>
+              <th style="width: 16mm">Caixa</th>
+              <th style="width: 68mm">O que a pessoa estava fazendo</th>
+              <th>O que a tela mostrou</th>
+            </tr>
+            {{PROBLEM_ROWS}}
+          </table>
+        </section>
+
+        <section>
+          <h2>O equipamento de cada caixa</h2>
+          <table class="equipment">
+            <tr>
+              <th style="width: 16mm">Caixa</th>
+              <th>Computador e Windows</th>
+              <th>Leitor (modelo, embaixo dele)</th>
+              <th>Internet (Wi-Fi ou cabo)</th>
+            </tr>
+            <tr>
+              <td>1</td>
+              <td></td>
+              <td></td>
+              <td></td>
+            </tr>
+            <tr>
+              <td>2</td>
+              <td></td>
+              <td></td>
+              <td></td>
+            </tr>
+            <tr>
+              <td>3</td>
+              <td></td>
+              <td></td>
+              <td></td>
+            </tr>
+          </table>
+        </section>
+
+        <section>
+          <p>
+            <strong>Resultado:</strong> &nbsp; <span class="box"></span> Pode usar no bazar
+            &nbsp;&nbsp; <span class="box"></span> Precisa corrigir antes &nbsp;&nbsp; Assinatura:
+            <span class="fill" style="width: 52mm"></span>
+          </p>
+        </section>
+      </div>
+    </main>
+  </body>
+</html>

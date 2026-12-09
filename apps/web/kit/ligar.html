@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <title>Como ligar este computador ao bazar</title>
+    <style>
+      /*KIT_CSS*/
+      body {
+        font-size: 11pt;
+      }
+      header {
+        border-bottom: 0.6mm solid #1e3a8a;
+        padding-bottom: 2.5mm;
+      }
+      .step {
+        display: grid;
+        grid-template-columns: 1fr 44mm;
+        gap: 5mm;
+        margin-top: 4mm;
+      }
+      .step ol {
+        margin: 0;
+        padding-left: 6mm;
+      }
+      .step li {
+        margin: 0.8mm 0;
+      }
+      .step figure {
+        margin: 0;
+        text-align: center;
+        font-size: 8.5pt;
+      }
+      .step figure img,
+      .step figure svg {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+      .picture {
+        border: 0.25mm solid #6b7280;
+        border-radius: 1mm;
+      }
+      .columns {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 4mm;
+        margin-top: 4mm;
+      }
+      .columns > section {
+        border: 0.4mm solid #6b7280;
+        border-radius: 1.5mm;
+        padding: 2.5mm 3mm;
+      }
+      .columns h2 {
+        font-size: 11.5pt;
+      }
+      .columns ul {
+        margin: 0;
+        padding-left: 4.5mm;
+        font-size: 10pt;
+      }
+      .columns li {
+        margin: 0.8mm 0;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Como ligar este computador ao bazar</h1>
+      <p>
+        Para a responsável. Faça uma vez em cada computador do caixa, com internet. Leva uns 5
+        minutos. Você vai precisar do <strong>seu celular</strong> e da
+        <strong>senha do painel</strong> (não escreva a senha nesta folha).
+      </p>
+    </header>
+
+    <section class="step">
+      <div>
+        <h2><span class="number">1</span>No seu celular: crie o código</h2>
+        <ol>
+          <li>
+            Aponte a câmera para o quadradinho ao lado, ou digite o endereço:<br /><span
+              class="address"
+              >{{STAGING}}/admin</span
+            >
+          </li>
+          <li>Entre com a senha do painel.</li>
+          <li>Toque em <strong>Mais</strong> e em <strong>Computadores do caixa</strong>.</li>
+          <li>
+            Toque em <strong>Adicionar computador do caixa</strong>. Aparece um
+            <strong>código de 6 números</strong>. Ele vale por 10 minutos e serve para um computador
+            só.
+          </li>
+        </ol>
+      </div>
+      <figure>
+        {{QR}}
+        <figcaption>Painel da responsável (ensaio)</figcaption>
+      </figure>
+    </section>
+
+    <section class="step">
+      <div>
+        <h2><span class="number">2</span>No computador: digite o código</h2>
+        <ol>
+          <li>
+            Abra o <strong>Google Chrome</strong> (nunca a janela anônima) e digite o endereço:<br /><span
+              class="address"
+              >{{STAGING}}</span
+            >
+          </li>
+          <li>Digite o <strong>código de 6 números</strong> que está no seu celular.</li>
+          <li>
+            Dê um nome ao computador: <strong>Caixa 1</strong>, <strong>Caixa 2</strong> ou
+            <strong>Caixa 3</strong>.
+          </li>
+          <li>
+            Clique em <strong>Ligar este computador</strong>. No alto da tela aparece o nome dele e
+            <strong>✓ Sincronizado</strong>.
+          </li>
+        </ol>
+      </div>
+      <figure>
+        <img class="picture" src="{{IMG_PAIR}}" alt="" />
+        <figcaption>A tela do computador</figcaption>
+      </figure>
+    </section>
+
+    <section style="margin-top: 4mm">
+      <h2><span class="number">3</span>No computador: deixe o atalho na área de trabalho</h2>
+      <ol style="margin: 0; padding-left: 6mm">
+        <li>
+          Na barra do endereço, clique no ícone <strong>Instalar</strong> (um monitor com uma seta)
+          e confirme. Não achou? Menu <strong>⋮</strong> → “Transmitir, salvar e compartilhar” →
+          “Instalar página como app”.
+        </li>
+        <li>Daqui para a frente, abra sempre pelo atalho <strong>Caixa do Bazar</strong>.</li>
+      </ol>
+    </section>
+
+    <section style="margin-top: 4mm">
+      <h2><span class="number">4</span>Confira</h2>
+      <ul class="checks">
+        <li>No seu celular, o computador aparece na lista como <strong>em dia</strong>.</li>
+        <li>
+          No computador, em <strong>?</strong> → <strong>Sobre o sistema</strong>, “Armazenamento
+          protegido” diz <strong>Sim</strong>.
+        </li>
+        <li>Com a internet desligada, o atalho abre normalmente. (Ligue a internet de novo.)</li>
+        <li>
+          Depois do último computador: no painel, em <strong>Mais → Configurações</strong>, troque o
+          PIN dos computadores (o de fábrica é 1234).
+        </li>
+      </ul>
+      <table style="margin-top: 2mm">
+        <tr>
+          <th>Ligado em (data)</th>
+          <th>Caixa 1 <span class="box"></span></th>
+          <th>Caixa 2 <span class="box"></span></th>
+          <th>Caixa 3 <span class="box"></span></th>
+        </tr>
+        <tr style="height: 8mm">
+          <td>____ / ____ / ______</td>
+          <td></td>
+          <td></td>
+          <td></td>
+        </tr>
+      </table>
+    </section>
+
+    <div class="columns">
+      <section>
+        <h2>Se não der certo</h2>
+        <ul>
+          <li>
+            <strong>“Código errado ou vencido”:</strong> crie outro código no celular (passo 1) e
+            digite de novo.
+          </li>
+          <li><strong>“Sem internet”:</strong> confira o Wi-Fi ou o cabo do computador.</li>
+          <li>
+            <strong>“Muitas tentativas”:</strong> espere alguns minutos e crie um código novo.
+          </li>
+        </ul>
+      </section>
+      <section>
+        <h2>Cuidados</h2>
+        <ul>
+          <li>
+            <strong>Nunca limpe os dados do navegador:</strong> as vendas que não foram enviadas se
+            perdem.
+          </li>
+          <li>
+            Computador perdido ou roubado? No painel, em Computadores, toque em
+            <strong>Retirar do bazar</strong>, na hora.
+          </li>
+        </ul>
+      </section>
+    </div>
+    <p style="margin-top: 3mm">
+      <strong>Este é o endereço do ensaio.</strong> Para o bazar de verdade, o endereço será outro,
+      e cada computador precisa ser ligado de novo: <span class="fill" style="width: 88mm"></span>
+    </p>
+  </body>
+</html>
