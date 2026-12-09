@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { resetDatabase } from '../src/routes/testing';
 import { adminSuite } from '../test/suite-admin';
+import { cutSuite } from '../test/suite-cut';
 import { syncSuite } from '../test/suite-sync';
 import { createSqliteD1 } from './sqliteD1';
 
@@ -11,6 +12,7 @@ const db = createSqliteD1();
 describe('Node + node:sqlite', () => {
   syncSuite(() => db);
   adminSuite(() => db);
+  cutSuite(() => db);
 
   it('a batch is a transaction: a failing statement undoes the others', async () => {
     await resetDatabase(db);

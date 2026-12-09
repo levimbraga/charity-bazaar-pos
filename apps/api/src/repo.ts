@@ -165,6 +165,19 @@ export function participantsStatement(db: D1Like, day: Pick<DayRow, 'received_at
     .bind(day.received_at);
 }
 
+/** Same as participantsStatement, by the day's id: goes in the same trip that reads the day. */
+export function participantsOfDayStatement(db: D1Like, dayId: string): D1Statement {
+  return db
+    .prepare(
+      `SELECT ${TERMINAL_COLUMNS} FROM terminals
+       WHERE active = 1
+          OR (pending_count > 0
+              AND last_seen_at >= (SELECT received_at FROM cash_days WHERE id = ?1))
+       ORDER BY length(short_code), short_code`,
+    )
+    .bind(dayId);
+}
+
 export function statusesFrom(
   result: D1Result | undefined,
   day: Pick<DayRow, 'received_at'>,

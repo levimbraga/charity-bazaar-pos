@@ -57,6 +57,8 @@ export interface DayRow {
   recounts: number;
   forced_close: number;
   closing_summary: string | null;
+  /** The request that closed the day (null for days closed before it was recorded). */
+  closing_request_id?: string | null;
   server_seq: number;
 }
 

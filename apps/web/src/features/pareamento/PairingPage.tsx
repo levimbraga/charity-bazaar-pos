@@ -41,6 +41,7 @@ export default function PairingPage() {
   const [nameError, setNameError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [retrying, setRetrying] = useState(false);
 
   if (register === undefined) return null;
   const current = register.identity?.terminal ?? null;
@@ -57,7 +58,7 @@ export default function PairingPage() {
     if (!codeOk || !nameOk) return;
     setBusy(true);
     try {
-      const identity = await pairTerminal(code, nameValue);
+      const identity = await pairTerminal(code, nameValue, { onRetry: () => setRetrying(true) });
       toast.show({
         kind: 'success',
         message: `Pronto: este computador é o ${identity.terminal.name} (vendas com a letra ${identity.terminal.shortCode}).`,
@@ -72,6 +73,7 @@ export default function PairingPage() {
       setCode('');
     } finally {
       setBusy(false);
+      setRetrying(false);
     }
   }
 
@@ -148,8 +150,13 @@ export default function PairingPage() {
             {formError}
           </p>
         )}
+        {retrying && (
+          <p role="status" className="text-lg font-semibold text-amber-950">
+            Tentando de novo…
+          </p>
+        )}
         <Button type="submit" variant="primary" size="xl" className="w-full" disabled={busy}>
-          {busy ? 'Ligando…' : 'Ligar este computador'}
+          {retrying ? 'Tentando de novo…' : busy ? 'Ligando…' : 'Ligar este computador'}
         </Button>
       </form>
       {!current && (

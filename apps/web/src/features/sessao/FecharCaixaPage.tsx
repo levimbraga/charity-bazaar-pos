@@ -182,6 +182,7 @@ function CloseWizard({ day, defaultName }: { day: ServerCashDay; defaultName: st
   const [formError, setFormError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [retrying, setRetrying] = useState(false);
   const closed = useRef(false);
 
   const forgotten = day.id < cashDayIdFor(nowIso());
@@ -301,14 +302,18 @@ function CloseWizard({ day, defaultName }: { day: ServerCashDay; defaultName: st
     if (busy || preview.state !== 'ready') return;
     setBusy(true);
     try {
-      await closeDay(day.id, {
-        ...counts(),
-        closingNotes: notes,
-        closedBy: closedBy.trim(),
-        recounts,
-        force: behind.length > 0,
-        seen: seenTotals(preview.summary),
-      });
+      await closeDay(
+        day.id,
+        {
+          ...counts(),
+          closingNotes: notes,
+          closedBy: closedBy.trim(),
+          recounts,
+          force: behind.length > 0,
+          seen: seenTotals(preview.summary),
+        },
+        { onRetry: () => setRetrying(true) },
+      );
       closed.current = true;
       void syncEngine.request();
       await navigate(`/resumo/${day.id}`);
@@ -316,6 +321,7 @@ function CloseWizard({ day, defaultName }: { day: ServerCashDay; defaultName: st
       console.error('Could not close the cash day', error);
       setConfirming(false);
       setBusy(false);
+      setRetrying(false);
       if (error instanceof ApiError && error.code === 'already_closed') {
         closed.current = true;
         await navigate(`/resumo/${day.id}`);
@@ -703,7 +709,13 @@ function CloseWizard({ day, defaultName }: { day: ServerCashDay; defaultName: st
         <ConfirmDialog
           title={behind.length > 0 ? 'Fechar mesmo com computador pendente?' : 'Fechar o dia?'}
           confirmLabel={
-            busy ? 'Fechando…' : behind.length > 0 ? 'Fechar assim mesmo' : 'Fechar o dia'
+            retrying
+              ? 'Tentando de novo…'
+              : busy
+                ? 'Fechando…'
+                : behind.length > 0
+                  ? 'Fechar assim mesmo'
+                  : 'Fechar o dia'
           }
           danger={behind.length > 0}
           busy={busy}

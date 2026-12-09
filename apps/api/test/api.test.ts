@@ -7,6 +7,7 @@ import { PBKDF2_ITERATIONS, hashPassword, verifyPassword } from '../src/crypto';
 import worker from '../src/index';
 import { resetDatabase } from '../src/routes/testing';
 import { adminSuite } from './suite-admin';
+import { cutSuite } from './suite-cut';
 import { syncSuite } from './suite-sync';
 
 interface TestEnv {
@@ -45,6 +46,7 @@ describe('Workers runtime + D1', () => {
 
   syncSuite(() => db);
   adminSuite(() => db);
+  cutSuite(() => db);
 
   it('hashes a password with the full number of PBKDF2 iterations inside the runtime', async () => {
     const hash = await hashPassword('uma senha comprida');

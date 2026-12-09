@@ -147,9 +147,19 @@ export const PushEnvelopeSchema = v.object({
   clientTime: IsoSchema,
 });
 
+/** 256 random bits, URL-safe (43 characters): the shape of a terminal token. */
+export const TERMINAL_TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
+
 export const PairRequestSchema = v.object({
   code: v.pipe(v.string(), v.regex(PAIRING_CODE_PATTERN)),
   name: text(TERMINAL_NAME_MIN, TERMINAL_NAME_MAX),
+  /**
+   * The token this terminal will use, made by the terminal itself. Sending the
+   * same code and token again answers with the same terminal instead of
+   * "invalid code", so a pairing cut in the middle or repeated is safe.
+   * Without it the server makes the token (older terminals).
+   */
+  token: v.optional(v.pipe(v.string(), v.regex(TERMINAL_TOKEN_PATTERN))),
 });
 
 export const AdminLoginSchema = v.object({
@@ -196,6 +206,11 @@ export const ClosingSchema = v.object({
   recounts: int(0, 99),
   /** Close even though some terminal still has operations to send. */
   force: v.boolean(),
+  /**
+   * Made by the caller once per "Fechar o dia" and kept across its retries: the
+   * same request again answers with the closing it already made.
+   */
+  requestId: v.optional(IdSchema),
   /**
    * The totals the person was looking at when they confirmed. If something
    * arrived meanwhile the server refuses (`totals_changed`), because a closed

@@ -93,8 +93,8 @@ export interface PairResponse {
 }
 
 export const api = {
-  pair: (code: string, name: string) =>
-    apiRequest<PairResponse>('POST', '/api/pair', { body: { code, name } }),
+  pair: (code: string, name: string, token: string) =>
+    apiRequest<PairResponse>('POST', '/api/pair', { body: { code, name, token } }),
   push: (token: string, request: PushRequest) =>
     apiRequest<PushResponse>('POST', '/api/sync/push', { token, body: request }),
   pull: (token: string, since: number, pending: number) =>

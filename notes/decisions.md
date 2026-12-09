@@ -810,3 +810,38 @@ F2-M11, de 3 a 6). Os dois terminaram normalmente. Não foi mudado nada: anotado
 - **Prova das tags:** a mesma de Etiquetas, todas as faixas na mesma folha, tamanho real.
 - **Tags para recortar:** A4 deitada, 2 de cada valor, com linhas de corte e uma régua de 10 cm para conferir a escala.
 - Os códigos de barras de todos os PDFs são lidos de volta (`@zxing/library`) a cada geração.
+
+## Fechar o dia e parear à prova de corte e de repetição (F2-M13, 09/12/2026)
+
+**O problema.** No staging, parear chegou a 14 ms e fechar o dia a 11 ms (limite de 10). Se a Cloudflare corta o pedido
+(erro 1102) ou a resposta se perde, o caixa precisa terminar num de dois estados: feito certo, ou como antes.
+
+- **Fechar o dia já gravava numa transação só** (o dia, o resumo e o registro no histórico, no mesmo `batch`). O que faltava era
+  a repetição: depois de um corte com o dia já fechado, tentar de novo dava `already_closed`. Agora cada "Fechar o dia" leva um
+  `requestId` (criado no navegador, o mesmo em todas as tentativas daquele clique), gravado em `cash_days.closing_request_id`
+  (migration `0003`). O mesmo pedido de novo responde 200 com o fechamento que já foi feito; outro pedido continua recebendo
+  `already_closed`.
+- **Parear gravava em duas idas ao banco:** primeiro gastava o código, depois criava o computador. Um corte entre as duas
+  deixava o código gasto e nenhum computador. Agora tudo vai num `batch` só (gastar o código, criar o computador, subir a
+  versão da configuração, o histórico e devolver a tentativa), e cada comando depois do primeiro só age se o primeiro pegou o
+  código (`EXISTS ... used_by_terminal_id`).
+- **O token do computador é criado pelo próprio computador** (256 bits, `crypto.getRandomValues`) e vai junto com o código. O
+  servidor guarda só o resumo, como antes. O mesmo código com o mesmo token de novo devolve o mesmo computador; com outro token,
+  `invalid_code`. Sem token (versão antiga do aplicativo), o servidor cria um, como antes, sem a garantia da repetição.
+- **Letra repetida por dois pareamentos ao mesmo tempo:** a regra `UNIQUE` desfaz o `batch` inteiro, o código continua sem uso
+  e a nova tentativa escolhe outra letra.
+- **A tela tenta de novo sozinha** quando o servidor responde 5xx: até 3 vezes, esperando 1, 2 e 4 s, com "Tentando de novo…"
+  no botão. Recusa (4xx) e falta de internet aparecem na hora, como antes. Vale para parear, fechar no caixa e fechar pelo
+  painel (`sync/retry.ts`).
+
+**Menos idas ao banco.** O fechamento lia o dia, depois os computadores e as aberturas, depois os totais: três idas antes de
+gravar. Agora é uma só (`loadDay` com `along`), e os computadores do dia vêm por subconsulta (`participantsOfDayStatement`). A
+prévia também ficou com uma ida. Parear passou de quatro idas para duas (a tentativa e a leitura juntas, depois a gravação).
+O resumo guardado não serve aqui: o dia ainda está aberto, e o total que a pessoa viu na prévia vem do navegador. Por isso
+ele só é conferido (`seen`), não usado.
+
+**Testes** (`apps/api/test/suite-cut.ts`, nos dois ambientes, Workers + D1 e Node + SQLite): um banco que para na n-ésima ida
+(antes de ela chegar ao banco, ou depois de rodar e com a resposta perdida), para cada ida do pedido. Em todos os pontos o dia
+fica aberto como antes ou fechado inteiro (com resumo e um registro só), e duas repetições respondem 200 com os mesmos totais,
+sem segundo registro. O mesmo para parear (código sem uso ou computador inteiro; o token funciona depois). No aplicativo,
+`apps/web/src/sync/retry.test.ts`: a regra das tentativas e o servidor de verdade com a resposta cortada na volta.

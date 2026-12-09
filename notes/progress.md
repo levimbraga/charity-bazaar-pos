@@ -379,3 +379,15 @@
   usado. O teste passou a responder isso (`notUsed`). 2ª rodada: **passou em 57,8 s**. Depois, `pnpm clean:staging` e, com
   autorização, o computador "Teste1" e o dia 08/12 do ensaio manual foram apagados: o staging tem só as 5 faixas, sem
   computadores, dias, vendas ou códigos.
+
+## F2-M13 — Fechar o dia e parear à prova de corte e de repetição (09/12/2026)
+
+- **Servidor:** fechar o dia grava tudo num `batch` e aceita repetir o mesmo pedido (`requestId`, coluna
+  `closing_request_id`, migration `0003`); parear grava tudo num `batch` só, com o token criado pelo computador, e o mesmo
+  código com o mesmo token devolve o mesmo computador. Fechamento com uma ida ao banco antes de gravar (eram três); parear
+  com duas (eram quatro).
+- **Tela:** parear, fechar no caixa e fechar pelo painel tentam de novo sozinhos em erro 5xx (até 3 vezes, 1, 2 e 4 s), com
+  "Tentando de novo…". O erro só aparece se as tentativas falharem.
+- **Testes:** `apps/api/test/suite-cut.ts` corta o pedido em cada ida ao banco (antes e depois) e repete, nos dois
+  ambientes; `apps/web/src/sync/retry.test.ts` (regra das tentativas e servidor de verdade com a resposta cortada).
+- Verificação: typecheck, lint, formatação, 747 testes (1 pulado: 320 domínio + 174 API + 253 app) e 42 de ponta a ponta.

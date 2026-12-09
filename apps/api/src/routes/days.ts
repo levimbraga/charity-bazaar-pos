@@ -12,12 +12,12 @@ import {
 import { Hono } from 'hono';
 import * as v from 'valibot';
 import { actorOf, requireTerminalOrAdmin } from '../auth';
-import { SEQ, bumpSeq, rowsOf } from '../d1';
+import { SEQ, bumpSeq, rowsOf, type D1Like, type D1Result, type D1Statement } from '../d1';
 import type { AppEnv } from '../env';
 import { fail, readBody, type Ctx } from '../http';
 import {
   openingsStatement,
-  participantsStatement,
+  participantsOfDayStatement,
   statusesFrom,
   summarize,
   totalsFrom,
@@ -37,30 +37,48 @@ const PreviewSchema = v.pick(ClosingSchema, [
 /** Tries to close before telling the person that sales keep arriving. */
 const CLOSE_ROUNDS = 3;
 
+interface LoadedDay {
+  row: DayRow;
+  openings: OpeningRow[];
+  terminals: TerminalStatus[];
+  /** The answers to `along`, in order. */
+  along: D1Result[];
+}
+
 /**
- * Null when the day does not exist or is none of a terminal's business: like in
- * the pull, only the panel reads days closed more than a few days ago.
+ * The day, its openings and its terminals in one trip to the database (each
+ * trip costs processor time), plus `along`. Null when the day does not exist or
+ * is none of a terminal's business: like in the pull, only the panel reads days
+ * closed more than a few days ago.
  */
-async function loadDay(
-  c: Ctx,
-  id: string,
-): Promise<{ row: DayRow; openings: OpeningRow[]; terminals: TerminalStatus[] } | null> {
+async function loadDay(c: Ctx, id: string, along: D1Statement[] = []): Promise<LoadedDay | null> {
   const db = c.env.DB;
-  const row = await db.prepare('SELECT * FROM cash_days WHERE id = ?1').bind(id).first<DayRow>();
+  const [day, openings, participants, ...rest] = await db.batch([
+    db.prepare('SELECT * FROM cash_days WHERE id = ?1').bind(id),
+    openingsStatement(db, JSON.stringify([id])),
+    participantsOfDayStatement(db, id),
+    ...along,
+  ]);
+  const row = rowsOf<DayRow>(day)[0];
   if (!row) return null;
   if (c.get('terminal') !== null && row.closed_at !== null) {
     const today = dayKeyOfCashDay(cashDayIdFor(c.get('now')));
     if (row.day_key < addDays(today, -PULL_RECENT_DAYS)) return null;
   }
-  const [openings, participants] = await db.batch([
-    openingsStatement(db, JSON.stringify([id])),
-    participantsStatement(db, row),
-  ]);
   return {
     row,
     openings: rowsOf<OpeningRow>(openings),
     terminals: statusesFrom(participants, row),
+    along: rest,
   };
+}
+
+/** What the closing needs to add up the day, read in the same trip as the day. */
+function closingReads(db: D1Like, id: string): D1Statement[] {
+  return [
+    db.prepare("SELECT value FROM meta WHERE key = 'seq'"),
+    ...totalsStatements(db, JSON.stringify([id])),
+  ];
 }
 
 export const days = new Hono<AppEnv>();
@@ -85,10 +103,10 @@ days.post('/:id/preview', async (c) => {
   const body = await readBody(c, PreviewSchema);
   if (!body.ok) return body.response;
   const db = c.env.DB;
-  const loaded = await loadDay(c, id);
+  const loaded = await loadDay(c, id, totalsStatements(db, JSON.stringify([id])));
   if (!loaded) return fail(c, 404, 'unknown_day');
   const day = dayFromRow(loaded.row, loaded.openings);
-  const totals = totalsFrom(await db.batch(totalsStatements(db, JSON.stringify([id]))));
+  const totals = totalsFrom(loaded.along);
   const response: DaySummaryResponse = {
     day,
     terminals: loaded.terminals,
@@ -105,15 +123,28 @@ days.post('/:id/close', async (c) => {
   const body = await readBody(c, ClosingSchema);
   if (!body.ok) return body.response;
   const input = validateClosingInput(body.value);
+  const requestId = body.value.requestId ?? null;
   const db = c.env.DB;
   const now = c.get('now');
 
   // A day that has not started cannot be over: it would never reopen.
   if (id > cashDayIdFor(now)) return fail(c, 400, 'future_day');
-  const loaded = await loadDay(c, id);
+  const loaded = await loadDay(c, id, closingReads(db, id));
   if (!loaded) return fail(c, 404, 'unknown_day');
   if (loaded.row.closed_at !== null) {
-    return fail(c, 409, 'already_closed', { day: dayFromRow(loaded.row, loaded.openings) });
+    const day = dayFromRow(loaded.row, loaded.openings);
+    // The same request again (its answer was lost, or the Worker was cut after
+    // the write): the closing it already made, not an error.
+    if (requestId !== null && loaded.row.closing_request_id === requestId) {
+      const response: DaySummaryResponse = {
+        day,
+        terminals: loaded.terminals,
+        summary: summarize(day, totalsFrom(loaded.along, 1)),
+        serverTime: now,
+      };
+      return c.json(response);
+    }
+    return fail(c, 409, 'already_closed', { day });
   }
   // Only a day forgotten open (before today) may be closed without counting the drawer.
   if (input.countedCashCents === null && id >= cashDayIdFor(now)) {
@@ -136,16 +167,16 @@ days.post('/:id/close', async (c) => {
     closing_notes: input.closingNotes,
     recounts: input.recounts,
     forced_close: blockers.length > 0 ? 1 : 0,
+    closing_request_id: requestId,
   };
   const day = dayFromRow(closedRow, loaded.openings);
 
-  // Read, add up and close only if nothing was written in between. The day, its
-  // summary and the log entry are written together or not at all.
+  // Add up and close only if nothing was written in between. The day, its
+  // summary and the log entry are written in ONE batch (one transaction): if the
+  // Worker is cut before it, nothing changed; after it, the day is closed whole.
+  let read = loaded.along;
   for (let round = 0; round < CLOSE_ROUNDS; round += 1) {
-    const read = await db.batch([
-      db.prepare("SELECT value FROM meta WHERE key = 'seq'"),
-      ...totalsStatements(db, JSON.stringify([id])),
-    ]);
+    if (round > 0) read = await db.batch(closingReads(db, id));
     const seq = rowsOf<{ value: number }>(read[0])[0]?.value ?? 0;
     const summary = summarize(day, totalsFrom(read, 1));
     const { seen } = body.value;
@@ -165,7 +196,7 @@ days.post('/:id/close', async (c) => {
           `UPDATE cash_days SET closed_at = ?1, closed_by = ?2, closed_by_terminal_id = ?3,
                   counted_cash_cents = ?4, card_machine_totals = ?5, pix_checked_cents = ?6,
                   closing_notes = ?7, recounts = ?8, forced_close = ?9, closing_summary = ?10,
-                  server_seq = ${SEQ}
+                  closing_request_id = ?13, server_seq = ${SEQ}
            WHERE id = ?11 AND closed_at IS NULL AND ${SEQ} = ?12`,
         )
         .bind(
@@ -181,6 +212,7 @@ days.post('/:id/close', async (c) => {
           JSON.stringify(summary),
           id,
           seq + 1,
+          requestId,
         ),
       db
         .prepare(

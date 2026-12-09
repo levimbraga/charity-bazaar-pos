@@ -54,6 +54,7 @@ export function CloseDayForm({
   const [formError, setFormError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [retrying, setRetrying] = useState(false);
 
   const behind = terminals.filter((status) => !describeTerminal(status, serverTime).ok);
 
@@ -98,20 +99,25 @@ export function CloseDayForm({
     if (!values || !preview || busy) return;
     setBusy(true);
     try {
-      await adminApi.closeDay(day.id, {
-        ...values,
-        closingNotes: notes.trim(),
-        closedBy: closedBy.trim(),
-        recounts: 0,
-        // Whoever was behind is named in the confirmation the person has just read.
-        force: true,
-        seen: seenTotals(preview),
-      });
+      await adminApi.closeDay(
+        day.id,
+        {
+          ...values,
+          closingNotes: notes.trim(),
+          closedBy: closedBy.trim(),
+          recounts: 0,
+          // Whoever was behind is named in the confirmation the person has just read.
+          force: true,
+          seen: seenTotals(preview),
+        },
+        { onRetry: () => setRetrying(true) },
+      );
       toast.show({ kind: 'success', message: 'Dia fechado.' });
       onClosed();
     } catch (error) {
       setConfirming(false);
       setBusy(false);
+      setRetrying(false);
       if (error instanceof ApiError && error.code === 'totals_changed') {
         await check();
         setFormError(TOTALS_CHANGED);
@@ -236,7 +242,7 @@ export function CloseDayForm({
       {confirming && (
         <ConfirmDialog
           title="Fechar este dia?"
-          confirmLabel="Fechar o dia"
+          confirmLabel={retrying ? 'Tentando de novo…' : 'Fechar o dia'}
           busy={busy}
           onConfirm={() => void close()}
           onCancel={() => setConfirming(false)}

@@ -20,6 +20,7 @@ import type {
 import type { DaySummaryResponse, SaleBundle, SharedSettings } from '@caixa/domain/sync';
 import type { CashDayId, ISODateTime, PriceTier } from '@caixa/domain/types';
 import { ApiError, apiRequest } from '../sync/api';
+import { withServerRetry, type RetryOptions } from '../sync/retry';
 
 export type {
   AdminTerminal,
@@ -126,6 +127,19 @@ export const adminApi = {
   // Closing a day forgotten open: the same routes the terminals use, with the session cookie.
   previewDay: (dayId: CashDayId, counts: ClosingCounts) =>
     apiRequest<DaySummaryResponse>('POST', `/api/days/${dayId}/preview`, { body: counts }),
-  closeDay: (dayId: CashDayId, closing: ClosingRequest) =>
-    apiRequest<DaySummaryResponse>('POST', `/api/days/${dayId}/close`, { body: closing }),
+  /** Tries again by itself when the server fails (5xx), with one request id for every try. */
+  closeDay: (
+    dayId: CashDayId,
+    closing: ClosingRequest,
+    options: Pick<RetryOptions, 'onRetry' | 'wait'> = {},
+  ) => {
+    const body: ClosingRequest = {
+      ...closing,
+      requestId: closing.requestId ?? crypto.randomUUID(),
+    };
+    return withServerRetry(
+      () => apiRequest<DaySummaryResponse>('POST', `/api/days/${dayId}/close`, { body }),
+      options,
+    );
+  },
 };

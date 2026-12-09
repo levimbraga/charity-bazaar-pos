@@ -4,6 +4,7 @@ import type { ClosingRequest } from '@caixa/domain/schemas';
 import type { DayStatusResponse, DaySummaryResponse } from '@caixa/domain/sync';
 import type { CashDayId } from '@caixa/domain/types';
 import { ApiError, api } from '../../sync/api';
+import { withServerRetry, type RetryOptions } from '../../sync/retry';
 import { storeServerDay } from './cashDaysRepo';
 import { requireIdentity } from './terminalRepo';
 
@@ -25,17 +26,24 @@ export async function previewDay(
 }
 
 /**
- * Closes the day on the server and records the result here.
+ * Closes the day on the server and records the result here. Tries again by
+ * itself when the server fails (5xx), always with the same request id, so the
+ * server closes the day once and answers every try with that closing.
  * Throws ApiError 409 `terminals_pending` (ask to confirm and send `force`),
  * 409 `already_closed` (someone closed it first: the closed day is stored here) or NetworkError.
  */
 export async function closeDay(
   dayId: CashDayId,
   closing: ClosingRequest,
+  options: Pick<RetryOptions, 'onRetry' | 'wait'> = {},
 ): Promise<DaySummaryResponse> {
   const { token } = await requireIdentity();
+  const request: ClosingRequest = {
+    ...closing,
+    requestId: closing.requestId ?? crypto.randomUUID(),
+  };
   try {
-    const result = await api.dayClose(token, dayId, closing);
+    const result = await withServerRetry(() => api.dayClose(token, dayId, request), options);
     await storeServerDay(result.day);
     return result;
   } catch (error) {
