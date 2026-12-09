@@ -362,3 +362,17 @@
   reload" falhou ao abrir o caixa, com a medição rodando no mesmo computador. Não se repetiu em 55 repetições do mesmo
   teste nem na suíte completa seguinte; a causa não foi encontrada.
 - **Falta:** ensaio com os três computadores do bazar e autorização para a produção.
+
+## F2-M12 — Abertura sem aviso falso, teste no staging e kit do ensaio (produção não publicada)
+
+- **Teste instável:** a causa era uma corrida ao abrir o caixa durante uma sincronização, que mostrava o aviso de "sem
+  internet" com a internet funcionando. Corrigida no aplicativo (`syncEngine.request()` e `workedSince`). Números em
+  `notes/decisions.md`.
+- **`pnpm test:staging`:** três navegadores fazem um dia inteiro no staging e o teste apaga tudo o que criou. `pnpm clean:staging`
+  limpa à mão, só no staging.
+- **`docs/kit-ensaio/`:** lista do ensaio, guia do operador, prova das tags, tags para recortar e "Como ligar este computador".
+- Verificação: typecheck, lint, formatação, 725 testes (1 pulado), build, 41 de ponta a ponta e `pnpm kit` (5) passando.
+  Numa primeira rodada, `desempenho.spec.ts` passou do limite ao finalizar com o processador 4× mais lento (248 ms; sozinho, 62 a
+  84 ms em 5 repetições). Anotado em `notes/open-questions.md`.
+- **Staging:** a correção não foi publicada, e `pnpm test:staging` ainda não rodou no endereço real: depende da senha do painel, que
+  só existe no terminal de quem roda. Ensaiado contra um servidor local: passou e limpou tudo, inclusive quando interrompido no meio.

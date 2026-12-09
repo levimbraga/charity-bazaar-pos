@@ -720,3 +720,75 @@ do `/me` e do login, que não afeta o envio. As três mudanças do login entrara
   entre pedidos e mostra quantos enviou e quantos viu.
 - **`.dev.vars` é obrigatório no computador de quem desenvolve:** sem ele, o `wrangler dev` carrega o `.env` (onde está o token da
   Cloudflare) para dentro do programa local.
+
+## Abrir o caixa durante uma sincronização (F2-M12, 09/12/2026)
+
+**O sintoma.** Na F2-M11, "a sale in progress survives a reload" falhou uma vez ao abrir o caixa, sem rastro gravado.
+
+**A causa (corrida no aplicativo, não no teste).** Ao clicar em "Abrir caixa", a tela pede uma sincronização e depois lê o
+estado para saber se há internet. Se uma rodada já estava em curso, `request()` devolvia essa rodada e marcava outra para
+depois. A seguinte começava antes de a tela ler o estado: ela via `syncing`, entendia "sem internet" e pedia para confirmar a
+data ("Hoje é mesmo…"), com "✓ Sincronizado" no alto da tela. A pessoa não fica sem vender (é só marcar a caixinha), mas o
+aviso é falso e assusta justamente na abertura, quando os três computadores sincronizam ao mesmo tempo.
+
+**A correção.**
+
+- `syncEngine.request()` responde com uma rodada que **começou depois da chamada** e devolve como ela terminou. Quem pede
+  durante uma rodada espera a próxima, que é uma só para todos que pediram nesse meio tempo.
+- `AbrirCaixaPage` pergunta `workedSince(momento do clique)`: alguma rodada deu certo desde o clique? O estado do momento
+  não é usado. Continua valendo o limite de 4 s: sem resposta, pede a data.
+- `SincronizacaoPage` ("Sincronizar agora") tinha a mesma leitura atrasada e passou a usar a resposta de `request()`.
+- Testes: `engine.test.ts` (rodada nova, rodada compartilhada, falha) e, em `abrir-caixa.spec.ts`, os três computadores
+  abrindo juntos, com e sem internet lenta (0,2 a 0,9 s por resposta, cada um clica num momento aleatório).
+
+**Como foi achada.** Só a repetição não mostrou nada: com o servidor local respondendo em milissegundos, a corrida não
+aparece.
+
+| Loop, versão antiga                                              | Resultado           |
+| ---------------------------------------------------------------- | ------------------- |
+| Teste original, 200 vezes, normal e com CPU 4× mais lenta        | 400 de 400 passaram |
+| Três computadores abrindo juntos, 200 vezes, normal e com CPU 4× | 400 de 400 passaram |
+| Um computador, cada resposta demorando 0,7 s                     | 3 de 3 falharam     |
+| Três computadores, internet lenta, clique em momento aleatório   | 49 de 123 falharam  |
+
+Das 49 falhas, 48 pararam no aviso falso. Uma terminou em "Entrar no caixa" sem o campo de leitura: o rastro mostra o aviso
+falso 0,8 s depois do clique, sumindo quando chegou o dia aberto por outro computador. Era a mesma corrida. A falha da
+F2-M11 combina com essa causa (ela aconteceu com a medição rodando no mesmo computador, que deixa tudo mais lento), mas, sem
+o rastro dela, não dá para provar que foi a mesma.
+
+| Loop, com a correção                                             | Resultado           |
+| ---------------------------------------------------------------- | ------------------- |
+| Três computadores, internet lenta, 240 vezes (metade com CPU 4×) | 240 de 240 passaram |
+| Teste original, 200 vezes, normal e com CPU 4×                   | 400 de 400 passaram |
+| Três computadores abrindo juntos, 200 vezes, normal e com CPU 4× | 400 de 400 passaram |
+
+`E2E_TRACE=1` guarda vídeo e rastro só das falhas; `E2E_CPU=4` deixa o processador 4 vezes mais lento; `E2E_PORT` usa outro
+servidor e outro banco local, para rodar vários loops ao mesmo tempo.
+
+## Teste de um dia inteiro no staging (F2-M12)
+
+- **`pnpm test:staging`, fora do `pnpm test` e do `pnpm test:e2e`.** Usa o endereço publicado e o banco do staging.
+  `parseStaging` recusa qualquer outro endereço, e o teste confere que `/api/health` responde `staging`.
+- **Não se mistura com um ensaio.** Antes de criar qualquer coisa, recusa se já houver dia de caixa de hoje ou computador usado
+  na última hora. O dia é um só para todos: o teste fecharia o dia do ensaio.
+- **A senha** vem de `STAGING_ADMIN_PASSWORD`, fica na memória e nunca é impressa. Senha errada para na primeira tentativa: com
+  5 erros o painel bloqueia por até uma hora. O rastro do Playwright fica desligado, porque guardaria os pedidos com as chaves
+  em arquivo.
+- **A API não apaga nada** (de propósito: dia, venda e computador retirado ficam no histórico). Por isso existe
+  `pnpm clean:staging`:
+  - apaga só os computadores com nome começando em "Teste automático" e o que eles fizeram (vendas, movimentos, aberturas, o
+    dia que abriram, códigos usados e o histórico deles);
+  - um dia aberto pelo teste em que outra pessoa entrou não é apagado, só perde o resumo guardado;
+  - o ambiente está escrito no script (`--env staging`), ele não aceita argumentos e para se staging e produção estiverem com o
+    mesmo banco em `wrangler.jsonc`. Para a produção, o comando não existe;
+  - o histórico mantém o login no painel e a criação dos códigos: são o registro de que o teste rodou;
+  - no fim, sobe o número de versão da configuração, para os outros computadores receberem a lista sem os de teste.
+- **Antes e depois.** O teardown roda mesmo se o teste falhar ou for interrompido. Ele limpa e compara faixas, computadores e
+  dias com a foto tirada antes. Se algo sobrou de um teste morto à força, o próximo limpa antes de começar.
+
+## Kit do ensaio (F2-M12)
+
+- `pnpm kit` gera `docs/kit-ensaio/` a partir de `apps/web/kit/` (HTML impresso pelo Chromium) e das funções das tags.
+- **Prova das tags:** a mesma de Etiquetas, todas as faixas na mesma folha, tamanho real.
+- **Tags para recortar:** A4 deitada, 2 de cada valor, com linhas de corte e uma régua de 10 cm para conferir a escala.
+- Os códigos de barras de todos os PDFs são lidos de volta (`@zxing/library`) a cada geração.

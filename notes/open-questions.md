@@ -45,6 +45,11 @@
 - **Erro 1102** (processamento do plano gratuito): não apareceu nas medições (`notes/decisions.md`, "Staging"). O que ainda pode
   passar um pouco de 10 ms é o segundo envio de uma fila grande com o servidor frio. Ficar de olho no ensaio.
 - **Três computadores de verdade** na mesma internet do bazar, um deles desligado no meio de uma venda.
+- **A correção da abertura (F2-M12) ainda não está no staging.** Até publicar, o ensaio pode ver o aviso falso "Hoje é mesmo…"
+  ao abrir o caixa com a internet funcionando: basta marcar a caixinha.
+- **Medição de "finalizar" com o processador 4× mais lento** (`desempenho.spec.ts`) deu 248 ms numa rodada da suíte inteira
+  (limite de 200). Repetida sozinha 5 vezes: 62 a 84 ms. Provável coincidência com uma sincronização. Se voltar a falhar, medir a
+  mediana de algumas vendas em vez de uma só.
 
 ### Achados da revisão da Fase 2 que ficaram sem correção (de propósito)
 

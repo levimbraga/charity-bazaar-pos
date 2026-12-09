@@ -112,6 +112,45 @@ medidas em milímetros e com o código de barras lido de volta, funcionamento se
 300 vendas. Na primeira vez, instale o navegador de teste com
 `pnpm exec playwright install chromium`.
 
+### Um dia inteiro no staging de verdade
+
+Fora dos testes acima, porque usa a internet e o banco do staging (seção 6). Três navegadores ligam três caixas, abrem o dia
+juntos, vendem, um deles fica sem internet e volta, um cancela a venda do outro e o dia é fechado. No fim, o teste apaga o
+que criou e confere que o staging voltou ao que era.
+
+A senha do painel do staging vem de uma variável do terminal. Digite este comando, a senha (ela não aparece) e Enter:
+
+```bash
+read -rs STAGING_ADMIN_PASSWORD && export STAGING_ADMIN_PASSWORD
+```
+
+```bash
+pnpm test:staging
+```
+
+A senha vale só naquele terminal e não fica em arquivo nem no histórico. O teste se recusa a começar se já houver um dia de
+caixa de hoje no staging ou um computador em uso na última hora: ele não se mistura com um ensaio.
+
+Foi interrompido à força (queda de luz, janela fechada)? O próximo teste limpa o que sobrou. Para limpar na hora:
+
+```bash
+pnpm clean:staging
+```
+
+Ele apaga só os computadores chamados "Teste automático" e o que eles fizeram. Não aceita outro ambiente: para a produção,
+esse comando não existe.
+
+### Repetir um teste que falha de vez em quando
+
+`E2E_TRACE=1` guarda vídeo e rastro só das falhas (em `apps/web/test-results`) e `E2E_CPU=4` deixa o processador 4 vezes mais
+lento:
+
+```bash
+E2E_TRACE=1 E2E_CPU=4 pnpm --filter @caixa/web exec playwright test --project=e2e abrir-caixa --repeat-each=200
+```
+
+### Conferir o código
+
 ```bash
 pnpm typecheck
 ```
@@ -248,6 +287,18 @@ milissegundos cada tipo de pedido gasta. O plano gratuito dá 10 por pedido. Ele
 5. Instale o aplicativo em cada computador (seção 7).
 
 ### Ensaio no bazar, com os três computadores (antes do passo 8)
+
+**Leve impresso** ([`docs/kit-ensaio/`](docs/kit-ensaio/)), tudo em papel A4 comum e **escala 100%**:
+
+| Folha                                                                                                    | Cópias                             |
+| -------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| [Lista para marcar](docs/kit-ensaio/1-checklist-do-ensaio.pdf) (este roteiro, com espaço para anotar)    | 1, frente e verso                  |
+| [Como ligar este computador ao bazar](docs/kit-ensaio/2-como-ligar-o-computador.pdf), para a responsável | 1                                  |
+| [Guia do operador](docs/kit-ensaio/3-guia-do-operador.pdf)                                               | 3, uma por computador              |
+| [Prova das tags](docs/kit-ensaio/4-prova-das-tags.pdf), para a responsável aprovar                       | 1                                  |
+| [Tags para recortar](docs/kit-ensaio/5-tags-para-recortar.pdf) e testar no leitor                        | 2 (cada folha tem 2 de cada valor) |
+
+`pnpm kit` refaz os PDFs e lê de volta todos os códigos de barras.
 
 No endereço de teste (staging), com o leitor e uma etiqueta de cada valor:
 
