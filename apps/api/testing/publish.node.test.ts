@@ -7,7 +7,19 @@ import { PUSH_OPS, parseStaging, summarizeSamples, takeObjects } from '../script
 import { databaseId, parseTarget } from '../scripts/publish.mjs';
 import { parseAddress, smoke } from '../scripts/smoke.mjs';
 
-const config = readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8');
+const config = readFileSync(new URL('../wrangler.example.jsonc', import.meta.url), 'utf8');
+const localConfig = readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8');
+
+/** JSONC to an object: no comment holds code here, and no string holds `//`. */
+function parseJsonc(text: string): Record<string, unknown> {
+  const json = text
+    .split('\n')
+    .filter((line) => !line.trim().startsWith('//'))
+    .join('\n')
+    .replace(/\s+\/\/.*$/gm, '')
+    .replace(/,(\s*[}\]])/g, '$1');
+  return JSON.parse(json) as Record<string, unknown>;
+}
 const ID = '3f2b8c1e-5a6d-4c7b-9e0f-1a2b3c4d5e6f';
 
 describe('publish script', () => {
@@ -34,6 +46,15 @@ describe('publish script', () => {
     expect(() =>
       databaseId(fill('caixa-bazar', '00000000-0000-0000-0000-000000000000'), 'production'),
     ).toThrow('Falta o número do banco');
+  });
+
+  it('the template has the same local environment as wrangler.jsonc, and no real ids', () => {
+    const { env, ...local } = parseJsonc(config);
+    expect(local).toEqual(parseJsonc(localConfig));
+    expect(JSON.stringify(env)).not.toMatch(
+      /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i,
+    );
+    expect(parseJsonc(localConfig)).not.toHaveProperty('env');
   });
 
   it('the published environments never have the test helpers', () => {

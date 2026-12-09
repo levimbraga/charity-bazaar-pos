@@ -6,8 +6,16 @@ import { CLEAN_SQL, TEST_NAME, assertStagingOnly } from '../scripts/clean-stagin
 import { DAY, cancelOp, makeApi, movementOp, newId, openOp, saleOp } from '../test/harness';
 import { createSqliteD1, type SqliteD1 } from './sqliteD1';
 
-const config = readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8');
 const ID = '3f2b8c1e-5a6d-4c7b-9e0f-1a2b3c4d5e6f';
+const STAGING_ID = '7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f';
+const id = (name: string, value: string, text: string) =>
+  text.replace(new RegExp(`("database_name": "${name}",\\s*"database_id": ")[^"]*`), `$1${value}`);
+/** wrangler.local.jsonc as the person who publishes fills it: the template with the staging id. */
+const config = id(
+  'caixa-bazar-staging',
+  STAGING_ID,
+  readFileSync(new URL('../wrangler.example.jsonc', import.meta.url), 'utf8'),
+);
 
 const count = (db: SqliteD1, table: string) =>
   (db.raw.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n;
@@ -20,11 +28,6 @@ describe('clean:staging', () => {
     for (const args of [['production'], ['--env', 'production'], ['staging']]) {
       expect(() => assertStagingOnly(args, config)).toThrow('pnpm clean:staging');
     }
-    const id = (name: string, value: string, text: string) =>
-      text.replace(
-        new RegExp(`("database_name": "${name}",\\s*"database_id": ")[^"]*`),
-        `$1${value}`,
-      );
     const same = id('caixa-bazar', ID, id('caixa-bazar-staging', ID, config));
     expect(() => assertStagingOnly([], same)).toThrow('mesmo banco');
     expect(() => assertStagingOnly([], id('caixa-bazar-staging', 'PREENCHER', config))).toThrow(

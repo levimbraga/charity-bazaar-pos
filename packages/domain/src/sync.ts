@@ -188,6 +188,8 @@ export interface SharedSettings {
    * (the terminal then uses its default). The PIN only prevents accidental changes.
    */
   pinHash: string;
+  /** Name printed on tags, labels, reports and the day summary. */
+  storeName: string;
   contacts: TagContacts;
   tagWidthMm: number;
   tagHeightMm: number;
@@ -199,13 +201,17 @@ export interface TagContacts {
   instagram: string;
 }
 
-/** Printed on the back of the tag until the panel says otherwise. */
+/** Shown until the panel says otherwise; the panel can change it without touching the code. */
+export const DEFAULT_STORE_NAME = 'Bazar Casa Transitória';
+export const STORE_NAME_MAX = 40;
+
+/** Example contacts, printed on the back of the tag until the panel says otherwise. */
 export const DEFAULT_CONTACTS: TagContacts = {
   whatsapp: '(11) 90000-0000',
   facebook: 'Seu Bazar',
   instagram: 'seu.bazar',
 };
-/** Size of the bazaar's current tag (docs/referencia/tag-atual.pdf). */
+/** Size of the tag the bazaar already uses, in mm. */
 export const DEFAULT_TAG_SIZE = { widthMm: 49.8, heightMm: 84.9 };
 
 /** What changes rarely. Sent only when something in it changed since the cursor. */

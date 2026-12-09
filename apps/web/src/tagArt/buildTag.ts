@@ -3,10 +3,13 @@ import { designTag, tagProblems, type TagArt } from '@caixa/domain/tagArt';
 import type { PriceTier } from '@caixa/domain/types';
 import { barRuns, encodeCode128 } from '../lib/code128';
 
-export type TagSettings = Pick<SharedSettings, 'contacts' | 'tagWidthMm' | 'tagHeightMm'>;
+/** What the art of the tag needs: the contacts and the size. */
+export type TagArtSettings = Pick<SharedSettings, 'contacts' | 'tagWidthMm' | 'tagHeightMm'>;
+/** The art plus the bazaar's name, used in the titles of the files. */
+export type TagSettings = TagArtSettings & Pick<SharedSettings, 'storeName'>;
 
 /** Why no tag can be made with these settings; empty when everything fits. */
-export function settingsProblems(settings: TagSettings): string[] {
+export function settingsProblems(settings: TagArtSettings): string[] {
   return tagProblems(
     { widthMm: settings.tagWidthMm, heightMm: settings.tagHeightMm },
     encodeCode128('BZ000').length,
@@ -17,7 +20,7 @@ export function settingsProblems(settings: TagSettings): string[] {
 /** The back of the tag of one price tier. */
 export function buildTag(
   tier: Pick<PriceTier, 'code' | 'priceCents'>,
-  settings: TagSettings,
+  settings: TagArtSettings,
 ): TagArt {
   const modules = encodeCode128(tier.code);
   return designTag({

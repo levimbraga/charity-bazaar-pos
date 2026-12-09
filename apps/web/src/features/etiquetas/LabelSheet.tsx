@@ -7,9 +7,8 @@ import {
 } from '@caixa/domain/labels';
 import { defaultTierLabel, tierColor } from '@caixa/domain/tiers';
 import type { LabelTemplate, PriceTier } from '@caixa/domain/types';
+import { useStoreName } from '../../hooks/useTagSettings';
 import { barRuns, encodeCode128 } from '../../lib/code128';
-
-export const STORE_NAME = 'Bazar Casa Transitória';
 
 /** Average glyph width of the bold UI font, as a fraction of the font size (measured generously). */
 const BOLD_CHAR_WIDTH = 0.62;
@@ -32,6 +31,7 @@ function Label({
   design: LabelDesign;
   showStoreName: boolean;
 }) {
+  const storeName = useStoreName();
   const runs = useMemo(() => barRuns(encodeCode128(tier.code)), [tier.code]);
   const { barcode } = design;
   const contentX = position.xMm + design.bandMm;
@@ -78,9 +78,12 @@ function Label({
           y={n(storeY + design.storeNameMm * 0.78)}
           fontSize={n(design.storeNameMm * 0.82)}
           textAnchor="middle"
+          {...(storeName.length * design.storeNameMm * 0.82 * 0.55 > maxPriceWidth
+            ? { textLength: n(maxPriceWidth), lengthAdjust: 'spacingAndGlyphs' }
+            : {})}
           fill="#000"
         >
-          {STORE_NAME}
+          {storeName}
         </text>
       )}
       <text

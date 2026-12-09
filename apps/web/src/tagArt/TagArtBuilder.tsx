@@ -25,6 +25,7 @@ export function TagArtBuilder({
   settings: TagSettings;
 }) {
   const toast = useToast();
+  const { storeName } = settings;
   const active = useMemo(() => tiers.filter((tier) => tier.active), [tiers]);
   // What was left out, so that a price created later starts chosen.
   const [leftOut, setLeftOut] = useState<ReadonlySet<string>>(new Set());
@@ -62,8 +63,8 @@ export function TagArtBuilder({
       const generatedAt = nowIso();
       const bytes =
         kind === 'art'
-          ? await pdf.buildArtPdf(arts, { font, generatedAt, guides })
-          : await pdf.buildProofPdf(arts, { font, generatedAt });
+          ? await pdf.buildArtPdf(arts, { font, generatedAt, guides, storeName })
+          : await pdf.buildProofPdf(arts, { font, generatedAt, storeName });
       downloadBytes(
         `${kind === 'art' ? 'tag-arte-grafica' : 'tag-prova-e-instrucoes'}-${fileStamp(generatedAt)}.pdf`,
         new Uint8Array(bytes),

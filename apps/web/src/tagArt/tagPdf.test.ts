@@ -12,7 +12,7 @@ import {
 import { PDFDocument } from 'pdf-lib';
 import { describe, expect, it } from 'vitest';
 import { drawPage, pageSizesMm, readCode128 } from '../test/readBarcodes';
-import { buildTag, settingsProblems, type TagSettings } from './buildTag';
+import { buildTag, settingsProblems, type TagArtSettings } from './buildTag';
 import {
   buildArtPdf,
   buildCutSheetPdf,
@@ -26,7 +26,7 @@ import {
 const font = new Uint8Array(
   readFileSync(new URL('../assets/fonts/BebasNeue-Regular.ttf', import.meta.url)),
 );
-const settings: TagSettings = {
+const settings: TagArtSettings = {
   contacts: {
     whatsapp: '(11) 90000-0000',
     facebook: 'Seu Bazar',

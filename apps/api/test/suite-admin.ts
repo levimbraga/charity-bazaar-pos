@@ -496,6 +496,7 @@ export function adminSuite(getDb: () => D1Like): void {
         cookie,
         body: {
           pin: '4321',
+          storeName: '  Bazar Beneficente  ',
           contacts: { whatsapp: '(11) 90000-0000', facebook: 'Bazar', instagram: 'bazar' },
           tagWidthMm: 50,
         },
@@ -503,6 +504,7 @@ export function adminSuite(getDb: () => D1Like): void {
       expect(saved.status).toBe(200);
       expect(saved.body.settings).toEqual({
         pinHash: await sha256Hex(`${PIN_SALT}4321`),
+        storeName: 'Bazar Beneficente',
         contacts: { whatsapp: '(11) 90000-0000', facebook: 'Bazar', instagram: 'bazar' },
         tagWidthMm: 50,
         tagHeightMm: 84.9,
@@ -514,7 +516,14 @@ export function adminSuite(getDb: () => D1Like): void {
       const log = await api.db
         .prepare("SELECT detail FROM audit_log WHERE action = 'settings.updated'")
         .first<{ detail: string }>();
-      expect(log?.detail).toBe('{"changed":["pin","contacts","tagSize"]}');
+      expect(log?.detail).toBe('{"changed":["pin","storeName","contacts","tagSize"]}');
+      for (const storeName of ['   ', 'x'.repeat(41)]) {
+        const refused = await api.call('PUT', '/api/admin/settings', {
+          cookie,
+          body: { storeName },
+        });
+        expect(refused.status).toBe(400);
+      }
       // nothing to change: nothing written, nothing sent again
       const after = (await api.pull(token, cursor)).body.cursor;
       await api.call('PUT', '/api/admin/settings', { cookie, body: {} });
@@ -562,7 +571,13 @@ export function adminSuite(getDb: () => D1Like): void {
       const { cookie } = await twoMonths();
       const { status, body } = await api.call('GET', '/api/admin/month?month=2026-12', { cookie });
       expect(status).toBe(200);
-      expect(body.report.title).toContain('dezembro de 2026');
+      expect(body.report.title).toBe('Bazar Casa Transitória — Relatório de dezembro de 2026');
+      await api.call('PUT', '/api/admin/settings', {
+        cookie,
+        body: { storeName: 'Bazar Beneficente' },
+      });
+      const renamed = await api.call('GET', '/api/admin/month?month=2026-12', { cookie });
+      expect(renamed.body.report.title).toBe('Bazar Beneficente — Relatório de dezembro de 2026');
       expect(
         body.report.rows.map(
           (row: {

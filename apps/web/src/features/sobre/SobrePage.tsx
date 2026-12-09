@@ -4,6 +4,7 @@ import { StorageProtection } from '../../components/StorageProtection';
 import { checkAllSalesIntegrity } from '../../db/repo/salesRepo';
 import type { IntegrityIssue } from '@caixa/domain/closing';
 import { useBackupStatus } from '../../hooks/useBackupStatus';
+import { useStoreName } from '../../hooks/useTagSettings';
 import { formatDateTime } from '../../lib/format';
 import { getStorageUsage, type StorageUsage } from '../../lib/storage';
 
@@ -23,6 +24,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 }
 
 export default function SobrePage() {
+  const storeName = useStoreName();
   const backup = useBackupStatus();
   const [usage, setUsage] = useState<StorageUsage | null | undefined>(undefined);
   const [integrity, setIntegrity] = useState<{ sales: number; issues: IntegrityIssue[] } | null>(
@@ -46,8 +48,8 @@ export default function SobrePage() {
     <section className="mx-auto w-full max-w-3xl p-4">
       <h1 className="text-3xl font-bold">Sobre o Caixa do Bazar</h1>
       <p className="mt-1 text-lg text-muted">
-        Caixa do bazar beneficente da Casa Transitória. Funciona sem internet: cada venda fica
-        guardada neste computador e segue para a nuvem do bazar quando há conexão.
+        Caixa do {storeName}. Funciona sem internet: cada venda fica guardada neste computador e
+        segue para a nuvem do bazar quando há conexão.
       </p>
 
       <div className="mt-4 rounded-lg border border-line bg-white px-4 py-1">

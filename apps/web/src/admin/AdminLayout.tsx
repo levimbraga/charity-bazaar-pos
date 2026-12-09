@@ -1,5 +1,8 @@
+import { useEffect } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router';
+import { adminApi } from './adminApi';
 import { useAdminSession } from './sessionContext';
+import { useRememberedStoreName } from './storeName';
 
 interface NavItem {
   to: string;
@@ -34,6 +37,11 @@ const itemClass = ({ isActive }: { isActive: boolean }) =>
 export function AdminLayout() {
   const { signOut } = useAdminSession();
   const { pathname } = useLocation();
+  const storeName = useRememberedStoreName();
+  // Reading the settings refreshes the remembered name (changed on another phone, say).
+  useEffect(() => {
+    adminApi.settings().catch(() => undefined);
+  }, []);
   // On a phone the other sections are reached through "Mais", so that is where the person is.
   const underMore = NAV.some((item) => item.secondary && pathname.startsWith(item.to));
   return (
@@ -42,7 +50,7 @@ export function AdminLayout() {
         <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center gap-x-4 px-4 py-2">
           <p className="mr-auto leading-tight">
             <span className="block text-lg font-bold">Painel do Bazar</span>
-            <span className="block text-sm text-blue-100">Casa Transitória</span>
+            <span className="block text-sm text-blue-100">{storeName}</span>
           </p>
           <nav
             aria-label="Seções do painel"

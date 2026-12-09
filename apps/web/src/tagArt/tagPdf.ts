@@ -3,7 +3,7 @@
 // letters come from the embedded font, nothing is a picture.
 import fontkit from '@pdf-lib/fontkit';
 import { formatDateTime } from '@caixa/domain/dates';
-import { DEFAULT_TAG_SIZE } from '@caixa/domain/sync';
+import { DEFAULT_STORE_NAME, DEFAULT_TAG_SIZE } from '@caixa/domain/sync';
 import { TAG_COLORS, type TagArt, type TagColor } from '@caixa/domain/tagArt';
 import { defaultTierLabel } from '@caixa/domain/tiers';
 import type { ISODateTime, PriceTier } from '@caixa/domain/types';
@@ -51,6 +51,8 @@ interface FileOptions {
   /** The bytes of BebasNeue-Regular.ttf. */
   font: Uint8Array;
   generatedAt: ISODateTime;
+  /** The bazaar's name, from the panel; the default name when left out. */
+  storeName?: string;
 }
 
 /**
@@ -68,7 +70,7 @@ async function newDocument(title: string, options: FileOptions) {
   const doc = await PDFDocument.create();
   doc.registerFontkit(fontkit);
   doc.setTitle(title, { showInWindowTitleBar: true });
-  doc.setAuthor('Bazar Casa Transitória');
+  doc.setAuthor(options.storeName ?? DEFAULT_STORE_NAME);
   doc.setCreator('Caixa do Bazar');
   doc.setLanguage('pt-BR');
   doc.setCreationDate(new Date(options.generatedAt));
@@ -191,7 +193,7 @@ export async function buildArtPdf(
   options: FileOptions & { guides: boolean },
 ): Promise<Uint8Array> {
   const { doc, tagFont } = await newDocument(
-    'Bazar Casa Transitória — verso da tag, uma página por valor',
+    `${options.storeName ?? DEFAULT_STORE_NAME} — verso da tag, uma página por valor`,
     options,
   );
   const layer = options.guides ? addGuideLayer(doc) : null;
@@ -258,9 +260,15 @@ const PROOF_TOP = 38;
 const PROOF_BOTTOM = 34;
 const CAPTION_MM = 7;
 
-function drawProof(writer: Writer, arts: readonly TierArt[], tagFont: PDFFont, of: string): void {
+function drawProof(
+  writer: Writer,
+  arts: readonly TierArt[],
+  tagFont: PDFFont,
+  of: string,
+  storeName: string,
+): void {
   const { page } = writer;
-  write(writer, `Prova das tags do Bazar Casa Transitória${of}`, {
+  write(writer, `Prova das tags — ${storeName}${of}`, {
     x: MARGIN,
     y: 20,
     size: 17,
@@ -329,6 +337,7 @@ function drawInstructions(
   writer: Writer,
   arts: readonly TierArt[],
   generatedAt: ISODateTime,
+  storeName: string,
 ): void {
   const { page } = writer;
   const { art } = arts[0]!;
@@ -336,7 +345,7 @@ function drawInstructions(
   let y = write(writer, 'Instruções para a gráfica', { x: MARGIN, y: 20, size: 17, bold: true });
   y = write(
     writer,
-    'Tag do Bazar Casa Transitória: muda só o VERSO, que agora tem o valor e o código de barras. A frente continua a mesma arte que a gráfica já tem.',
+    `Tag do ${storeName}: muda só o VERSO, que agora tem o valor e o código de barras. A frente continua a mesma arte que a gráfica já tem.`,
     { x: MARGIN, y: y + 1, size: 11, maxWidth: width },
   );
   const rules: [string, string][] = [
@@ -402,8 +411,9 @@ export async function buildProofPdf(
   arts: readonly TierArt[],
   options: FileOptions,
 ): Promise<Uint8Array> {
+  const storeName = options.storeName ?? DEFAULT_STORE_NAME;
   const { doc, tagFont } = await newDocument(
-    'Bazar Casa Transitória — prova das tags e instruções para a gráfica',
+    `${storeName} — prova das tags e instruções para a gráfica`,
     options,
   );
   const regular = await doc.embedFont(StandardFonts.Helvetica);
@@ -424,9 +434,10 @@ export async function buildProofPdf(
       arts.slice(index * perPage, (index + 1) * perPage),
       tagFont,
       pages > 1 ? ` (${index + 1} de ${pages})` : '',
+      storeName,
     );
   }
-  drawInstructions(newPage(), arts, options.generatedAt);
+  drawInstructions(newPage(), arts, options.generatedAt, storeName);
   return doc.save();
 }
 
@@ -464,7 +475,7 @@ export async function buildCutSheetPdf(
     throw new RangeError('The tags do not fit on one sheet');
   }
   const { doc, tagFont } = await newDocument(
-    'Bazar Casa Transitória — tags para recortar e testar',
+    `${options.storeName ?? DEFAULT_STORE_NAME} — tags para recortar e testar`,
     options,
   );
   const page = doc.addPage([pt(A4.height), pt(A4.width)]);

@@ -4,6 +4,7 @@ import { csvMoney, csvText, toCsv } from './csv';
 import { formatBRL } from './money';
 import { MONTH_REPORT_COLUMNS, MONTH_REPORT_LAYOUT, monthReportCell } from './reportLayout';
 import type { CashDay, Cents, DayKey } from './types';
+import { DEFAULT_STORE_NAME } from './sync';
 
 export interface MonthDayInput {
   day: CashDay;
@@ -119,6 +120,7 @@ export function buildMonthReport(
   month: MonthKey,
   inputs: readonly MonthDayInput[],
   previousMonthTotalCents: Cents | null = null,
+  storeName: string = DEFAULT_STORE_NAME,
 ): MonthReport {
   const rows = inputs
     .filter(({ day }) => monthOfDay(dayKeyOfCashDay(day.id)) === month)
@@ -159,7 +161,7 @@ export function buildMonthReport(
 
   return {
     month,
-    title: MONTH_REPORT_LAYOUT.title(month),
+    title: MONTH_REPORT_LAYOUT.title(month, storeName),
     rows,
     totals,
     daysOpen: rows.length,

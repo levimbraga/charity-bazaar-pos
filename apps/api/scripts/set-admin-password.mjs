@@ -17,6 +17,7 @@ import { pbkdf2Sync, randomBytes } from 'node:crypto';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { PUBLISH_CONFIG_ARGS, readPublishConfig } from './publish.mjs';
 
 /** The same as PBKDF2_ITERATIONS in src/crypto.ts, which says why. */
 export const ITERATIONS = 10_000;
@@ -129,8 +130,9 @@ async function main() {
   if (env === null) {
     wrangler([...execute, passwordSql(hash), '--local']);
   } else {
-    wrangler(['secret', 'put', SECRET, '--env', env], hash);
-    wrangler([...execute, passwordSql(null), '--remote', '--env', env]);
+    readPublishConfig();
+    wrangler(['secret', 'put', SECRET, '--env', env, ...PUBLISH_CONFIG_ARGS], hash);
+    wrangler([...execute, passwordSql(null), '--remote', '--env', env, ...PUBLISH_CONFIG_ARGS]);
   }
   console.log(
     `Senha do painel definida (${env ?? 'banco local'}). Quem estava logado precisa entrar de novo.`,

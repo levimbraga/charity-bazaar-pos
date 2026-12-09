@@ -1,19 +1,28 @@
-import { DEFAULT_CONTACTS, DEFAULT_TAG_SIZE } from '@caixa/domain/sync';
+import { DEFAULT_CONTACTS, DEFAULT_STORE_NAME, DEFAULT_TAG_SIZE } from '@caixa/domain/sync';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { getSharedSettings } from '../db/repo/settingsRepo';
 import type { TagSettings } from '../tagArt/buildTag';
 
 async function readTagSettings(): Promise<TagSettings> {
-  return (
-    (await getSharedSettings()) ?? {
-      contacts: DEFAULT_CONTACTS,
-      tagWidthMm: DEFAULT_TAG_SIZE.widthMm,
-      tagHeightMm: DEFAULT_TAG_SIZE.heightMm,
-    }
-  );
+  const shared = await getSharedSettings();
+  return {
+    storeName: shared?.storeName || DEFAULT_STORE_NAME,
+    contacts: shared?.contacts ?? DEFAULT_CONTACTS,
+    tagWidthMm: shared?.tagWidthMm ?? DEFAULT_TAG_SIZE.widthMm,
+    tagHeightMm: shared?.tagHeightMm ?? DEFAULT_TAG_SIZE.heightMm,
+  };
 }
 
-/** Contacts and size of the tag, as chosen in the admin panel. Undefined until loaded. */
+/** Name, contacts and size of the tag, as chosen in the admin panel. Undefined until loaded. */
 export function useTagSettings(): TagSettings | undefined {
   return useLiveQuery(readTagSettings, []);
+}
+
+async function readStoreName(): Promise<string> {
+  return (await getSharedSettings())?.storeName || DEFAULT_STORE_NAME;
+}
+
+/** The bazaar's name, as chosen in the admin panel (Configurações). */
+export function useStoreName(): string {
+  return useLiveQuery(readStoreName, [], DEFAULT_STORE_NAME);
 }

@@ -1,9 +1,9 @@
 // Caixa do Bazar: one Worker serves the app (static files of apps/web/dist)
 // and the API under /api/*, on the same origin.
 //
-// The top level is the LOCAL environment (wrangler dev, e2e tests).
-// `--env staging` and `--env production` are the published ones; their
-// database ids are filled in by the person who publishes (README, "Publicar").
+// This file is the LOCAL environment only (wrangler dev, tests, e2e). The published
+// environments (staging, production) live in wrangler.local.jsonc, ignored by git,
+// made from wrangler.example.jsonc: the ids of the Cloudflare account never get here.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "caixa-bazar-local",
@@ -33,32 +33,4 @@
       "migrations_dir": "migrations",
     },
   ],
-  "env": {
-    "staging": {
-      "name": "caixa-bazar-staging",
-      "workers_dev": true,
-      "vars": { "ENVIRONMENT": "staging", "ALLOW_TEST_RESET": "0" },
-      "d1_databases": [
-        {
-          "binding": "DB",
-          "database_name": "caixa-bazar-staging",
-          "database_id": "<your-staging-d1-database-id>",
-          "migrations_dir": "migrations",
-        },
-      ],
-    },
-    "production": {
-      "name": "caixa-bazar",
-      "workers_dev": true,
-      "vars": { "ENVIRONMENT": "production", "ALLOW_TEST_RESET": "0" },
-      "d1_databases": [
-        {
-          "binding": "DB",
-          "database_name": "caixa-bazar",
-          "database_id": "PREENCHER-COM-O-ID-DO-BANCO-DE-PRODUCAO",
-          "migrations_dir": "migrations",
-        },
-      ],
-    },
-  },
 }

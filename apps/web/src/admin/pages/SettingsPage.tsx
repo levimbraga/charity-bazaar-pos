@@ -1,4 +1,5 @@
 import { ADMIN_PASSWORD_HINT, ADMIN_PASSWORD_MAX, ADMIN_PASSWORD_MIN } from '@caixa/domain/schemas';
+import { STORE_NAME_MAX } from '@caixa/domain/sync';
 import { useId, useState, type FormEvent } from 'react';
 import { Button } from '../../components/Button';
 import { useToast } from '../../components/toastContext';
@@ -207,6 +208,72 @@ function PasswordForm() {
   );
 }
 
+function StoreNameForm({ current, onSaved }: { current: string; onSaved: () => void }) {
+  const toast = useToast();
+  const nameId = useId();
+  const [name, setName] = useState(current);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (busy) return;
+    const storeName = name.trim();
+    if (storeName === '') return setError('Escreva o nome do bazar.');
+    setBusy(true);
+    try {
+      await adminApi.updateSettings({ storeName });
+      toast.show({
+        kind: 'success',
+        message: 'Nome salvo. Chega aos computadores do caixa em alguns segundos.',
+        durationMs: 7000,
+      });
+      onSaved();
+    } catch (failure) {
+      setError(adminErrorMessage(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card title="Nome do bazar">
+      <p className="mb-3 text-slate-700">
+        Aparece nas etiquetas, no resumo do dia, no relatório do mês e nos arquivos da gráfica.
+      </p>
+      <form onSubmit={(event) => void submit(event)} noValidate className="space-y-3">
+        <div>
+          <label htmlFor={nameId} className="mb-1 block font-semibold">
+            Nome
+          </label>
+          <input
+            id={nameId}
+            type="text"
+            autoComplete="off"
+            maxLength={STORE_NAME_MAX}
+            value={name}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? `${nameId}-error` : undefined}
+            onChange={(event) => {
+              setName(event.target.value);
+              setError(null);
+            }}
+            className={fieldClass(error !== null)}
+          />
+        </div>
+        {error && (
+          <p id={`${nameId}-error`} role="alert" className="font-semibold text-danger">
+            {error}
+          </p>
+        )}
+        <Button type="submit" variant="primary" disabled={busy}>
+          {busy ? 'Salvando…' : 'Salvar nome'}
+        </Button>
+      </form>
+    </Card>
+  );
+}
+
 export default function SettingsPage() {
   const { signOut } = useAdminSession();
   const query = useAdminData('settings', adminApi.settings);
@@ -216,7 +283,10 @@ export default function SettingsPage() {
       <div className="space-y-3">
         <QueryView query={query}>
           {({ settings }) => (
-            <PinForm isDefault={settings.pinHash === ''} onSaved={() => void query.reload()} />
+            <>
+              <StoreNameForm current={settings.storeName} onSaved={() => void query.reload()} />
+              <PinForm isDefault={settings.pinHash === ''} onSaved={() => void query.reload()} />
+            </>
           )}
         </QueryView>
         <PasswordForm />

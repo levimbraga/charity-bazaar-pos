@@ -9,6 +9,7 @@ import {
 } from '@caixa/domain/closing';
 import {
   DEFAULT_CONTACTS,
+  DEFAULT_STORE_NAME,
   DEFAULT_TAG_SIZE,
   type SaleBundle,
   type ServerCashDay,
@@ -60,13 +61,21 @@ export function metaFrom(rows: readonly MetaRow[]): { seq: number; configSeq: nu
 
 export const SETTING_KEYS = {
   pinHash: 'pin_hash',
+  storeName: 'store_name',
   contacts: 'contacts',
   tagSize: 'tag_size',
   /** Secret: never selected by the queries below and never part of a backup. */
   adminPassword: 'admin_password',
 } as const;
 
-const SHARED_KEYS = `'${SETTING_KEYS.pinHash}', '${SETTING_KEYS.contacts}', '${SETTING_KEYS.tagSize}'`;
+const SHARED_KEYS = [
+  SETTING_KEYS.pinHash,
+  SETTING_KEYS.storeName,
+  SETTING_KEYS.contacts,
+  SETTING_KEYS.tagSize,
+]
+  .map((key) => `'${key}'`)
+  .join(', ');
 
 export interface SettingRow {
   key: string;
@@ -87,6 +96,7 @@ export function sharedSettings(rows: readonly SettingRow[]): SharedSettings {
   const tag = parseJson(valueOf(SETTING_KEYS.tagSize), DEFAULT_TAG_SIZE);
   return {
     pinHash: valueOf(SETTING_KEYS.pinHash) ?? '',
+    storeName: valueOf(SETTING_KEYS.storeName) || DEFAULT_STORE_NAME,
     contacts: parseJson(valueOf(SETTING_KEYS.contacts), DEFAULT_CONTACTS),
     tagWidthMm: tag.widthMm,
     tagHeightMm: tag.heightMm,

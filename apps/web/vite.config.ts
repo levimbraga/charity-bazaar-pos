@@ -60,7 +60,7 @@ export default defineConfig({
       manifest: {
         name: 'Caixa do Bazar',
         short_name: 'Caixa',
-        description: 'Caixa do bazar beneficente da Casa Transitória',
+        description: 'Caixa do bazar beneficente',
         lang: 'pt-BR',
         display: 'standalone',
         start_url: '/',

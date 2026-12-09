@@ -17,6 +17,7 @@ import {
 } from '@caixa/domain/labels';
 import type { LabelTemplate, PriceTier } from '@caixa/domain/types';
 import { useAppSettings } from '../../hooks/useAppSettings';
+import { useStoreName } from '../../hooks/useTagSettings';
 import { useTemplates } from '../../hooks/useTemplates';
 import { useTiers } from '../../hooks/useTiers';
 import { encodeCode128 } from '../../lib/code128';
@@ -57,6 +58,7 @@ function Builder({
   showStoreName: boolean;
 }) {
   const navigate = useNavigate();
+  const storeName = useStoreName();
   const templateSelectId = useId();
   const [saved] = useState(loadPrintJob);
   const activeTiers = useMemo(() => tiers.filter((tier) => tier.active), [tiers]);
@@ -360,7 +362,7 @@ function Builder({
                       checked={showStoreName}
                       onChange={(event) => void setShowStoreNameOnLabels(event.target.checked)}
                     />
-                    Mostrar “Bazar Casa Transitória” na etiqueta
+                    Mostrar “{storeName}” na etiqueta
                   </label>
                   <label className="flex min-h-11 items-center gap-2">
                     <input

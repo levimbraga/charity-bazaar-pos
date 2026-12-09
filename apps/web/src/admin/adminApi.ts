@@ -21,6 +21,7 @@ import type { DaySummaryResponse, SaleBundle, SharedSettings } from '@caixa/doma
 import type { CashDayId, ISODateTime, PriceTier } from '@caixa/domain/types';
 import { ApiError, apiRequest } from '../sync/api';
 import { withServerRetry, type RetryOptions } from '../sync/retry';
+import { rememberStoreName } from './storeName';
 
 export type {
   AdminTerminal,
@@ -88,6 +89,12 @@ type ClosingCounts = Pick<
   'countedCashCents' | 'cardMachineTotals' | 'pixCheckedCents'
 >;
 
+/** Keeps the bazaar's name for the frame of the panel and the sign-in screen. */
+function remembered<T extends { settings: SharedSettings }>(response: T): T {
+  rememberStoreName(response.settings.storeName);
+  return response;
+}
+
 export const adminApi = {
   /** Not through `call`: a wrong password is an answer, not an expired session. */
   login: (password: string) =>
@@ -118,9 +125,9 @@ export const adminApi = {
     call<{ terminal: AdminTerminal }>('PATCH', `/terminals/${id}`, changes),
   createPairingCode: () => call<{ code: string; expiresAt: ISODateTime }>('POST', '/pairing-codes'),
 
-  settings: () => call<{ settings: SharedSettings }>('GET', '/settings'),
+  settings: () => call<{ settings: SharedSettings }>('GET', '/settings').then(remembered),
   updateSettings: (changes: SettingsUpdateRequest) =>
-    call<{ settings: SharedSettings }>('PUT', '/settings', changes),
+    call<{ settings: SharedSettings }>('PUT', '/settings', changes).then(remembered),
 
   backupIndex: () => call<BackupIndexResponse>('GET', '/backup'),
 

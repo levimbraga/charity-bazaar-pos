@@ -13,6 +13,7 @@ import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { PUBLISH_CONFIG_ARGS } from './publish.mjs';
 
 const BUDGET_MS = 10;
 /** `wrangler tail` shows about one request per second and drops the others. */
@@ -82,7 +83,7 @@ function openTail() {
   const samples = [];
   const child = spawn(
     'pnpm',
-    ['exec', 'wrangler', 'tail', '--env', 'staging', '--format', 'json'],
+    ['exec', 'wrangler', 'tail', '--env', 'staging', '--format', 'json', ...PUBLISH_CONFIG_ARGS],
     { cwd, stdio: ['ignore', 'pipe', 'inherit'], detached: true },
   );
   let text = '';

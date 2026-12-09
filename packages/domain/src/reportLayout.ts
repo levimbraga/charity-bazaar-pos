@@ -33,8 +33,6 @@ export interface ReportColumn {
   total: 'sum' | 'label' | 'none';
 }
 
-export const ORGANIZATION_NAME = 'Bazar Casa Transitória';
-
 export const MONTH_REPORT_COLUMNS: readonly ReportColumn[] = [
   { key: 'date', header: 'Data', shortHeader: 'Data', kind: 'date', width: 12, total: 'label' },
   {
@@ -113,9 +111,9 @@ export const MONTH_REPORT_COLUMNS: readonly ReportColumn[] = [
 ];
 
 export const MONTH_REPORT_LAYOUT = {
-  organization: ORGANIZATION_NAME,
   /** "Bazar Casa Transitória — Relatório de dezembro de 2026" */
-  title: (month: MonthKey): string => `${ORGANIZATION_NAME} — Relatório de ${formatMonth(month)}`,
+  title: (month: MonthKey, storeName: string): string =>
+    `${storeName} — Relatório de ${formatMonth(month)}`,
   sheetName: 'Dia a dia',
   totalLabel: 'Total do mês',
   columns: MONTH_REPORT_COLUMNS,

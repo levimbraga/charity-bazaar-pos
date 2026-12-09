@@ -1,5 +1,6 @@
 // The back of the print-shop tag: price, barcode and contacts, in millimetres
-// from the top left corner. The layout follows docs/referencia/tag-atual.pdf.
+// from the top left corner. The layout follows the tag the bazaar
+// already uses (a local copy for reference stays in docs/referencia/, ignored by git).
 // It is only geometry: the PDF file and the preview on the screen draw the same
 // list of shapes, so what is approved on the screen is what is printed.
 //

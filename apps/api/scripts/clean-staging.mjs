@@ -12,10 +12,9 @@
 // asked, it takes no arguments, and it stops if the configuration is not the
 // staging one.
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { databaseId } from './publish.mjs';
+import { PUBLISH_CONFIG_ARGS, databaseId, readPublishConfig } from './publish.mjs';
 
 const API_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -38,7 +37,7 @@ export function assertStagingOnly(argv, configText) {
   }
   if (staging === production) {
     throw new Error(
-      'O staging e a produção estão com o mesmo banco em wrangler.jsonc. Nada foi apagado.',
+      'O staging e a produção estão com o mesmo banco em wrangler.local.jsonc. Nada foi apagado.',
     );
   }
 }
@@ -71,11 +70,12 @@ export const CLEAN_SQL = [
 ];
 
 export function cleanStaging(argv = []) {
-  assertStagingOnly(argv, readFileSync(path.join(API_DIR, 'wrangler.jsonc'), 'utf8'));
+  assertStagingOnly(argv, readPublishConfig());
   execFileSync(
     'pnpm',
     [
       ...['exec', 'wrangler', 'd1', 'execute', 'caixa-bazar-staging', '--env', 'staging'],
+      ...PUBLISH_CONFIG_ARGS,
       ...['--remote', '--yes', '--command', `${CLEAN_SQL.join(';\n')};`],
     ],
     { cwd: API_DIR, stdio: ['ignore', 'ignore', 'inherit'] },

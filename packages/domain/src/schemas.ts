@@ -21,7 +21,7 @@ import {
   OPERATOR_NAME_MAX,
   OPERATOR_NAME_MIN,
 } from './sales';
-import { PUSH_MAX_OPS, type PushRequest, type SyncOp } from './sync';
+import { PUSH_MAX_OPS, STORE_NAME_MAX, type PushRequest, type SyncOp } from './sync';
 import { MAX_TIER_LABEL_LENGTH, TIER_COLORS } from './tiers';
 import type { TierColorKey } from './types';
 
@@ -231,6 +231,7 @@ export const TAG_HEIGHT_RANGE_MM = { min: 40, max: 200 } as const;
 const contact = v.pipe(v.string(), v.trim(), v.maxLength(TAG_CONTACT_MAX));
 export const SettingsUpdateSchema = v.object({
   pin: v.optional(v.pipe(v.string(), v.regex(PIN_PATTERN))),
+  storeName: v.optional(v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(STORE_NAME_MAX))),
   contacts: v.optional(v.object({ whatsapp: contact, facebook: contact, instagram: contact })),
   tagWidthMm: v.optional(
     v.pipe(v.number(), v.minValue(TAG_WIDTH_RANGE_MM.min), v.maxValue(TAG_WIDTH_RANGE_MM.max)),

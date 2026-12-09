@@ -2,10 +2,12 @@ import { useId, useState, type FormEvent } from 'react';
 import { Button } from '../../components/Button';
 import { adminApi } from '../adminApi';
 import { loginErrorMessage } from '../adminText';
+import { useRememberedStoreName } from '../storeName';
 
 /** The only screen of the panel that works without the password. */
 export function LoginPage({ expired, onSignedIn }: { expired: boolean; onSignedIn: () => void }) {
   const passwordId = useId();
+  const storeName = useRememberedStoreName();
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [visible, setVisible] = useState(false);
@@ -32,9 +34,7 @@ export function LoginPage({ expired, onSignedIn }: { expired: boolean; onSignedI
 
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-md flex-col justify-center p-5">
-      <p className="text-sm font-semibold tracking-wide text-muted uppercase">
-        Bazar Casa Transitória
-      </p>
+      <p className="text-sm font-semibold tracking-wide text-muted uppercase">{storeName}</p>
       <h1 className="text-3xl font-bold">Painel do Bazar</h1>
       <p className="mt-2 mb-5 text-lg text-slate-700">
         Para a responsável: vendas de hoje, relatório do mês, faixas de preço e computadores do

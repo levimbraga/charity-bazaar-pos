@@ -6,6 +6,7 @@ import { useToast } from '../../components/toastContext';
 import { MOVEMENT_LABEL, formatSaleNumber, isDayOpen } from '@caixa/domain/cashDay';
 import { dayKeyOfCashDay, formatDayKey, isCashDayId, weekdayName } from '@caixa/domain/dates';
 import { useDayView, useTerminals } from '../../hooks/useRegister';
+import { useStoreName } from '../../hooks/useTagSettings';
 import { errorMessage } from '../../lib/errorMessages';
 import { formatBRL, formatDate, formatDateTime, formatTime } from '../../lib/format';
 import { downloadDayCsv } from '../backup/exportActions';
@@ -17,6 +18,7 @@ export default function ResumoPage() {
   const { dayId } = useParams();
   const view = useDayView(isCashDayId(dayId) ? dayId : null);
   const terminals = useTerminals();
+  const storeName = useStoreName();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
 
@@ -74,7 +76,7 @@ export default function ResumoPage() {
     <section className="mx-auto grid w-full max-w-5xl items-start gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_17rem] print:block print:max-w-none print:p-0">
       <div className="rounded-lg border border-line bg-white p-5 print:border-0 print:p-0">
         <p className="text-sm font-semibold tracking-wide text-muted uppercase">
-          Bazar Casa Transitória — Fechamento do dia
+          {storeName} — Fechamento do dia
         </p>
         <h1 className="text-3xl font-bold print:text-2xl">
           Resumo do dia {formatDayKey(dayKey)} ({weekdayName(dayKey)})

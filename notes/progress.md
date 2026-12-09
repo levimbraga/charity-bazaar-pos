@@ -159,7 +159,7 @@
 
 ## F2-M1 — Workspace (concluído)
 
-- `docs/referencia/tag-atual.pdf`: cópia da tag atual (em Downloads o arquivo se chama `arquivo-original.pdf`).
+- `docs/referencia/`: cópia local da tag atual, só para consulta (fora do git).
 - Workspace pnpm: `apps/web` (o PWA da fase 1, sem mudança de comportamento), `packages/domain` (as regras puras,
   agora importadas como `@caixa/domain/...`) e `apps/api` (por enquanto só o esqueleto).
 - Os construtores de teste (`factories.ts`) foram para `packages/domain/src/test/`, porque os testes do domínio e

@@ -5,10 +5,18 @@ import type { SaleBundle } from '@caixa/domain/sync';
 import type { PriceTier } from '@caixa/domain/types';
 import { parseStaging } from '../../api/scripts/measure-cpu.mjs';
 
+function stagingAddress(): string {
+  const address = process.env.STAGING_URL;
+  if (!address) {
+    throw new Error(
+      'Set STAGING_URL to the staging address, e.g. https://<your-worker>.workers.dev',
+    );
+  }
+  return address;
+}
+
 /** `parseStaging` refuses any address that is not the staging one. */
-export const STAGING: string = parseStaging(
-  process.env.STAGING_URL ?? 'https://<your-worker>.workers.dev',
-);
+export const STAGING: string = parseStaging(stagingAddress());
 // Cloudflare refuses the default names of some programs (error 1010).
 const HEADERS = { 'User-Agent': 'caixa-bazar-staging-test/1.0', Origin: STAGING };
 

@@ -71,7 +71,7 @@ relatório de até 5 linhas.
 
 ### M1 — Workspace
 
-- Copiar a tag de referência para `docs/referencia/tag-atual.pdf` (commit próprio).
+- Guardar uma cópia local da tag de referência em `docs/referencia/` (pasta ignorada pelo git).
 - `pnpm-workspace.yaml`; mover o PWA para `apps/web/` (`src`, `e2e`, `public`, `scripts`, configs); mover
   `src/domain` para `packages/domain/src`; criar `apps/api/` vazio (Worker "hello" + config).
 - Arquivos: `package.json` (raiz, scripts que delegam), `apps/web/*`, `packages/domain/package.json`,
@@ -145,7 +145,7 @@ relatório de até 5 linhas.
 1. **"Pages + Workers" × documentação atual.** A doc do Cloudflare hoje recomenda um Worker com arquivos
    estáticos (`assets`) para SPA + API. Uso **um Worker só**: mesma origem sem CORS, um deploy, e o
    `wrangler dev` serve app + API para o e2e. Continua tudo numa conta Cloudflare, sem custo.
-2. **Nome do arquivo da tag.** Em Downloads ele se chama `arquivo-original.pdf` (com espaços, não `_`). Usei esse.
+2. **Arquivo da tag.** Usei como referência a arte original da tag, guardada só na cópia local.
 3. **"Cada linha tem `server_seq`".** Peças e pagamentos são filhos imutáveis da venda e viajam junto com ela;
    o `server_seq` fica na venda, no movimento, no dia, na faixa e na configuração.
 4. **Dia esquecido × fechamento só com internet × "nunca bloquear o caixa".** Com internet, o sistema pede para

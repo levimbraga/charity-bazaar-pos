@@ -176,6 +176,28 @@ describe('password of the panel', () => {
   });
 });
 
+describe('name of the bazaar', () => {
+  it('is a setting of the panel, shown in its frame and sent to the computers', async () => {
+    const user = userEvent.setup();
+    openPanel('/admin/config', { signedIn: true });
+    const name = await screen.findByLabelText('Nome');
+    expect((name as HTMLInputElement).value).toBe('Bazar Casa Transitória');
+    await user.clear(name);
+    await user.click(screen.getByRole('button', { name: 'Salvar nome' }));
+    expect((await pageAlert()).textContent).toBe('Escreva o nome do bazar.');
+    await user.type(name, 'Bazar Beneficente');
+    await user.click(screen.getByRole('button', { name: 'Salvar nome' }));
+    expect(await screen.findByText(/Nome salvo/)).toBeDefined();
+    expect(within(screen.getByRole('banner')).getByText('Bazar Beneficente')).toBeDefined();
+    const stored = await server.call<{ settings: { storeName: string } }>(
+      'GET',
+      '/api/admin/settings',
+      { admin: true },
+    );
+    expect(stored.body.settings.storeName).toBe('Bazar Beneficente');
+  });
+});
+
 describe('price tiers', () => {
   it('warns about the labels and the print-shop tags before changing a price', async () => {
     const user = userEvent.setup();

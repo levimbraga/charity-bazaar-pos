@@ -1,0 +1,68 @@
+// Caixa do Bazar: one Worker serves the app (static files of apps/web/dist)
+// and the API under /api/*, on the same origin.
+//
+// Template of wrangler.local.jsonc, the file used to publish. Copy it:
+//   cp wrangler.example.jsonc wrangler.local.jsonc
+// and fill in the database ids of your account (`wrangler d1 create ...`).
+// wrangler.local.jsonc is ignored by git: the ids of your account stay on your computer.
+//
+// The top level is the LOCAL environment, the same as wrangler.jsonc (a test checks it).
+// `--env staging` and `--env production` are the published ones.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "caixa-bazar-local",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  // The address is <name>.<account>.workers.dev. No extra address for each old
+  // version: it would be one more door to the same database.
+  // Off at this level: publishing without --env would put the local configuration online.
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": {
+    "directory": "../web/dist",
+    "not_found_handling": "single-page-application",
+    // Only the API runs code; everything else is a static file (free and fast).
+    "run_worker_first": ["/api/*"],
+  },
+  "vars": {
+    "ENVIRONMENT": "local",
+    // Enables POST /api/test/reset and the x-test-now header. "0" in the published ones, for good.
+    "ALLOW_TEST_RESET": "1",
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "caixa-bazar-local",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations",
+    },
+  ],
+  "env": {
+    "staging": {
+      "name": "caixa-bazar-staging",
+      "workers_dev": true,
+      "vars": { "ENVIRONMENT": "staging", "ALLOW_TEST_RESET": "0" },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "caixa-bazar-staging",
+          "database_id": "<your-staging-d1-database-id>",
+          "migrations_dir": "migrations",
+        },
+      ],
+    },
+    "production": {
+      "name": "caixa-bazar",
+      "workers_dev": true,
+      "vars": { "ENVIRONMENT": "production", "ALLOW_TEST_RESET": "0" },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "caixa-bazar",
+          "database_id": "<your-production-d1-database-id>",
+          "migrations_dir": "migrations",
+        },
+      ],
+    },
+  },
+}

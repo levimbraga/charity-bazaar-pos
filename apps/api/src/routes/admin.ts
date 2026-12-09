@@ -51,6 +51,7 @@ import {
   participantsStatement,
   salesPage,
   setSettingStatement,
+  sharedSettings,
   statusesFrom,
   type SettingRow,
 } from '../repo';
@@ -421,6 +422,10 @@ admin.put('/settings', async (c) => {
     );
     changed.push('pin');
   }
+  if (body.value.storeName !== undefined) {
+    statements.push(setSettingStatement(db, SETTING_KEYS.storeName, body.value.storeName, now));
+    changed.push('storeName');
+  }
   if (body.value.contacts !== undefined) {
     statements.push(
       setSettingStatement(db, SETTING_KEYS.contacts, JSON.stringify(body.value.contacts), now),
@@ -502,7 +507,7 @@ admin.get('/month', async (c) => {
   const inMonth = 'day_key >= ?1 AND day_key <= ?2';
   const range = (key: string): [string, string] => [`${key}-01`, `${key}-31`];
   const previous = previousMonth(month);
-  const [current, before] = await db.batch([
+  const [current, before, name] = await db.batch([
     db.prepare(`SELECT * FROM cash_days WHERE ${inMonth} ORDER BY day_key`).bind(...range(month)),
     // Only the total of the previous month is shown: the database reads it out of the summaries.
     db
@@ -511,7 +516,9 @@ admin.get('/month', async (c) => {
          FROM cash_days WHERE ${inMonth} ORDER BY day_key`,
       )
       .bind(...range(previous)),
+    db.prepare('SELECT key, value FROM settings WHERE key = ?1').bind(SETTING_KEYS.storeName),
   ]);
+  const { storeName } = sharedSettings(rowsOf<SettingRow>(name));
   const rows = rowsOf<DayRow>(current);
   const rowsBefore = rowsOf<Pick<DayRow, 'id' | 'closed_at'> & { gross_cents: number | null }>(
     before,
@@ -548,6 +555,7 @@ admin.get('/month', async (c) => {
             (total, row) => total + (row.gross_cents ?? openBefore.get(row.id)?.grossCents ?? 0),
             0,
           ),
+      storeName,
     ),
     days,
   };

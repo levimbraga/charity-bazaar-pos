@@ -447,7 +447,7 @@ em impressora preto e branco. Há um PDF de exemplo em [`docs/exemplo-etiquetas.
 ### Tag da gráfica
 
 Tela **Etiquetas → Arte para a gráfica** (no caixa, mesmo sem internet) ou **Tags** (no painel). Gera o **verso** da tag
-com o valor grande e o código de barras, seguindo a tag atual ([`docs/referencia/tag-atual.pdf`](docs/referencia/tag-atual.pdf)).
+com o valor grande e o código de barras, seguindo a tag atual (a arte original fica só na cópia local, em `docs/referencia/`).
 A frente continua a mesma.
 
 1. Marque os valores e toque em "Baixar a arte": um PDF vetorial, uma página por valor, no tamanho real

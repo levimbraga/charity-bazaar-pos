@@ -20,7 +20,8 @@ import {
 
 const CONTACTS = {
   whatsapp: '(11) 90000-0000',
-  facebook: 'Seu Bazar',
+  // Long enough to need two lines, like the real name of the bazaar's page.
+  facebook: 'Bazar Beneficente da Cidade de Exemplo',
   instagram: 'seu.bazar',
 };
 // 90 modules, the length of a Code 128 with 5 characters.

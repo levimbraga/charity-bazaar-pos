@@ -2,14 +2,31 @@ node_modules
 dist
 dev-dist
 coverage
-playwright-report
-test-results
 *.local
 .DS_Store
 .vscode
 .idea
 .wrangler
+
+# Secrets and account details: never in git.
+.env*
 .dev.vars*
 !.dev.vars.example
-.env
-.env.*
+wrangler.local.*
+
+# Local material that is not ours to publish (the bazaar's original tag art)
+# and printouts that carry the address of a real deployment.
+docs/referencia/
+docs/kit-ensaio/
+
+# Test output: reports, traces, videos.
+playwright-report
+blob-report
+test-results
+*.trace.zip
+trace.zip
+
+# Backups.
+*.bundle
+*.bak
+backups/

@@ -36,6 +36,7 @@ async function unlock(pin = '1234') {
 async function setPanelPin(pin: string): Promise<void> {
   const shared: SharedSettings = {
     pinHash: await hashPin(pin),
+    storeName: 'Bazar de Exemplo',
     contacts: { whatsapp: '', facebook: '', instagram: '' },
     tagWidthMm: 49.8,
     tagHeightMm: 84.9,
