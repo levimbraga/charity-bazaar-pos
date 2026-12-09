@@ -1,4 +1,4 @@
-import type { ClosingCheck, DaySummary, DayTotals } from '@caixa/domain/closing';
+import type { ClosingCheck, DaySummary, DayTotals } from '@charity-bazaar-pos/domain/closing';
 import type { ReactNode } from 'react';
 import { formatBRL } from '../../lib/format';
 import { DifferenceMessage } from './DaySummaryTable';

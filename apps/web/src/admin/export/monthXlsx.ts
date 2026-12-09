@@ -1,8 +1,8 @@
 // Loaded only when someone asks for the Excel file (it brings the zip library with it).
-import type { MonthReport } from '@caixa/domain/monthReport';
-import { buildMonthWorkbook } from '@caixa/domain/monthWorkbook';
-import { MONTH_REPORT_LAYOUT } from '@caixa/domain/reportLayout';
-import type { ISODateTime } from '@caixa/domain/types';
+import type { MonthReport } from '@charity-bazaar-pos/domain/monthReport';
+import { buildMonthWorkbook } from '@charity-bazaar-pos/domain/monthWorkbook';
+import { MONTH_REPORT_LAYOUT } from '@charity-bazaar-pos/domain/reportLayout';
+import type { ISODateTime } from '@charity-bazaar-pos/domain/types';
 import { downloadBytes } from '../../lib/download';
 import { XLSX_MIME, writeXlsx } from './xlsx';
 

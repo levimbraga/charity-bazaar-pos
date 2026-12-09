@@ -2,11 +2,23 @@ import { useId, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
-import { MOVEMENT_LABEL, formatSaleNumber, isDayOpen } from '@caixa/domain/cashDay';
-import type { DayTotals } from '@caixa/domain/closing';
-import { cashDayIdFor, dayKeyOfCashDay, formatDayKey, weekdayName } from '@caixa/domain/dates';
-import type { ServerCashDay } from '@caixa/domain/sync';
-import type { CashDayId, Payment, Sale, SaleItem, Terminal, UUID } from '@caixa/domain/types';
+import { MOVEMENT_LABEL, formatSaleNumber, isDayOpen } from '@charity-bazaar-pos/domain/cashDay';
+import type { DayTotals } from '@charity-bazaar-pos/domain/closing';
+import {
+  cashDayIdFor,
+  dayKeyOfCashDay,
+  formatDayKey,
+  weekdayName,
+} from '@charity-bazaar-pos/domain/dates';
+import type { ServerCashDay } from '@charity-bazaar-pos/domain/sync';
+import type {
+  CashDayId,
+  Payment,
+  Sale,
+  SaleItem,
+  Terminal,
+  UUID,
+} from '@charity-bazaar-pos/domain/types';
 import { useDayView, useDays, useRegister, useTerminals } from '../../hooks/useRegister';
 import { PAYMENT_LABEL, formatBRL, formatTime, nowIso } from '../../lib/format';
 import { CancelSaleModal } from './CancelSaleModal';

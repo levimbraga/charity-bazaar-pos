@@ -5,7 +5,7 @@ import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { parseCount } from '../../components/count';
 import { CountField } from '../../components/CountField';
 import { setShowStoreNameOnLabels } from '../../db/repo/settingsRepo';
-import { InvalidTemplateError } from '@caixa/domain/errors';
+import { InvalidTemplateError } from '@charity-bazaar-pos/domain/errors';
 import {
   MAX_FULL_SHEETS,
   MAX_LOOSE_LABELS,
@@ -14,8 +14,8 @@ import {
   paginateLabels,
   templateProblems,
   type LabelJob,
-} from '@caixa/domain/labels';
-import type { LabelTemplate, PriceTier } from '@caixa/domain/types';
+} from '@charity-bazaar-pos/domain/labels';
+import type { LabelTemplate, PriceTier } from '@charity-bazaar-pos/domain/types';
 import { useAppSettings } from '../../hooks/useAppSettings';
 import { useStoreName } from '../../hooks/useTagSettings';
 import { useTemplates } from '../../hooks/useTemplates';

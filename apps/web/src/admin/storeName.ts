@@ -1,6 +1,6 @@
 // The bazaar's name in the panel's own frame. The panel remembers the last name the
 // server gave, so the sign-in screen (which cannot ask the server) shows it too.
-import { DEFAULT_STORE_NAME } from '@caixa/domain/sync';
+import { DEFAULT_STORE_NAME } from '@charity-bazaar-pos/domain/sync';
 import { useEffect, useState } from 'react';
 
 const KEY = 'painel.storeName';

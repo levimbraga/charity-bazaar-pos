@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { StorageProtection } from '../../components/StorageProtection';
 import { checkAllSalesIntegrity } from '../../db/repo/salesRepo';
-import type { IntegrityIssue } from '@caixa/domain/closing';
+import type { IntegrityIssue } from '@charity-bazaar-pos/domain/closing';
 import { useBackupStatus } from '../../hooks/useBackupStatus';
 import { useStoreName } from '../../hooks/useTagSettings';
 import { formatDateTime } from '../../lib/format';

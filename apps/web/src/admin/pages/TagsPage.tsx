@@ -1,5 +1,9 @@
-import { TAG_CONTACT_MAX, TAG_HEIGHT_RANGE_MM, TAG_WIDTH_RANGE_MM } from '@caixa/domain/schemas';
-import type { SharedSettings } from '@caixa/domain/sync';
+import {
+  TAG_CONTACT_MAX,
+  TAG_HEIGHT_RANGE_MM,
+  TAG_WIDTH_RANGE_MM,
+} from '@charity-bazaar-pos/domain/schemas';
+import type { SharedSettings } from '@charity-bazaar-pos/domain/sync';
 import { useId, useState, type FormEvent } from 'react';
 import { Button } from '../../components/Button';
 import { useToast } from '../../components/toastContext';

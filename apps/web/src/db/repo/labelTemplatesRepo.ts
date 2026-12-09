@@ -1,6 +1,6 @@
-import { InvalidTemplateError } from '@caixa/domain/errors';
-import { validateTemplate } from '@caixa/domain/labels';
-import type { LabelTemplate } from '@caixa/domain/types';
+import { InvalidTemplateError } from '@charity-bazaar-pos/domain/errors';
+import { validateTemplate } from '@charity-bazaar-pos/domain/labels';
+import type { LabelTemplate } from '@charity-bazaar-pos/domain/types';
 import { db, newId } from '../schema';
 
 /** Default first, then by name. */

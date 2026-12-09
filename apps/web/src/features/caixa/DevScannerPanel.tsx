@@ -1,4 +1,4 @@
-import type { PriceTier } from '@caixa/domain/types';
+import type { PriceTier } from '@charity-bazaar-pos/domain/types';
 import { simulateScan } from '../../lib/simulateScan';
 
 /**

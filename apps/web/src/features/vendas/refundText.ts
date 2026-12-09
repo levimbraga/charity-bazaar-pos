@@ -1,4 +1,4 @@
-import type { Payment } from '@caixa/domain/types';
+import type { Payment } from '@charity-bazaar-pos/domain/types';
 import { PAYMENT_LABEL, formatBRL } from '../../lib/format';
 
 /**

@@ -1,8 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { EmptyState } from '../../components/EmptyState';
 import { TagIcon } from '../../components/icons';
-import { lineSubtotal } from '@caixa/domain/cart';
-import type { Cart } from '@caixa/domain/types';
+import { lineSubtotal } from '@charity-bazaar-pos/domain/cart';
+import type { Cart } from '@charity-bazaar-pos/domain/types';
 import { formatBRL } from '../../lib/format';
 
 const stepClass =

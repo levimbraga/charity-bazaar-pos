@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { TerminalStatus } from '@caixa/domain/sync';
-import { T0 } from '@caixa/domain/test/factories';
+import type { TerminalStatus } from '@charity-bazaar-pos/domain/sync';
+import { T0 } from '@charity-bazaar-pos/domain/test/factories';
 import {
   agoText,
   describeTerminal,

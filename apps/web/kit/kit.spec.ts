@@ -3,7 +3,7 @@
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
-import { DEFAULT_CONTACTS, DEFAULT_TAG_SIZE } from '@caixa/domain/sync';
+import { DEFAULT_CONTACTS, DEFAULT_TAG_SIZE } from '@charity-bazaar-pos/domain/sync';
 import { expect, test, type Page } from '@playwright/test';
 import { PDFDocument } from 'pdf-lib';
 import { STAGING } from '../e2e-staging/admin';
@@ -23,7 +23,7 @@ const docs = path.join(here, '../../../docs');
 const out = path.join(docs, 'kit-ensaio');
 const read = (file: string) => readFileSync(path.join(here, file), 'utf8');
 const image = (file: string) =>
-  `data:image/png;base64,${readFileSync(path.join(docs, 'screenshots', file)).toString('base64')}`;
+  `data:image/png;base64,${readFileSync(path.join(docs, 'screenshots', 'todas', file)).toString('base64')}`;
 
 const options = {
   font: new Uint8Array(readFileSync(path.join(here, '../src/assets/fonts/BebasNeue-Regular.ttf'))),
@@ -112,7 +112,7 @@ test('how to link a computer: one page, and the QR code opens the panel', async 
 });
 
 test('operator guide: the same file the e2e tests check', () => {
-  const guide = path.join(docs, 'guia-do-operador.pdf');
+  const guide = path.join(docs, 'pt-BR', 'guia-do-operador.pdf');
   expectA4(readFileSync(guide), 1);
   copyFileSync(guide, path.join(out, '3-guia-do-operador.pdf'));
 });

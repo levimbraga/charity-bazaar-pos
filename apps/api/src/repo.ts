@@ -6,7 +6,7 @@ import {
   type DaySummary,
   type LateTotals,
   type TerminalTotals,
-} from '@caixa/domain/closing';
+} from '@charity-bazaar-pos/domain/closing';
 import {
   DEFAULT_CONTACTS,
   DEFAULT_STORE_NAME,
@@ -15,14 +15,14 @@ import {
   type ServerCashDay,
   type SharedSettings,
   type TerminalStatus,
-} from '@caixa/domain/sync';
+} from '@charity-bazaar-pos/domain/sync';
 import type {
   CashDay,
   CashMovementType,
   PaymentMethod,
   PriceTier,
   Terminal,
-} from '@caixa/domain/types';
+} from '@charity-bazaar-pos/domain/types';
 import { SEQ, rowsOf, type D1Like, type D1Result, type D1Statement } from './d1';
 import {
   TERMINAL_COLUMNS,

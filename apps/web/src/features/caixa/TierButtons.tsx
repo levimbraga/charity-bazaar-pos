@@ -1,5 +1,5 @@
-import { defaultTierLabel } from '@caixa/domain/tiers';
-import type { PriceTier } from '@caixa/domain/types';
+import { defaultTierLabel } from '@charity-bazaar-pos/domain/tiers';
+import type { PriceTier } from '@charity-bazaar-pos/domain/types';
 
 export interface TierButtonsProps {
   tiers: PriceTier[];

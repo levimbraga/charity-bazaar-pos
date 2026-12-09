@@ -1,8 +1,8 @@
 {
-  "name": "@caixa/api",
+  "name": "@charity-bazaar-pos/api",
   "private": true,
   "version": "0.2.0",
-  "description": "API do caixa do bazar (Cloudflare Worker + D1) que também serve o aplicativo",
+  "description": "API on a Cloudflare Worker with D1, which also serves the app",
   "license": "MIT",
   "type": "module",
   "exports": {
@@ -17,7 +17,7 @@
     "admin:set-password": "node scripts/set-admin-password.mjs"
   },
   "dependencies": {
-    "@caixa/domain": "workspace:*",
+    "@charity-bazaar-pos/domain": "workspace:*",
     "hono": "^4.13.24",
     "valibot": "^1.6.0"
   },

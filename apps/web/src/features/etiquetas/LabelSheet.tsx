@@ -4,9 +4,9 @@ import {
   layoutLabels,
   type LabelDesign,
   type LabelPosition,
-} from '@caixa/domain/labels';
-import { defaultTierLabel, tierColor } from '@caixa/domain/tiers';
-import type { LabelTemplate, PriceTier } from '@caixa/domain/types';
+} from '@charity-bazaar-pos/domain/labels';
+import { defaultTierLabel, tierColor } from '@charity-bazaar-pos/domain/tiers';
+import type { LabelTemplate, PriceTier } from '@charity-bazaar-pos/domain/types';
 import { useStoreName } from '../../hooks/useTagSettings';
 import { barRuns, encodeCode128 } from '../../lib/code128';
 

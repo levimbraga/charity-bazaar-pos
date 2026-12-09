@@ -1,5 +1,5 @@
-import { InvalidPinError } from '@caixa/domain/errors';
-import { PIN_SALT } from '@caixa/domain/sync';
+import { InvalidPinError } from '@charity-bazaar-pos/domain/errors';
+import { PIN_SALT } from '@charity-bazaar-pos/domain/sync';
 
 export const DEFAULT_PIN = '1234';
 export const PIN_LENGTH = 4;

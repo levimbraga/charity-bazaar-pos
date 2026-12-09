@@ -3,9 +3,9 @@ import { useEffect, useState } from 'react';
 import { getDayView, listDays, type DayView } from '../db/repo/cashDaysRepo';
 import { checkDayIntegrity } from '../db/repo/salesRepo';
 import { getRegisterSnapshot, listTerminals, type RegisterSnapshot } from '../db/repo/terminalRepo';
-import type { IntegrityIssue } from '@caixa/domain/closing';
-import type { ServerCashDay } from '@caixa/domain/sync';
-import type { CashDayId, Terminal } from '@caixa/domain/types';
+import type { IntegrityIssue } from '@charity-bazaar-pos/domain/closing';
+import type { ServerCashDay } from '@charity-bazaar-pos/domain/sync';
+import type { CashDayId, Terminal } from '@charity-bazaar-pos/domain/types';
 import { nowIso } from '../lib/format';
 
 const MINUTE_MS = 60_000;

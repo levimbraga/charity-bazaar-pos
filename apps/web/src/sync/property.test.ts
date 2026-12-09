@@ -10,13 +10,13 @@
 // The seed is fixed, so a failure can be replayed.
 import 'fake-indexeddb/auto';
 import { afterEach, describe, expect, it } from 'vitest';
-import { addCustom, addTier, cartTotal, emptyCart } from '@caixa/domain/cart';
-import { checkSalesIntegrity, type DaySummary } from '@caixa/domain/closing';
-import { SessionClosedError } from '@caixa/domain/errors';
-import { addPayment } from '@caixa/domain/payment';
-import { SALE_HOLD_MS } from '@caixa/domain/sync';
-import { DAY_ID, T0 } from '@caixa/domain/test/factories';
-import type { Cart, CashMovement, PaymentMethod, Sale } from '@caixa/domain/types';
+import { addCustom, addTier, cartTotal, emptyCart } from '@charity-bazaar-pos/domain/cart';
+import { checkSalesIntegrity, type DaySummary } from '@charity-bazaar-pos/domain/closing';
+import { SessionClosedError } from '@charity-bazaar-pos/domain/errors';
+import { addPayment } from '@charity-bazaar-pos/domain/payment';
+import { SALE_HOLD_MS } from '@charity-bazaar-pos/domain/sync';
+import { DAY_ID, T0 } from '@charity-bazaar-pos/domain/test/factories';
+import type { Cart, CashMovement, PaymentMethod, Sale } from '@charity-bazaar-pos/domain/types';
 import { getDayView, joinDay, openDay } from '../db/repo/cashDaysRepo';
 import { createMovement } from '../db/repo/movementsRepo';
 import { listProblems, pendingCount } from '../db/repo/outboxRepo';

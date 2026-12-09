@@ -1,7 +1,7 @@
-import { MOVEMENT_LABEL } from '@caixa/domain/cashDay';
-import { dayKeyOfCashDay, formatDayKey } from '@caixa/domain/dates';
-import { formatBRL } from '@caixa/domain/money';
-import type { SyncOp } from '@caixa/domain/sync';
+import { MOVEMENT_LABEL } from '@charity-bazaar-pos/domain/cashDay';
+import { dayKeyOfCashDay, formatDayKey } from '@charity-bazaar-pos/domain/dates';
+import { formatBRL } from '@charity-bazaar-pos/domain/money';
+import type { SyncOp } from '@charity-bazaar-pos/domain/sync';
 import type { SyncProblem } from '../../db/repo/outboxRepo';
 
 /** What the operation is, in the operator's words. `code` is this terminal's letter. */

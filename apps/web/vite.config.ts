@@ -92,7 +92,7 @@ export default defineConfig({
     target: 'es2022',
   },
   server: {
-    // `pnpm dev` talks to the API of `pnpm --filter @caixa/api dev` (wrangler dev).
+    // `pnpm dev` talks to the API of `pnpm --filter @charity-bazaar-pos/api dev` (wrangler dev).
     proxy: { '/api': 'http://localhost:8787' },
   },
   test: {

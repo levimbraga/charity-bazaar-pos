@@ -5,8 +5,8 @@ import {
   dayKeyOfCashDay,
   localDayKey,
   BAZAAR_TIME_ZONE,
-} from '@caixa/domain/dates';
-import { PENDING_MAX, parsePushEnvelope, parseSyncOp } from '@caixa/domain/schemas';
+} from '@charity-bazaar-pos/domain/dates';
+import { PENDING_MAX, parsePushEnvelope, parseSyncOp } from '@charity-bazaar-pos/domain/schemas';
 import {
   LATE_CANCEL_DAYS,
   LATE_RECORD_DAYS,
@@ -24,8 +24,8 @@ import {
   type RejectReason,
   type SyncOp,
   type WireMovement,
-} from '@caixa/domain/sync';
-import type { Sale } from '@caixa/domain/types';
+} from '@charity-bazaar-pos/domain/sync';
+import type { Sale } from '@charity-bazaar-pos/domain/types';
 import { Hono } from 'hono';
 import { requireTerminal } from '../auth';
 import { SEQ, bumpSeq, rowsOf, type D1Statement } from '../d1';

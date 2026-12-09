@@ -1,12 +1,16 @@
-import { isMonthKey, localDayKey, monthOfDay } from '@caixa/domain/dates';
-import { buildMonthCsv, type MonthDayRow, type MonthReport } from '@caixa/domain/monthReport';
+import { isMonthKey, localDayKey, monthOfDay } from '@charity-bazaar-pos/domain/dates';
+import {
+  buildMonthCsv,
+  type MonthDayRow,
+  type MonthReport,
+} from '@charity-bazaar-pos/domain/monthReport';
 import {
   MONTH_REPORT_COLUMNS,
   MONTH_REPORT_LAYOUT,
   monthReportCell,
   type ReportColumn,
-} from '@caixa/domain/reportLayout';
-import type { ISODateTime } from '@caixa/domain/types';
+} from '@charity-bazaar-pos/domain/reportLayout';
+import type { ISODateTime } from '@charity-bazaar-pos/domain/types';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { Button } from '../../components/Button';

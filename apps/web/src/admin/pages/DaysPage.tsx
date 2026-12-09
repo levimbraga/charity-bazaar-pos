@@ -5,7 +5,7 @@ import {
   localDayKey,
   monthOfDay,
   weekdayName,
-} from '@caixa/domain/dates';
+} from '@charity-bazaar-pos/domain/dates';
 import { Link, useSearchParams } from 'react-router';
 import { formatBRL, nowIso } from '../../lib/format';
 import { adminApi } from '../adminApi';

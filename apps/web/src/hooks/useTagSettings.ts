@@ -1,4 +1,8 @@
-import { DEFAULT_CONTACTS, DEFAULT_STORE_NAME, DEFAULT_TAG_SIZE } from '@caixa/domain/sync';
+import {
+  DEFAULT_CONTACTS,
+  DEFAULT_STORE_NAME,
+  DEFAULT_TAG_SIZE,
+} from '@charity-bazaar-pos/domain/sync';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { getSharedSettings } from '../db/repo/settingsRepo';
 import type { TagSettings } from '../tagArt/buildTag';

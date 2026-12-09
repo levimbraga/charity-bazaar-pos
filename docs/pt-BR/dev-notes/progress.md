@@ -391,3 +391,14 @@
 - **Testes:** `apps/api/test/suite-cut.ts` corta o pedido em cada ida ao banco (antes e depois) e repete, nos dois
   ambientes; `apps/web/src/sync/retry.test.ts` (regra das tentativas e servidor de verdade com a resposta cortada).
 - Verificação: typecheck, lint, formatação, 747 testes (1 pulado: 320 domínio + 174 API + 253 app) e 42 de ponta a ponta.
+
+## Repositório público: limpeza e documentação em inglês (09/12/2026)
+
+- **Auditoria e histórico:** backup em bundle; gitleaks e buscas manuais em todos os commits, mensagens, autores e PDFs;
+  limpeza do estado atual; histórico reescrito com `git filter-repo`; nova varredura sem achados (os 2 falsos positivos
+  de teste estão em `.gitleaksignore`). O backup antigo continua íntegro (`git bundle verify`).
+- **Código:** nome do bazar configurável no painel; contatos de exemplo na tag; `wrangler.local.jsonc` ignorado com
+  `wrangler.example.jsonc`; `STAGING_URL` obrigatório no teste do staging e no kit; pacotes `@charity-bazaar-pos/*`.
+- **Documentação:** README em inglês com 15 capturas de dados fictícios; manual e notas em `docs/pt-BR/`; `LICENSE`,
+  `SECURITY.md`, `CONTRIBUTING.md`, modelos de issue e CI (typecheck, lint, formatação e testes, sem segredos nem deploy).
+- Verificação: typecheck, lint, formatação, 750 testes (1 pulado), build e 42 de ponta a ponta; capturas (12 roteiros).

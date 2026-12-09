@@ -1,5 +1,5 @@
-import { PIN_SALT, type SharedSettings } from '@caixa/domain/sync';
-import type { ISODateTime, Setting } from '@caixa/domain/types';
+import { PIN_SALT, type SharedSettings } from '@charity-bazaar-pos/domain/sync';
+import type { ISODateTime, Setting } from '@charity-bazaar-pos/domain/types';
 import { DEFAULT_PIN, hashPin } from '../../lib/pin';
 import { db } from '../schema';
 

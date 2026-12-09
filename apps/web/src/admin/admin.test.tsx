@@ -4,8 +4,8 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { PriceTier } from '@caixa/domain/types';
-import { DAY_ID, T0 } from '@caixa/domain/test/factories';
+import type { PriceTier } from '@charity-bazaar-pos/domain/types';
+import { DAY_ID, T0 } from '@charity-bazaar-pos/domain/test/factories';
 import { configureApi } from '../sync/api';
 import { ADMIN_PASSWORD, startTestServer, type TestServer } from '../test/server';
 import AdminApp from './AdminApp';

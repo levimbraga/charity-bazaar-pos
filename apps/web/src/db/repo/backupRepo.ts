@@ -1,6 +1,6 @@
-import { serializeBackup } from '@caixa/domain/backup';
-import { daysBetween } from '@caixa/domain/dates';
-import type { BackupFile, ISODateTime } from '@caixa/domain/types';
+import { serializeBackup } from '@charity-bazaar-pos/domain/backup';
+import { daysBetween } from '@charity-bazaar-pos/domain/dates';
+import type { BackupFile, ISODateTime } from '@charity-bazaar-pos/domain/types';
 import { LEGACY_TABLES, db } from '../schema';
 import { SETTING_KEYS } from './settingsRepo';
 import type { Identity } from './terminalRepo';

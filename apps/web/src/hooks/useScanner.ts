@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, type KeyboardEvent, type RefObject } from 'react';
-import { normalizeScan } from '@caixa/domain/barcode';
+import { normalizeScan } from '@charity-bazaar-pos/domain/barcode';
 import { onBlockedScan } from '../lib/scanGuard';
 
 export interface UseScannerOptions {

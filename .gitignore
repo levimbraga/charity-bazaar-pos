@@ -30,3 +30,6 @@ trace.zip
 *.bundle
 *.bak
 backups/
+
+# Full screenshot set (pnpm screenshots); the README ones are copied to docs/screenshots/.
+docs/screenshots/todas/

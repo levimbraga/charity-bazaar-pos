@@ -1,10 +1,10 @@
 // Words of the "Fechar o dia" screen that depend on numbers: how each computer
 // stands and what was typed for the card machines. Pure, so they are tested alone.
-import type { DaySummary } from '@caixa/domain/closing';
-import { MAX_DRAWER_CENTS, parseBRLDetailed } from '@caixa/domain/money';
-import type { ClosingRequest } from '@caixa/domain/schemas';
-import { terminalReadiness, type TerminalStatus } from '@caixa/domain/sync';
-import type { CardMachineTotal, Cents, ISODateTime } from '@caixa/domain/types';
+import type { DaySummary } from '@charity-bazaar-pos/domain/closing';
+import { MAX_DRAWER_CENTS, parseBRLDetailed } from '@charity-bazaar-pos/domain/money';
+import type { ClosingRequest } from '@charity-bazaar-pos/domain/schemas';
+import { terminalReadiness, type TerminalStatus } from '@charity-bazaar-pos/domain/sync';
+import type { CardMachineTotal, Cents, ISODateTime } from '@charity-bazaar-pos/domain/types';
 import { formatDate, formatTime, records } from '../../lib/format';
 
 /** "agora", "há 20 s", "há 6 min", "há 3 h": how long ago something happened. */

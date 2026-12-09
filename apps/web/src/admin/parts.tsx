@@ -1,5 +1,5 @@
 // Pieces used by more than one screen of the panel.
-import type { DaySummary } from '@caixa/domain/closing';
+import type { DaySummary } from '@charity-bazaar-pos/domain/closing';
 import {
   dayKeyOfCashDay,
   formatDayKey,
@@ -10,9 +10,9 @@ import {
   previousMonth,
   weekdayName,
   type MonthKey,
-} from '@caixa/domain/dates';
-import type { TerminalStatus } from '@caixa/domain/sync';
-import type { ISODateTime } from '@caixa/domain/types';
+} from '@charity-bazaar-pos/domain/dates';
+import type { TerminalStatus } from '@charity-bazaar-pos/domain/sync';
+import type { ISODateTime } from '@charity-bazaar-pos/domain/types';
 import { Link } from 'react-router';
 import { describeTerminal } from '../features/sessao/closingText';
 import { TerminalsTable } from '../features/sessao/DayChecks';

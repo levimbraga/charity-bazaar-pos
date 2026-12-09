@@ -1,5 +1,9 @@
-import { ADMIN_PASSWORD_HINT, ADMIN_PASSWORD_MAX, ADMIN_PASSWORD_MIN } from '@caixa/domain/schemas';
-import { STORE_NAME_MAX } from '@caixa/domain/sync';
+import {
+  ADMIN_PASSWORD_HINT,
+  ADMIN_PASSWORD_MAX,
+  ADMIN_PASSWORD_MIN,
+} from '@charity-bazaar-pos/domain/schemas';
+import { STORE_NAME_MAX } from '@charity-bazaar-pos/domain/sync';
 import { useId, useState, type FormEvent } from 'react';
 import { Button } from '../../components/Button';
 import { useToast } from '../../components/toastContext';

@@ -4,9 +4,9 @@
 // (one transaction): if Cloudflare stops the Worker before it, the code is still
 // unused; after it, the terminal exists whole. The terminal sends the token it
 // will use, so the same code and token again answer with the same terminal.
-import { nextShortCode, validateTerminalName } from '@caixa/domain/cashDay';
-import { PairRequestSchema } from '@caixa/domain/schemas';
-import type { Terminal } from '@caixa/domain/types';
+import { nextShortCode, validateTerminalName } from '@charity-bazaar-pos/domain/cashDay';
+import { PairRequestSchema } from '@charity-bazaar-pos/domain/schemas';
+import type { Terminal } from '@charity-bazaar-pos/domain/types';
 import { Hono } from 'hono';
 import { randomToken, sha256Hex } from '../crypto';
 import { SEQ, rowsOf } from '../d1';

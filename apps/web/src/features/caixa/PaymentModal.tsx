@@ -4,8 +4,8 @@ import { applyKeypadKey } from '../../components/keypad';
 import { Modal } from '../../components/Modal';
 import { MoneyInput } from '../../components/MoneyInput';
 import { NumericKeypad } from '../../components/NumericKeypad';
-import { cartTotal } from '@caixa/domain/cart';
-import { formatDecimal, parseBRLDetailed } from '@caixa/domain/money';
+import { cartTotal } from '@charity-bazaar-pos/domain/cart';
+import { formatDecimal, parseBRLDetailed } from '@charity-bazaar-pos/domain/money';
 import {
   addPayment,
   canFinalize,
@@ -16,8 +16,8 @@ import {
   remainingBeforeCash,
   removePayment,
   totalChange,
-} from '@caixa/domain/payment';
-import { PAYMENT_METHODS, type Cart, type PaymentMethod } from '@caixa/domain/types';
+} from '@charity-bazaar-pos/domain/payment';
+import { PAYMENT_METHODS, type Cart, type PaymentMethod } from '@charity-bazaar-pos/domain/types';
 import { useHotkeys } from '../../hooks/useHotkeys';
 import { errorMessage } from '../../lib/errorMessages';
 import { PAYMENT_LABEL, formatBRL } from '../../lib/format';

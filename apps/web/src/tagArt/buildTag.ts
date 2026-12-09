@@ -1,6 +1,6 @@
-import type { SharedSettings } from '@caixa/domain/sync';
-import { designTag, tagProblems, type TagArt } from '@caixa/domain/tagArt';
-import type { PriceTier } from '@caixa/domain/types';
+import type { SharedSettings } from '@charity-bazaar-pos/domain/sync';
+import { designTag, tagProblems, type TagArt } from '@charity-bazaar-pos/domain/tagArt';
+import type { PriceTier } from '@charity-bazaar-pos/domain/types';
 import { barRuns, encodeCode128 } from '../lib/code128';
 
 /** What the art of the tag needs: the contacts and the size. */

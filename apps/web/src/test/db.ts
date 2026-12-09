@@ -1,8 +1,13 @@
 // Helpers for integration tests on fake-indexeddb.
 import 'fake-indexeddb/auto';
-import { T0 } from '@caixa/domain/test/factories';
-import type { ServerCashDay } from '@caixa/domain/sync';
-import type { ISODateTime, PriceTier, Terminal, TierColorKey } from '@caixa/domain/types';
+import { T0 } from '@charity-bazaar-pos/domain/test/factories';
+import type { ServerCashDay } from '@charity-bazaar-pos/domain/sync';
+import type {
+  ISODateTime,
+  PriceTier,
+  Terminal,
+  TierColorKey,
+} from '@charity-bazaar-pos/domain/types';
 import { openDay } from '../db/repo/cashDaysRepo';
 import { saveIdentity } from '../db/repo/terminalRepo';
 import { db } from '../db/schema';

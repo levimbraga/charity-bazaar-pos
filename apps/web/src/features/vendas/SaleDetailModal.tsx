@@ -1,7 +1,7 @@
 import { Button } from '../../components/Button';
 import { Modal } from '../../components/Modal';
-import { formatSaleNumber } from '@caixa/domain/cashDay';
-import type { Payment, Sale, SaleItem } from '@caixa/domain/types';
+import { formatSaleNumber } from '@charity-bazaar-pos/domain/cashDay';
+import type { Payment, Sale, SaleItem } from '@charity-bazaar-pos/domain/types';
 import { PAYMENT_LABEL, formatBRL, formatTime, pieces } from '../../lib/format';
 import { LateBadge, StatusBadge } from './StatusBadge';
 

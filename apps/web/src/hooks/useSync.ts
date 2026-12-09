@@ -7,7 +7,7 @@ import {
   type SyncProblem,
 } from '../db/repo/outboxRepo';
 import { SETTING_KEYS, getSetting } from '../db/repo/settingsRepo';
-import type { ISODateTime } from '@caixa/domain/types';
+import type { ISODateTime } from '@charity-bazaar-pos/domain/types';
 import { syncEngine, type SyncStatus } from '../sync/engine';
 import type { SyncBlock } from '../sync/syncOnce';
 

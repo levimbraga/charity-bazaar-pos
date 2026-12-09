@@ -5,7 +5,7 @@ import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { Modal } from '../../components/Modal';
 import { useAnyModalOpen } from '../../components/modalStack';
 import { useToast } from '../../components/toastContext';
-import { tierCodeFromScan } from '@caixa/domain/barcode';
+import { tierCodeFromScan } from '@charity-bazaar-pos/domain/barcode';
 import {
   addCustom,
   addTier,
@@ -15,12 +15,12 @@ import {
   decrementLine,
   incrementLine,
   removeLine,
-} from '@caixa/domain/cart';
-import { formatSaleNumber } from '@caixa/domain/cashDay';
-import { CartNotEmptyError } from '@caixa/domain/errors';
-import { remaining, totalChange } from '@caixa/domain/payment';
-import { UNDO_WINDOW_MS } from '@caixa/domain/sales';
-import type { Cart, DraftPayment, PriceTier } from '@caixa/domain/types';
+} from '@charity-bazaar-pos/domain/cart';
+import { formatSaleNumber } from '@charity-bazaar-pos/domain/cashDay';
+import { CartNotEmptyError } from '@charity-bazaar-pos/domain/errors';
+import { remaining, totalChange } from '@charity-bazaar-pos/domain/payment';
+import { UNDO_WINDOW_MS } from '@charity-bazaar-pos/domain/sales';
+import type { Cart, DraftPayment, PriceTier } from '@charity-bazaar-pos/domain/types';
 import { useBeep } from '../../hooks/useBeep';
 import { useHotkeys } from '../../hooks/useHotkeys';
 import { useScanner } from '../../hooks/useScanner';

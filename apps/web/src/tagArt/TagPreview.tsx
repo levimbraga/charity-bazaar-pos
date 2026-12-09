@@ -1,4 +1,4 @@
-import { TAG_COLORS, type TagArt, type TagColor } from '@caixa/domain/tagArt';
+import { TAG_COLORS, type TagArt, type TagColor } from '@charity-bazaar-pos/domain/tagArt';
 import { roundedRectPath } from './buildTag';
 import { ICON_BOX, ICON_PATHS } from './icons';
 

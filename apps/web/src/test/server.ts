@@ -1,11 +1,11 @@
 // The real server code (apps/api) over an in-memory SQLite, inside the test
 // process. The terminals' tests talk to it through the same `fetch` contract
 // the browser uses, so client and server are tested together.
-import { createApp } from '@caixa/api/app';
-import type { Env } from '@caixa/api/env';
-import { createSqliteD1, type SqliteD1 } from '@caixa/api/testing/sqliteD1';
-import { T0 } from '@caixa/domain/test/factories';
-import type { SaleBundle } from '@caixa/domain/sync';
+import { createApp } from '@charity-bazaar-pos/api/app';
+import type { Env } from '@charity-bazaar-pos/api/env';
+import { createSqliteD1, type SqliteD1 } from '@charity-bazaar-pos/api/testing/sqliteD1';
+import { T0 } from '@charity-bazaar-pos/domain/test/factories';
+import type { SaleBundle } from '@charity-bazaar-pos/domain/sync';
 import type { FetchLike } from '../sync/api';
 
 export const ADMIN_PASSWORD = 'senha-de-teste-123';

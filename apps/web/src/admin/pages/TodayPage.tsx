@@ -1,5 +1,5 @@
-import { formatDayKey, localDayKey, weekdayName } from '@caixa/domain/dates';
-import { PAYMENT_METHODS } from '@caixa/domain/types';
+import { formatDayKey, localDayKey, weekdayName } from '@charity-bazaar-pos/domain/dates';
+import { PAYMENT_METHODS } from '@charity-bazaar-pos/domain/types';
 import { Link } from 'react-router';
 import { PAYMENT_LABEL, formatBRL, formatTime } from '../../lib/format';
 import { adminApi, type DayWithSummary, type TodayResponse } from '../adminApi';

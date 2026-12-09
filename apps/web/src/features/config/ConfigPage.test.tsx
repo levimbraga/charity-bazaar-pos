@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { CartProvider } from '../../app/CartProvider';
 import { ToastProvider } from '../../components/Toast';
 import { SETTING_KEYS, setSetting } from '../../db/repo/settingsRepo';
-import type { SharedSettings } from '@caixa/domain/sync';
+import type { SharedSettings } from '@charity-bazaar-pos/domain/sync';
 import { hashPin } from '../../lib/pin';
 import { resetPairedDb } from '../../test/db';
 import ConfigPage from './ConfigPage';

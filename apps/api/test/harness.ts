@@ -1,7 +1,7 @@
 // Drives the API in tests. Environment-agnostic: the same helpers run inside
 // the Workers runtime (real D1) and in Node (node:sqlite).
-import type { SyncOp, WirePayment, WireSaleItem } from '@caixa/domain/sync';
-import type { PaymentMethod, Terminal } from '@caixa/domain/types';
+import type { SyncOp, WirePayment, WireSaleItem } from '@charity-bazaar-pos/domain/sync';
+import type { PaymentMethod, Terminal } from '@charity-bazaar-pos/domain/types';
 import { createApp } from '../src/app';
 import type { D1Like } from '../src/d1';
 import type { Env } from '../src/env';

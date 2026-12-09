@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react';
-import type { Cart, ISODateTime, Sale, UUID } from '@caixa/domain/types';
+import type { Cart, ISODateTime, Sale, UUID } from '@charity-bazaar-pos/domain/types';
 
 export interface CartApi {
   /** False until the saved draft was read from the database. */

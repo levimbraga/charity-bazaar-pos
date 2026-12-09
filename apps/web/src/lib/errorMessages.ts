@@ -1,4 +1,8 @@
-import { CartLimitError, DomainError, InvalidTemplateError } from '@caixa/domain/errors';
+import {
+  CartLimitError,
+  DomainError,
+  InvalidTemplateError,
+} from '@charity-bazaar-pos/domain/errors';
 
 const MESSAGES: Record<DomainError['code'], string> = {
   NO_OPEN_SESSION: 'O caixa está fechado. Abra ou entre no caixa para continuar.',

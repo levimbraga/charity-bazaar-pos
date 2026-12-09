@@ -43,8 +43,8 @@ describe('parseMiniMarkdown', () => {
   });
 });
 
-describe('docs/guia-do-operador.md', () => {
-  const source = readFileSync('../../docs/guia-do-operador.md', 'utf8');
+describe('docs/pt-BR/guia-do-operador.md', () => {
+  const source = readFileSync('../../docs/pt-BR/guia-do-operador.md', 'utf8');
   const sections = toSections(parseMiniMarkdown(source));
   const headings = sections.map((section) => section.heading?.map((part) => part.text).join(''));
 

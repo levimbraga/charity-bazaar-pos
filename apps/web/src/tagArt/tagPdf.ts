@@ -2,11 +2,11 @@
 // PDF library is big). Everything is vector: the bars are rectangles, the
 // letters come from the embedded font, nothing is a picture.
 import fontkit from '@pdf-lib/fontkit';
-import { formatDateTime } from '@caixa/domain/dates';
-import { DEFAULT_STORE_NAME, DEFAULT_TAG_SIZE } from '@caixa/domain/sync';
-import { TAG_COLORS, type TagArt, type TagColor } from '@caixa/domain/tagArt';
-import { defaultTierLabel } from '@caixa/domain/tiers';
-import type { ISODateTime, PriceTier } from '@caixa/domain/types';
+import { formatDateTime } from '@charity-bazaar-pos/domain/dates';
+import { DEFAULT_STORE_NAME, DEFAULT_TAG_SIZE } from '@charity-bazaar-pos/domain/sync';
+import { TAG_COLORS, type TagArt, type TagColor } from '@charity-bazaar-pos/domain/tagArt';
+import { defaultTierLabel } from '@charity-bazaar-pos/domain/tiers';
+import type { ISODateTime, PriceTier } from '@charity-bazaar-pos/domain/types';
 import {
   PDFDocument,
   PDFHexString,

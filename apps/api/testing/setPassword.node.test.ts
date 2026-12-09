@@ -1,5 +1,9 @@
 // The setup script and the server must agree on the password format.
-import { ADMIN_PASSWORD_HINT, ADMIN_PASSWORD_MAX, ADMIN_PASSWORD_MIN } from '@caixa/domain/schemas';
+import {
+  ADMIN_PASSWORD_HINT,
+  ADMIN_PASSWORD_MAX,
+  ADMIN_PASSWORD_MIN,
+} from '@charity-bazaar-pos/domain/schemas';
 import { describe, expect, it } from 'vitest';
 import {
   HINT,

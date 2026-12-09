@@ -2,18 +2,18 @@
 // fetch contract the browser uses.
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { addTier, emptyCart } from '@caixa/domain/cart';
-import { SessionClosedError } from '@caixa/domain/errors';
-import { addPayment } from '@caixa/domain/payment';
+import { addTier, emptyCart } from '@charity-bazaar-pos/domain/cart';
+import { SessionClosedError } from '@charity-bazaar-pos/domain/errors';
+import { addPayment } from '@charity-bazaar-pos/domain/payment';
 import {
   PULL_MAX_ROWS,
   PUSH_FIRST_OPS,
   PUSH_MAX_OPS,
   SALE_HOLD_MS,
   type PullResponse,
-} from '@caixa/domain/sync';
-import { DAY_ID, T0 } from '@caixa/domain/test/factories';
-import type { Cart } from '@caixa/domain/types';
+} from '@charity-bazaar-pos/domain/sync';
+import { DAY_ID, T0 } from '@charity-bazaar-pos/domain/test/factories';
+import type { Cart } from '@charity-bazaar-pos/domain/types';
 import { getDayView, joinDay, openDay } from '../db/repo/cashDaysRepo';
 import { createMovement } from '../db/repo/movementsRepo';
 import {

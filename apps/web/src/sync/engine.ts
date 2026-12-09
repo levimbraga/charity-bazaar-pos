@@ -2,8 +2,8 @@
 // each operation, every few seconds, and when the internet or the window comes
 // back. One round at a time; failures back off up to one minute.
 import { liveQuery, type Subscription } from 'dexie';
-import { SYNC_BACKOFF_MAX_MS, SYNC_INTERVAL_MS } from '@caixa/domain/sync';
-import type { ISODateTime } from '@caixa/domain/types';
+import { SYNC_BACKOFF_MAX_MS, SYNC_INTERVAL_MS } from '@charity-bazaar-pos/domain/sync';
+import type { ISODateTime } from '@charity-bazaar-pos/domain/types';
 import { nextReleaseAt, pendingCount, unsentCount } from '../db/repo/outboxRepo';
 import { SETTING_KEYS, setSetting } from '../db/repo/settingsRepo';
 import { getIdentity } from '../db/repo/terminalRepo';

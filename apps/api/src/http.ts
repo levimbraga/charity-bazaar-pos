@@ -1,4 +1,4 @@
-import { parseWith, type Parsed } from '@caixa/domain/schemas';
+import { parseWith, type Parsed } from '@charity-bazaar-pos/domain/schemas';
 import type { Context } from 'hono';
 import type { GenericSchema, InferOutput } from 'valibot';
 import type { AppEnv } from './env';

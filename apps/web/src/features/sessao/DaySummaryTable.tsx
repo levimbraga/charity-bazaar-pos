@@ -1,5 +1,9 @@
-import { differenceLevel, type DaySummary, type DifferenceLevel } from '@caixa/domain/closing';
-import { PAYMENT_METHODS } from '@caixa/domain/types';
+import {
+  differenceLevel,
+  type DaySummary,
+  type DifferenceLevel,
+} from '@charity-bazaar-pos/domain/closing';
+import { PAYMENT_METHODS } from '@charity-bazaar-pos/domain/types';
 import { PAYMENT_LABEL, formatBRL } from '../../lib/format';
 
 function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {

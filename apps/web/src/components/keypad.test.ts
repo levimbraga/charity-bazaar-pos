@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseBRL } from '@caixa/domain/money';
+import { parseBRL } from '@charity-bazaar-pos/domain/money';
 import { applyKeypadKey, normalizeMoneyText, sanitizeMoneyText } from './keypad';
 
 describe('sanitizeMoneyText', () => {

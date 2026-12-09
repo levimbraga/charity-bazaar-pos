@@ -136,7 +136,7 @@ importers:
 
   apps/api:
     dependencies:
-      '@caixa/domain':
+      '@charity-bazaar-pos/domain':
         specifier: workspace:*
         version: link:../../packages/domain
       hono:
@@ -167,7 +167,7 @@ importers:
 
   apps/web:
     dependencies:
-      '@caixa/domain':
+      '@charity-bazaar-pos/domain':
         specifier: workspace:*
         version: link:../../packages/domain
       '@pdf-lib/fontkit':
@@ -198,7 +198,7 @@ importers:
         specifier: ^8.5.3
         version: 8.5.3(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
     devDependencies:
-      '@caixa/api':
+      '@charity-bazaar-pos/api':
         specifier: workspace:*
         version: link:../api
       '@playwright/test':

@@ -3,8 +3,8 @@
 // back (the server did the work, Cloudflare answered 1102) or before it.
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DAY_ID, T0 } from '@caixa/domain/test/factories';
-import type { ClosingRequest } from '@caixa/domain/schemas';
+import { DAY_ID, T0 } from '@charity-bazaar-pos/domain/test/factories';
+import type { ClosingRequest } from '@charity-bazaar-pos/domain/schemas';
 import { openDay } from '../db/repo/cashDaysRepo';
 import { closeDay } from '../db/repo/closingRepo';
 import { pairTerminal } from '../db/repo/pairingRepo';

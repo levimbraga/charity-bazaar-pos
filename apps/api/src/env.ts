@@ -1,4 +1,4 @@
-import type { ISODateTime } from '@caixa/domain/types';
+import type { ISODateTime } from '@charity-bazaar-pos/domain/types';
 import type { D1Like } from './d1';
 import type { TerminalRow } from './rows';
 

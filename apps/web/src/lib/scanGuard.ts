@@ -1,4 +1,4 @@
-import { TIER_CODE_DIGITS, TIER_CODE_PREFIX, isTierCode } from '@caixa/domain/barcode';
+import { TIER_CODE_DIGITS, TIER_CODE_PREFIX, isTierCode } from '@charity-bazaar-pos/domain/barcode';
 
 /**
  * Global barcode-burst detector (spec 9.2.6).

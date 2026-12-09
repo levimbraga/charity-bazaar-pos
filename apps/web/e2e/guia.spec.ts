@@ -10,7 +10,7 @@ test('the operator guide prints on a single A4 page', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Imprimir o guia' })).toBeVisible();
 
   const pdf = await page.pdf({ preferCSSPageSize: true });
-  writeFileSync('../../docs/guia-do-operador.pdf', pdf);
+  writeFileSync('../../docs/pt-BR/guia-do-operador.pdf', pdf);
   const text = pdf.toString('latin1');
   expect((text.match(/\/Type\s*\/Page[^s]/g) ?? []).length).toBe(1);
   // A4 in PDF points (595 x 842), give or take rounding.

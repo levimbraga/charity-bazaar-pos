@@ -1,4 +1,4 @@
-import { fileStamp } from '@caixa/domain/dates';
+import { fileStamp } from '@charity-bazaar-pos/domain/dates';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { Button } from '../../components/Button';

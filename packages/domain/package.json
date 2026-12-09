@@ -1,8 +1,8 @@
 {
-  "name": "@caixa/domain",
+  "name": "@charity-bazaar-pos/domain",
   "private": true,
   "version": "0.2.0",
-  "description": "Regras puras do caixa, compartilhadas pelo aplicativo e pela API",
+  "description": "Pure business rules shared by the app and the API",
   "license": "MIT",
   "type": "module",
   "exports": {

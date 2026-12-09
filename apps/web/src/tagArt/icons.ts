@@ -1,7 +1,7 @@
 // Contact symbols from Simple Icons 15 (simpleicons.org, CC0: public domain), drawn in
 // a 24 x 24 box. The numbers are written apart from each other because the PDF
 // library does not understand the shortened notation of the original files.
-import type { TagIcon } from '@caixa/domain/tagArt';
+import type { TagIcon } from '@charity-bazaar-pos/domain/tagArt';
 
 export const ICON_BOX = 24;
 

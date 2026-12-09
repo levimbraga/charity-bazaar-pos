@@ -1,10 +1,15 @@
 // Formatting used by the screens. The rules live in packages/domain; this is the
 // single import point for the UI.
-export { formatBRL, formatDecimal } from '@caixa/domain/money';
-export { formatDate, formatDateTime, formatTime, localDayKey } from '@caixa/domain/dates';
+export { formatBRL, formatDecimal } from '@charity-bazaar-pos/domain/money';
+export {
+  formatDate,
+  formatDateTime,
+  formatTime,
+  localDayKey,
+} from '@charity-bazaar-pos/domain/dates';
 export { nowIso } from './clock';
 
-import type { PaymentMethod } from '@caixa/domain/types';
+import type { PaymentMethod } from '@charity-bazaar-pos/domain/types';
 
 export const PAYMENT_LABEL: Record<PaymentMethod, string> = {
   cash: 'Dinheiro',

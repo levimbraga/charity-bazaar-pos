@@ -1,7 +1,7 @@
 // Choose the prices, look at the tag, download the two files for the print shop.
 // The same piece is used at the register (Etiquetas) and in the admin panel (Tags).
-import { fileStamp } from '@caixa/domain/dates';
-import type { PriceTier } from '@caixa/domain/types';
+import { fileStamp } from '@charity-bazaar-pos/domain/dates';
+import type { PriceTier } from '@charity-bazaar-pos/domain/types';
 import { useMemo, useState } from 'react';
 import fontUrl from '../assets/fonts/BebasNeue-Regular.ttf?url';
 import { Button } from '../components/Button';

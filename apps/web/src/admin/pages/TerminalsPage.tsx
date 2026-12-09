@@ -1,5 +1,5 @@
-import { TERMINAL_NAME_MAX, TERMINAL_NAME_MIN } from '@caixa/domain/cashDay';
-import type { ISODateTime } from '@caixa/domain/types';
+import { TERMINAL_NAME_MAX, TERMINAL_NAME_MIN } from '@charity-bazaar-pos/domain/cashDay';
+import type { ISODateTime } from '@charity-bazaar-pos/domain/types';
 import { useId, useState } from 'react';
 import { Button } from '../../components/Button';
 import { ConfirmDialog } from '../../components/ConfirmDialog';

@@ -1,5 +1,5 @@
 // The admin panel: session, limits, tiers, terminals, settings, reports, backup.
-import { summarizeDay } from '@caixa/domain/closing';
+import { summarizeDay } from '@charity-bazaar-pos/domain/closing';
 import {
   PIN_SALT,
   PUSH_MAX_OPS,
@@ -7,8 +7,8 @@ import {
   type PullResponse,
   type SaleBundle,
   type SyncOp,
-} from '@caixa/domain/sync';
-import type { CashDay, CashMovement } from '@caixa/domain/types';
+} from '@charity-bazaar-pos/domain/sync';
+import type { CashDay, CashMovement } from '@charity-bazaar-pos/domain/types';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   PBKDF2_ITERATIONS,

@@ -1,4 +1,4 @@
-import { defaultTemplates } from '@caixa/domain/labels';
+import { defaultTemplates } from '@charity-bazaar-pos/domain/labels';
 import { db } from './schema';
 import { SETTING_KEYS } from './repo/settingsRepo';
 

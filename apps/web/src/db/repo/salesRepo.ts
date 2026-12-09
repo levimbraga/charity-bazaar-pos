@@ -1,21 +1,21 @@
 import Dexie from 'dexie';
-import { isDayOpen } from '@caixa/domain/cashDay';
-import { checkSalesIntegrity, type IntegrityIssue } from '@caixa/domain/closing';
+import { isDayOpen } from '@charity-bazaar-pos/domain/cashDay';
+import { checkSalesIntegrity, type IntegrityIssue } from '@charity-bazaar-pos/domain/closing';
 import {
   CartNotEmptyError,
   NoOpenSessionError,
   SaleNotFoundError,
   SessionClosedError,
   UndoNotAllowedError,
-} from '@caixa/domain/errors';
+} from '@charity-bazaar-pos/domain/errors';
 import {
   UNDO_REASON,
   assertCanUndo,
   buildSaleRecords,
   cancelSaleRecord,
   cartFromSaleItems,
-} from '@caixa/domain/sales';
-import { SALE_HOLD_MS, saleCreateOp } from '@caixa/domain/sync';
+} from '@charity-bazaar-pos/domain/sales';
+import { SALE_HOLD_MS, saleCreateOp } from '@charity-bazaar-pos/domain/sync';
 import type {
   Cart,
   CashDayId,
@@ -25,7 +25,7 @@ import type {
   Sale,
   SaleItem,
   UUID,
-} from '@caixa/domain/types';
+} from '@charity-bazaar-pos/domain/types';
 import { DRAFT_ID, db, newId } from '../schema';
 import { enqueue, isHeld } from './outboxRepo';
 import { requireIdentity, sellingContext, type SellingContext } from './terminalRepo';

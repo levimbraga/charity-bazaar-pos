@@ -845,3 +845,37 @@ ele só é conferido (`seen`), não usado.
 fica aberto como antes ou fechado inteiro (com resumo e um registro só), e duas repetições respondem 200 com os mesmos totais,
 sem segundo registro. O mesmo para parear (código sem uso ou computador inteiro; o token funciona depois). No aplicativo,
 `apps/web/src/sync/retry.test.ts`: a regra das tentativas e o servidor de verdade com a resposta cortada na volta.
+
+## Repositório público (09/12/2026)
+
+**Dados sensíveis fora do repositório e do histórico.**
+
+- Auditoria de todos os commits e arquivos, inclusive PDFs e imagens: gitleaks (imagem Docker oficial) no histórico e
+  na árvore, mais buscas manuais em conteúdo, mensagens, autores e texto extraído dos PDFs. Os dois alertas que restam
+  são senhas de exemplo de um teste: estão em `.gitleaksignore`.
+- O histórico local foi reescrito com `git filter-repo` (antes de qualquer envio, com backup em bundle conferido antes e
+  depois):
+  - saíram a arte original da tag, os PDFs gerados e as capturas antigas, que tinham os contatos reais;
+  - nome da responsável, contatos reais, endereço e subdomínio do staging e o número do banco viraram texto fictício ou
+    placeholder;
+  - o e-mail dos commits virou o endereço `noreply` do GitHub, também no `git config` local.
+- **O nome do bazar é configuração do painel** (_Configurações → Nome do bazar_), com o nome atual como padrão. Etiquetas,
+  resumo do dia, relatório do mês e arquivos da gráfica leem dele. A tela de entrada do painel mostra o último nome que o
+  aparelho recebeu. Se a instituição pedir para o nome não aparecer, troca-se no painel, sem mexer no código.
+- **Contatos da tag:** o padrão agora é fictício ("(11) 90000-0000", "Seu Bazar", "seu.bazar"); os reais são
+  preenchidos no painel (_Tags_).
+- **Configuração da Cloudflare:** `wrangler.jsonc` tem só o ambiente local. Staging e produção ficam em
+  `wrangler.local.jsonc` (ignorado), feito a partir de `wrangler.example.jsonc`. Publicar, limpar o staging, medir e
+  definir a senha passam `--config wrangler.local.jsonc`. Um teste confere que o modelo tem o mesmo ambiente local que
+  `wrangler.jsonc` e nenhum número real.
+- **Endereço do staging** vem de `STAGING_URL` (teste do staging e kit do ensaio), sem padrão no código.
+- **Arquivos locais:** `docs/referencia/` (arte original) e `docs/kit-ensaio/` (leva o endereço do staging, inclusive em
+  QR Code) ficam fora do Git.
+
+**Documentação.** README em inglês para quem chega ao repositório; o manual em português foi para `docs/pt-BR/`.
+`notes/` e os `PLAN*.md` foram **movidos** para `docs/pt-BR/dev-notes/`, sem tradução: são registros de trabalho, longos
+(cerca de 1.600 linhas), e traduzir arriscaria mudar o que foi decidido. Pacotes renomeados para
+`@charity-bazaar-pos/*`; o Worker e os bancos da Cloudflare mantêm os nomes (`caixa-bazar`, `caixa-bazar-staging`).
+
+**Capturas.** `pnpm screenshots` grava todas as telas em `docs/screenshots/todas/` (fora do Git) e copia as 15 do README
+para `docs/screenshots/`, todas de um banco local com dados fictícios.

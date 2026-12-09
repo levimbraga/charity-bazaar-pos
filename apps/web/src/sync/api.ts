@@ -1,13 +1,13 @@
 // Talks to the server (apps/api). Same origin in production; tests plug their own transport.
-import type { ClosingRequest } from '@caixa/domain/schemas';
+import type { ClosingRequest } from '@charity-bazaar-pos/domain/schemas';
 import type {
   DayStatusResponse,
   DaySummaryResponse,
   PullResponse,
   PushRequest,
   PushResponse,
-} from '@caixa/domain/sync';
-import type { CashDayId, Terminal } from '@caixa/domain/types';
+} from '@charity-bazaar-pos/domain/sync';
+import type { CashDayId, Terminal } from '@charity-bazaar-pos/domain/types';
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 

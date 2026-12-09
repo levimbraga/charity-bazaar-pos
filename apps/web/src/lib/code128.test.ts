@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { code128ModuleCount } from '@caixa/domain/labels';
+import { code128ModuleCount } from '@charity-bazaar-pos/domain/labels';
 import { barRuns, encodeCode128 } from './code128';
 
 // Code 128 symbol patterns needed to decode a code-set-B barcode by hand.

@@ -1,10 +1,14 @@
 // The cash day: one per working day, shared by every terminal (one drawer).
-import { buildCashDay } from '@caixa/domain/cashDay';
-import { summarizeDay, type ClosingCounts, type DaySummary } from '@caixa/domain/closing';
-import { cashDayIdFor } from '@caixa/domain/dates';
-import { NoOpenSessionError, SessionAlreadyOpenError } from '@caixa/domain/errors';
-import { validateOperatorName } from '@caixa/domain/sales';
-import type { ServerCashDay } from '@caixa/domain/sync';
+import { buildCashDay } from '@charity-bazaar-pos/domain/cashDay';
+import {
+  summarizeDay,
+  type ClosingCounts,
+  type DaySummary,
+} from '@charity-bazaar-pos/domain/closing';
+import { cashDayIdFor } from '@charity-bazaar-pos/domain/dates';
+import { NoOpenSessionError, SessionAlreadyOpenError } from '@charity-bazaar-pos/domain/errors';
+import { validateOperatorName } from '@charity-bazaar-pos/domain/sales';
+import type { ServerCashDay } from '@charity-bazaar-pos/domain/sync';
 import type {
   CashDayId,
   CashMovement,
@@ -13,7 +17,7 @@ import type {
   Payment,
   Sale,
   SaleItem,
-} from '@caixa/domain/types';
+} from '@charity-bazaar-pos/domain/types';
 import { db, newId } from '../schema';
 import { enqueue } from './outboxRepo';
 import { SETTING_KEYS } from './settingsRepo';

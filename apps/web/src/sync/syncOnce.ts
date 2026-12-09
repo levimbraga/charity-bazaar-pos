@@ -7,8 +7,8 @@ import {
   recordsFromBundle,
   type PullResponse,
   type PushResponse,
-} from '@caixa/domain/sync';
-import type { ISODateTime, Sale } from '@caixa/domain/types';
+} from '@charity-bazaar-pos/domain/sync';
+import type { ISODateTime, Sale } from '@charity-bazaar-pos/domain/types';
 import { applyPushResults, readyBatch, recordFailure, unsentCount } from '../db/repo/outboxRepo';
 import { SETTING_KEYS, getSetting } from '../db/repo/settingsRepo';
 import { getIdentity, type Identity } from '../db/repo/terminalRepo';

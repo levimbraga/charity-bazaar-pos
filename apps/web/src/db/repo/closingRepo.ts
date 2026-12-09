@@ -1,8 +1,8 @@
 // Closing a cash day. It happens on the server, with the internet: only there
 // the sales of every terminal are together.
-import type { ClosingRequest } from '@caixa/domain/schemas';
-import type { DayStatusResponse, DaySummaryResponse } from '@caixa/domain/sync';
-import type { CashDayId } from '@caixa/domain/types';
+import type { ClosingRequest } from '@charity-bazaar-pos/domain/schemas';
+import type { DayStatusResponse, DaySummaryResponse } from '@charity-bazaar-pos/domain/sync';
+import type { CashDayId } from '@charity-bazaar-pos/domain/types';
 import { ApiError, api } from '../../sync/api';
 import { withServerRetry, type RetryOptions } from '../../sync/retry';
 import { storeServerDay } from './cashDaysRepo';

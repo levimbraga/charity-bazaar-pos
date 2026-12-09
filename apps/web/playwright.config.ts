@@ -1,10 +1,10 @@
 import { defineConfig } from '@playwright/test';
 
-// Not the port of `pnpm --filter @caixa/api dev` (8787): the tests erase their database.
+// Not the port of `pnpm --filter @charity-bazaar-pos/api dev` (8787): the tests erase their database.
 // E2E_PORT: a second server with its own database, to repeat tests in parallel.
 const PORT = Number(process.env.E2E_PORT ?? 8788);
 const PERSIST = `--persist-to .wrangler/e2e${PORT === 8788 ? '' : `-${PORT}`}`;
-const API = 'pnpm --filter @caixa/api exec wrangler';
+const API = 'pnpm --filter @charity-bazaar-pos/api exec wrangler';
 
 export default defineConfig({
   testDir: './e2e',

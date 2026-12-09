@@ -1,11 +1,11 @@
-import { MOVEMENT_LABEL, formatSaleNumber } from '@caixa/domain/cashDay';
+import { MOVEMENT_LABEL, formatSaleNumber } from '@charity-bazaar-pos/domain/cashDay';
 import {
   cashDayIdFor,
   dayKeyOfCashDay,
   formatDayKey,
   isCashDayId,
   weekdayName,
-} from '@caixa/domain/dates';
+} from '@charity-bazaar-pos/domain/dates';
 import { Link, useParams } from 'react-router';
 import { ChecksPanel } from '../../features/sessao/DayChecks';
 import { DaySummaryTable } from '../../features/sessao/DaySummaryTable';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { defaultTemplates } from '@caixa/domain/labels';
+import { defaultTemplates } from '@charity-bazaar-pos/domain/labels';
 import {
   allTemplateProblems,
   formatMm,

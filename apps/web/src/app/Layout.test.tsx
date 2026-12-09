@@ -9,7 +9,7 @@ import { ToastProvider } from '../components/Toast';
 import { saveDraft } from '../db/repo/draftRepo';
 import { SETTING_KEYS, setSetting } from '../db/repo/settingsRepo';
 import { listTiers } from '../db/repo/tiersRepo';
-import { addTier, emptyCart } from '@caixa/domain/cart';
+import { addTier, emptyCart } from '@charity-bazaar-pos/domain/cart';
 import { nowIso } from '../lib/format';
 import { ageOutbox, at, emptyOutbox, resetDb, resetSellingDb } from '../test/db';
 import { CartProvider } from './CartProvider';

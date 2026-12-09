@@ -4,9 +4,14 @@
 // routes, the date formatter and the validation run slowly the first time (5 to 8 ms
 // together), and a server nobody used for a while starts from zero.
 // Only plain computation is allowed here: no database, network or random values.
-import { cashDayIdFor } from '@caixa/domain/dates';
-import { AdminLoginSchema, parsePushEnvelope, parseSyncOp, parseWith } from '@caixa/domain/schemas';
-import { saleBundleProblems } from '@caixa/domain/sync';
+import { cashDayIdFor } from '@charity-bazaar-pos/domain/dates';
+import {
+  AdminLoginSchema,
+  parsePushEnvelope,
+  parseSyncOp,
+  parseWith,
+} from '@charity-bazaar-pos/domain/schemas';
+import { saleBundleProblems } from '@charity-bazaar-pos/domain/sync';
 import type { Hono } from 'hono';
 import type { AppEnv } from './env';
 import { addressKey } from './limits';

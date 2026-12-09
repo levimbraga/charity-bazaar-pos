@@ -6,9 +6,9 @@ import { MoneyInput } from '../../components/MoneyInput';
 import { NumericKeypad } from '../../components/NumericKeypad';
 import { useToast } from '../../components/toastContext';
 import { createMovement, type MovementInput } from '../../db/repo/movementsRepo';
-import { MOVEMENT_REASON_MAX, MOVEMENT_REASON_MIN } from '@caixa/domain/cashDay';
-import { MAX_DRAWER_CENTS, parseBRLDetailed } from '@caixa/domain/money';
-import type { CashMovementType } from '@caixa/domain/types';
+import { MOVEMENT_REASON_MAX, MOVEMENT_REASON_MIN } from '@charity-bazaar-pos/domain/cashDay';
+import { MAX_DRAWER_CENTS, parseBRLDetailed } from '@charity-bazaar-pos/domain/money';
+import type { CashMovementType } from '@charity-bazaar-pos/domain/types';
 import { errorMessage } from '../../lib/errorMessages';
 import { formatBRL, nowIso } from '../../lib/format';
 

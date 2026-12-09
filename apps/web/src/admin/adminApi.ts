@@ -8,17 +8,21 @@ import type {
   MonthResponse,
   SalesPageResponse,
   TodayResponse,
-} from '@caixa/api/routes/admin';
-import type { MonthKey } from '@caixa/domain/dates';
+} from '@charity-bazaar-pos/api/routes/admin';
+import type { MonthKey } from '@charity-bazaar-pos/domain/dates';
 import type {
   ClosingRequest,
   SettingsUpdateRequest,
   TerminalUpdateRequest,
   TierCreateRequest,
   TierUpdateRequest,
-} from '@caixa/domain/schemas';
-import type { DaySummaryResponse, SaleBundle, SharedSettings } from '@caixa/domain/sync';
-import type { CashDayId, ISODateTime, PriceTier } from '@caixa/domain/types';
+} from '@charity-bazaar-pos/domain/schemas';
+import type {
+  DaySummaryResponse,
+  SaleBundle,
+  SharedSettings,
+} from '@charity-bazaar-pos/domain/sync';
+import type { CashDayId, ISODateTime, PriceTier } from '@charity-bazaar-pos/domain/types';
 import { ApiError, apiRequest } from '../sync/api';
 import { withServerRetry, type RetryOptions } from '../sync/retry';
 import { rememberStoreName } from './storeName';
@@ -29,7 +33,7 @@ export type {
   DayWithSummary,
   MonthResponse,
   TodayResponse,
-} from '@caixa/api/routes/admin';
+} from '@charity-bazaar-pos/api/routes/admin';
 
 let onSignedOut: (() => void) | null = null;
 

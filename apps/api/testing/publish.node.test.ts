@@ -1,7 +1,7 @@
 // The scripts used by who publishes: they must refuse to start half-configured,
 // and the check of a published address must notice what is wrong.
 import { readFileSync } from 'node:fs';
-import { PUSH_MAX_OPS } from '@caixa/domain/sync';
+import { PUSH_MAX_OPS } from '@charity-bazaar-pos/domain/sync';
 import { describe, expect, it } from 'vitest';
 import { PUSH_OPS, parseStaging, summarizeSamples, takeObjects } from '../scripts/measure-cpu.mjs';
 import { databaseId, parseTarget } from '../scripts/publish.mjs';

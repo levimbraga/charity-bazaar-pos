@@ -86,7 +86,7 @@ test('mixed queue is printed as A4 sheets with a barcode within spec', async ({ 
 
   // --- The PDF: exactly one A4 page per sheet, nothing else -------------------
   const pdf = await page.pdf({ preferCSSPageSize: true, printBackground: true });
-  writeFileSync('../../docs/exemplo-etiquetas.pdf', pdf);
+  writeFileSync('../../docs/pt-BR/exemplo-etiquetas.pdf', pdf);
 
   // Every barcode of both sheets is read from a picture of the paper, like a scanner would.
   for (const [index, count] of [21, 13].entries()) {

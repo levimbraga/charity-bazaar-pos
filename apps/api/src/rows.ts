@@ -1,7 +1,12 @@
 // Database rows (snake_case, 0/1 flags) to the domain's shapes.
-import type { DayOpening } from '@caixa/domain/cashDay';
-import { openingConflicts } from '@caixa/domain/cashDay';
-import type { ServerCashDay, TerminalStatus, WirePayment, WireSaleItem } from '@caixa/domain/sync';
+import type { DayOpening } from '@charity-bazaar-pos/domain/cashDay';
+import { openingConflicts } from '@charity-bazaar-pos/domain/cashDay';
+import type {
+  ServerCashDay,
+  TerminalStatus,
+  WirePayment,
+  WireSaleItem,
+} from '@charity-bazaar-pos/domain/sync';
 import type {
   CardMachineTotal,
   CashMovement,
@@ -9,7 +14,7 @@ import type {
   PriceTier,
   Sale,
   Terminal,
-} from '@caixa/domain/types';
+} from '@charity-bazaar-pos/domain/types';
 
 export interface TerminalRow {
   id: string;

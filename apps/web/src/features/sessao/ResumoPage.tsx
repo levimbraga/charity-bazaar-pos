@@ -3,8 +3,13 @@ import { Link, useParams } from 'react-router';
 import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
 import { useToast } from '../../components/toastContext';
-import { MOVEMENT_LABEL, formatSaleNumber, isDayOpen } from '@caixa/domain/cashDay';
-import { dayKeyOfCashDay, formatDayKey, isCashDayId, weekdayName } from '@caixa/domain/dates';
+import { MOVEMENT_LABEL, formatSaleNumber, isDayOpen } from '@charity-bazaar-pos/domain/cashDay';
+import {
+  dayKeyOfCashDay,
+  formatDayKey,
+  isCashDayId,
+  weekdayName,
+} from '@charity-bazaar-pos/domain/dates';
 import { useDayView, useTerminals } from '../../hooks/useRegister';
 import { useStoreName } from '../../hooks/useTagSettings';
 import { errorMessage } from '../../lib/errorMessages';

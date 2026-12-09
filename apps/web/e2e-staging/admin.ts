@@ -1,8 +1,8 @@
 // The person in charge, as the staging test needs them: straight to the API.
 // The password comes from the environment, stays in memory and is never printed.
-import type { TodayResponse } from '@caixa/api/routes/admin';
-import type { SaleBundle } from '@caixa/domain/sync';
-import type { PriceTier } from '@caixa/domain/types';
+import type { TodayResponse } from '@charity-bazaar-pos/api/routes/admin';
+import type { SaleBundle } from '@charity-bazaar-pos/domain/sync';
+import type { PriceTier } from '@charity-bazaar-pos/domain/types';
 import { parseStaging } from '../../api/scripts/measure-cpu.mjs';
 
 function stagingAddress(): string {
@@ -36,7 +36,7 @@ export class Admin {
     const password = process.env.STAGING_ADMIN_PASSWORD;
     if (!password) {
       throw new Error(
-        'Falta a senha do painel do staging. No terminal, defina STAGING_ADMIN_PASSWORD (README, seção 4).',
+        'Falta a senha do painel do staging. No terminal, defina STAGING_ADMIN_PASSWORD (docs/pt-BR/README.md, seção 4).',
       );
     }
     const response = await fetch(`${STAGING}/api/admin/login`, {

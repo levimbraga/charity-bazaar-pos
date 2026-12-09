@@ -11,7 +11,7 @@ import { ToastProvider } from '../../components/Toast';
 import { getDraft } from '../../db/repo/draftRepo';
 import { getDayData } from '../../db/repo/cashDaysRepo';
 import { listTiers } from '../../db/repo/tiersRepo';
-import type { PriceTier } from '@caixa/domain/types';
+import type { PriceTier } from '@charity-bazaar-pos/domain/types';
 import { setAudioEnabled } from '../../lib/audio';
 import { installScanGuard, resetScanGuardForTests } from '../../lib/scanGuard';
 import { simulateScan } from '../../lib/simulateScan';

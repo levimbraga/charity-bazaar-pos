@@ -1,632 +1,316 @@
-# Caixa do Bazar
+# Charity Bazaar POS
 
-Caixa para o bazar beneficente da **Casa Transitória** (Jundiaí-SP). Até três computadores vendem ao mesmo tempo, com uma
-gaveta só, e **continuam vendendo sem internet**. A responsável acompanha tudo pelo celular.
+**Offline-first point of sale and barcode price tags for a children's shelter charity bazaar**
 
-## 1. O que é e o que não é
+Three volunteers, one cash drawer, no reliable internet: this system lets a charity bazaar in Jundiaí, Brazil, sell
+with barcodes, close the day in minutes and get its monthly report without retyping anything.
 
-**É:**
+[![CI](https://github.com/levimbraga/charity-bazaar-pos/actions/workflows/ci.yml/badge.svg)](https://github.com/levimbraga/charity-bazaar-pos/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6)
+![Cloudflare Workers + D1](https://img.shields.io/badge/Cloudflare-Workers%20%2B%20D1-f38020)
+![PWA](https://img.shields.io/badge/PWA-offline--first-5a0fc8)
 
-- um caixa simples para voluntários: ler a etiqueta da peça, somar, receber (dinheiro, débito, crédito, Pix ou dividido)
-  e mostrar o troco;
-- **um dia de caixa para todos os computadores**: cada venda fica gravada no computador na hora e vai para a nuvem sozinha
-  quando há internet;
-- retirada e reforço de dinheiro da gaveta, troca de operador, cancelamento com motivo e **um fechamento só**, com contagem
-  do dinheiro, da maquininha e do Pix;
-- um **painel da responsável**, no celular ou no computador: o dia, o mês (Excel, CSV e impressão), as faixas de preço e os
-  computadores;
-- a arte da tag para a gráfica, com valor e código de barras, e etiquetas em folha A4 como plano B.
+![The register in the middle of a sale: three items scanned, total and payment buttons](docs/screenshots/01-register-sale.png)
 
-**Não é** (de propósito, para ficar simples e confiável):
+> The user interface is in Brazilian Portuguese, the language of the volunteers who use it. Everything else in this
+> repository is in English, except the operator documentation in [`docs/pt-BR/`](docs/pt-BR/).
 
-- não fala com a maquininha e não gera QR Code do Pix: a cobrança é feita na maquininha, e o caixa só registra;
-- não emite nota fiscal, não controla estoque e não guarda **nenhum dado de clientes**;
-- não tem descontos, promoções nem troca de peça em outro dia.
+## Contents
 
-## 2. Telas
+[The organization](#the-organization) · [The problem](#the-problem) · [The solution](#the-solution) ·
+[Expected impact](#expected-impact) · [Who it helps](#who-it-helps) · [Screenshots](#screenshots) ·
+[Architecture](#architecture) · [Engineering highlights](#engineering-highlights) ·
+[Getting started](#getting-started) · [Deploying for another nonprofit](#deploying-for-another-nonprofit) ·
+[Security & privacy](#security--privacy) · [Status & roadmap](#status--roadmap) · [Author](#author)
 
-|                                                                               |                                                                                            |
-| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| ![Venda em andamento](docs/screenshots/1366x768/06-venda-em-andamento.png)    | ![Pagamento dividido com troco](docs/screenshots/1366x768/10-pagamento-dividido-troco.png) |
-| Venda em andamento                                                            | Parte no Pix, parte em dinheiro, com troco                                                 |
-| ![Vendas](docs/screenshots/1366x768/21-vendas-de-todos-os-computadores.png)   | ![Fechar o dia](docs/screenshots/1366x768/30-fechar-4-conferencia-diferenca.png)           |
-| Vendas de todos os computadores                                               | Fechar o dia, com a conferência                                                            |
-| ![Arte para a gráfica](docs/screenshots/1366x768/45b-arte-para-a-grafica.png) | ![Relatório do mês](docs/screenshots/painel-1366x768/05-mes.png)                           |
-| Arte da tag para a gráfica                                                    | Painel da responsável: o mês                                                               |
+## The organization
 
-Todas as telas estão em [`docs/screenshots/`](docs/screenshots/): o caixa em 1366×768 e 1024×768, o painel no celular
-(390×844) e no computador. Elas são geradas por `pnpm screenshots`.
+**Casa Transitória Nossa Senhora Aparecida** is a nonprofit in Jundiaí (São Paulo, Brazil), founded in 1982. It
+shelters children and adolescents, from newborns to 17 years and 11 months old, who are in vulnerable situations and
+are referred by the Conselho Tutelar (the child protection council) or by the Vara da Infância (the children's court).
 
-## 3. Como rodar
+It is funded by an agreement with the Prefeitura de Jundiaí (the city government) and by donations from the public and
+from companies. Its **charity bazaar**, which sells donated items, is one of those sources of funding: every sale at the
+register goes to the shelter.
 
-Precisa de [Node.js](https://nodejs.org) 22 ou mais novo e do [pnpm](https://pnpm.io). Tudo roda neste computador, sem
-conta na nuvem.
+## The problem
 
-Na primeira vez, instale, crie o banco local e escolha uma senha para o painel (14 caracteres ou mais):
+The bazaar is a store of about 300 m² that serves 200 to 300 customers on a busy day. Before this project:
 
-```bash
-pnpm i
+- **Pricing was by hand.** About 300 donated items a day got a handwritten price tag attached with a tag gun.
+- **Three volunteers shared one cash drawer**, each adding up sales on paper, so nobody could say which sale was whose.
+- **Totals lived in a notebook.** Closing the day meant adding everything up by hand and hoping it matched the drawer.
+- **The month was typed twice.** The coordinator retyped the notebook into a spreadsheet to report to the shelter.
+- **Off-the-shelf point-of-sale systems did not fit.** They all assume an inventory with one product per item. Donated
+  items are unique, arrive by the bag and are priced on the spot, so registering each one would take longer than the
+  sale itself.
+
+## The solution
+
+- **Price tiers instead of inventory.** Every item goes into one of five price tiers (R$ 5, 10, 15, 20 and 30), and each
+  tier has one barcode (`BZ001` … `BZ005`). There is no product catalogue: scanning the tag is enough to know the price.
+- **Tags made by a print shop.** The system generates the print-ready art of each tier's tag (price, barcode and the
+  bazaar's contacts), so tags are ordered by the thousand and reused, instead of written one by one. Plain A4 label sheets
+  are a fallback for a home printer.
+- **Three terminals, one cash day.** Up to three computers sell at the same time against a single shared day, with one
+  drawer, cash withdrawals and top-ups, operator changes and cancellations with a reason.
+- **Offline-first.** Every sale is saved on the computer first and synced in the background. The register keeps selling
+  when the internet drops, and nothing is lost when it comes back.
+- **One consolidated closing with a blind count.** At the end of the day, someone counts the cash, the card machine
+  total and the Pix (instant payment) total _before_ seeing what the system expected, then sees the difference for each
+  method and each computer.
+- **Monthly report in Excel.** Day by day, by payment method, with the previous month for comparison: no retyping.
+- **Admin panel on the phone.** The coordinator follows the day live, closes a day someone forgot open, changes price
+  tiers and pairs new computers, from a mobile browser.
+
+## Expected impact
+
+The system is ready for its pilot at the bazaar. What we expect it to change:
+
+| Today                                         | With the system                                    |
+| --------------------------------------------- | -------------------------------------------------- |
+| ~300 handwritten tags a day                   | Pre-printed tags, one design per price tier        |
+| Sales added up in a notebook, by three people | Every sale recorded with time, terminal and method |
+| Closing by hand, differences hard to explain  | Blind count with the difference per method         |
+| Monthly spreadsheet typed from the notebook   | Excel file downloaded from the panel               |
+| No record when the internet fails             | Sales continue offline and sync later              |
+
+### How we will measure it
+
+We will compare a few weeks before and after the pilot, and publish the results here afterwards:
+
+- **Time per sale:** median time from the first scan to the recorded sale (from the sales' own timestamps), and the
+  length of the queue at peak hours (observed).
+- **Closing accuracy:** the difference between counted and expected cash per day, and the time it takes to close.
+- **Pricing effort:** volunteer hours spent tagging items per day.
+- **Reporting effort:** hours the coordinator spends on the monthly report.
+- **Reliability:** sales recorded while offline, and any sale lost or duplicated (the target is zero).
+- **Volunteer feedback:** a short questionnaire to the people at the register.
+
+## Who it helps
+
+- **The volunteers at the register:** one screen, big buttons, and the scanner does the adding up.
+- **The bazaar's coordinator,** who gets the day's numbers on a phone and the month in Excel.
+- **The customers,** with shorter lines.
+- **The shelter,** which gets a clear, auditable record of what the bazaar raises.
+- **Other nonprofits** with a donation store: the system is generic, and the name, contacts and prices are set in the
+  panel.
+
+## Screenshots
+
+All screenshots come from a local database with fictitious data (`pnpm screenshots`).
+
+|                                                                                                                             |                                                                                                                           |
+| --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| ![Register with three items in the cart and the total](docs/screenshots/01-register-sale.png)                               | ![Sale recorded, showing the change to give back and an undo button](docs/screenshots/02-change.png)                      |
+| **Sale.** Scan the tag; the price comes from the tier.                                                                      | **Change.** Shown big after the sale, with an undo.                                                                       |
+| ![Payment split between Pix and cash](docs/screenshots/03-split-payment.png)                                                | ![Warning shown when a tag is scanned while the payment window is open](docs/screenshots/04-scan-warning-window-open.png) |
+| **Split payment.** Part Pix, part cash, with change.                                                                        | **Scan guard.** A scan with a window open never becomes a typed amount.                                                   |
+| ![Closing step 1: the state of each computer](docs/screenshots/05-closing-1-computers.png)                                  | ![Closing step 2: counting the cash](docs/screenshots/06-closing-2-cash.png)                                              |
+| **Closing, step 1.** Every computer has sent its sales.                                                                     | **Step 2.** Count the cash, blind.                                                                                        |
+| ![Closing step 3: card machine and Pix totals](docs/screenshots/07-closing-3-card-and-pix.png)                              | ![Closing step 4: expected versus counted, per method](docs/screenshots/08-closing-4-check.png)                           |
+| **Step 3.** Card machine and Pix totals.                                                                                    | **Step 4.** Expected versus counted.                                                                                      |
+| ![Printable summary of the day](docs/screenshots/09-day-summary.png)                                                        | ![Admin panel on a phone: today](docs/screenshots/10-panel-today-mobile.png)                                              |
+| **Day summary,** ready to print.                                                                                            | **Admin panel, phone:** today.                                                                                            |
+| ![Admin panel on a phone: the month](docs/screenshots/11-panel-month-mobile.png)                                            | ![Monthly report on a computer](docs/screenshots/12-monthly-report.png)                                                   |
+| **Admin panel, phone:** the month.                                                                                          | **Monthly report,** exported to Excel or CSV.                                                                             |
+| ![Print-shop tag art with fictitious contacts](docs/screenshots/13-tag-art.png)                                             | ![Pairing a new computer with a six-digit code](docs/screenshots/14-pairing.png)                                          |
+| **Tag art** for the print shop (fictitious contacts).                                                                       | **Pairing** a computer with a one-time code.                                                                              |
+| ![Register offline: the header shows three sales waiting to be sent for 12 minutes](docs/screenshots/15-sync-indicator.png) |                                                                                                                           |
+| **Offline:** selling goes on; the header counts what is not sent yet.                                                       |                                                                                                                           |
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph Bazaar["Bazaar (may be offline)"]
+    direction TB
+    T1["Terminal 1<br/>PWA + IndexedDB"]
+    T2["Terminal 2<br/>PWA + IndexedDB"]
+    T3["Terminal 3<br/>PWA + IndexedDB"]
+  end
+  Phone["Admin panel<br/>(phone browser)"]
+  subgraph Cloudflare
+    W["Worker (Hono)<br/>API + static app"]
+    D[("D1<br/>SQLite")]
+  end
+  T1 & T2 & T3 -- "outbox: push ops /<br/>pull changes" --> W
+  Phone -- "HTTPS, session cookie" --> W
+  W --> D
 ```
 
-```bash
-cp apps/api/.dev.vars.example apps/api/.dev.vars
-```
+**Stack.** TypeScript everywhere (strict). The register and the panel are one React 19 + Vite PWA (Tailwind CSS,
+Dexie over IndexedDB, Workbox service worker). The API is a [Hono](https://hono.dev) app on a Cloudflare Worker with a D1
+(SQLite) database; the same Worker serves the static app, so there is one origin and no CORS. Business rules live in
+`packages/domain`, a pure TypeScript package with no browser or database code, validated with Valibot and shared by
+both sides. PDFs are made in the browser with pdf-lib; the Excel file is written by hand as Office Open XML and zipped
+with fflate. Tests use Vitest (including `@cloudflare/vitest-plugin`, which runs the API inside the real Workers
+runtime) and Playwright.
+
+**Why offline-first.** Internet access at the bazaar cannot be guaranteed, and a queue of customers cannot wait for
+it. So the terminal never asks the server for permission to sell: the sale is committed
+locally, in the same IndexedDB transaction as its entry in an outbox, and the outbox syncs when it can. Only closing the
+day needs the server, because it is the moment when all three terminals must agree.
+
+**Why Cloudflare.** The free plan covers the bazaar's volume with no server to maintain, nothing to pay and automatic
+HTTPS, which matters for a project that volunteers will have to keep running.
+The cost is a hard limit of 10 ms of CPU per request on the free plan, which shaped the code (see below).
+
+**Data model.** `price_tiers` (code, price, colour), `terminals` (paired computers, with a hashed token),
+`cash_days` (one per calendar day in São Paulo, shared by every terminal, with the closing and its summary),
+`cash_day_openings` (who opened, with how much change, on which terminal), `sales` → `sale_items` and `payments`,
+`cash_movements` (withdrawals and top-ups), `settings`, and the operational tables `pairing_codes`, `admin_sessions`,
+`login_attempts` and an append-only `audit_log`. Money is always an integer number of cents. There is no customer data
+at all.
+
+**Sync protocol.** Each terminal records operations (`sale.create`, `sale.cancel`, `movement.create`, `day.open`, …)
+with a client-generated id and pushes them in batches. The server applies each operation idempotently, so a retry
+never duplicates a sale, and never silently drops one: anything it refuses (a sale dated in the future, for example)
+comes back as a problem that stays visible on the terminal's sync screen. Terminals pull changes with a cursor over a
+global sequence number kept in the same transaction as every write, so a pull never misses a concurrent change. A new
+sale waits 15 seconds before being sent, so "undo" can remove it for real. The day is closed on the server in a single
+transaction, and the server refuses the closing if the totals changed since the person checked them on screen.
+
+## Engineering highlights
+
+- **A property test of the whole sync.** Three simulated terminals run 300 random operations against the real server
+  code (over `node:sqlite`), through a network that drops requests, loses responses and delivers them twice. The
+  property: in the end every terminal and the server agree on every sale, and the money adds up.
+- **Finding a race that only appeared on slow networks.** Three terminals opening the day at the same moment sometimes
+  showed a false "no connection" warning. Repeating the test 400 times locally never failed: the local server answered too
+  fast. Adding random latency (0.2–0.9 s per response) and random click timing made **49 of 123** runs fail, which
+  pointed at the cause: the screen read the sync state from before the click. After the fix, **1,040 of 1,040** runs
+  passed (including runs with the CPU slowed down 4×).
+- **Living within 10 ms of CPU per request.** The free plan stops a Worker after 10 ms of CPU. Every route was measured
+  on staging with `wrangler tail` (most take 1–7 ms); the admin password hash was tuned to about 4 ms with rate limiting
+  to compensate; large responses are paginated; and the two routes that came close (pairing and closing) were reduced
+  to fewer database round trips and made safe to cut at any point and repeat. Tests cut each request before and after
+  every database trip and check that the result is either untouched or complete.
+- **Barcodes verified from the PDF.** The tag art and label PDFs are rendered back to pixels in the tests and every
+  barcode is decoded with ZXing, so a layout change cannot silently produce a tag the scanner cannot read.
+- **Independent review.** At the end of each phase, separate AI reviewer agents with a fresh context reviewed the data
+  flow, the API's security (including a stolen terminal) and the usability; their findings and what was fixed or
+  deliberately left are recorded in the [development notes](docs/pt-BR/dev-notes/).
+- **Tested where it runs.** The API's integration suites run twice: inside the real Workers runtime with a local D1, and
+  on Node over SQLite, and must agree. The end-to-end tests drive three browsers against `wrangler dev`.
+
+## Getting started
+
+Requirements: [Node.js](https://nodejs.org) 22 or newer and [pnpm](https://pnpm.io). Everything runs locally; no cloud
+account is needed.
 
 ```bash
-pnpm --filter @caixa/api db:migrate:local
-```
-
-```bash
-pnpm admin:set-password
-```
-
-**Não pule o `.dev.vars`.** Ele guarda as variáveis do servidor local. Sem ele, o `wrangler dev` pega o `apps/api/.env`, onde
-fica o token da Cloudflare (seção 6), e o leva para dentro do programa local. Com ele, o `.env` fica de fora. Nenhum dos dois
-vai para o Git.
-
-Depois, monte o aplicativo e ligue o servidor:
-
-```bash
+pnpm install
+cp apps/api/.dev.vars.example apps/api/.dev.vars   # local server variables (keeps apps/api/.env out of wrangler dev)
+pnpm --filter @charity-bazaar-pos/api db:migrate:local
+pnpm admin:set-password                            # choose the admin panel password (14+ characters)
 pnpm build
+pnpm --filter @charity-bazaar-pos/api dev
 ```
 
-```bash
-pnpm --filter @caixa/api dev
-```
+- Register: <http://localhost:8787>
+- Admin panel: <http://localhost:8787/admin>
 
-- Caixa: <http://localhost:8787>
-- Painel da responsável: <http://localhost:8787/admin>
+To pair a terminal, open the panel, go to _Computadores → Adicionar computador do caixa_, and type the six-digit code
+on the register. To try three terminals on one computer, use three Chrome profiles. For live reload while editing, keep
+the server above running and run `pnpm dev` (<http://localhost:5173>); the register then shows a panel that simulates
+the barcode scanner.
 
-### Testar com três computadores em um só
+| Command            | What it does                                                               |
+| ------------------ | -------------------------------------------------------------------------- |
+| `pnpm typecheck`   | TypeScript, every package                                                  |
+| `pnpm lint`        | ESLint (including architecture rules) and a check for invisible characters |
+| `pnpm test`        | Unit and integration tests (domain, API in two runtimes, web)              |
+| `pnpm test:e2e`    | Playwright end-to-end tests against `wrangler dev`                         |
+| `pnpm screenshots` | Regenerates the screenshots in `docs/screenshots/`                         |
 
-Cada "computador" precisa guardar os próprios dados. Use **três perfis diferentes do Chrome** (foto do perfil →
-_Adicionar_), um para cada caixa; duas abas do mesmo perfil contam como o mesmo computador.
+## Deploying for another nonprofit
 
-1. Entre no painel e abra _Computadores → Adicionar computador do caixa_. Aparece um código.
-2. No primeiro perfil, abra o endereço do caixa, digite o código e o nome "Caixa 1".
-3. Repita para "Caixa 2" e "Caixa 3", com um código novo para cada um.
-4. Venda nos três e acompanhe pelo painel. Para simular a falta de internet em um deles, use as ferramentas do
-   desenvolvedor do Chrome (F12 → _Network_ → _Offline_).
+The system is not tied to this bazaar: its name, the contacts printed on the tags, the tag size and the price tiers are
+all set in the admin panel. To run your own:
 
-### Mexer no código
-
-Com o servidor acima ligado, rode `pnpm dev` em outro terminal e abra <http://localhost:5173>. As mudanças aparecem na
-hora, e a tela do caixa mostra um painel que simula o leitor.
-
-## 4. Testes
-
-```bash
-pnpm test
-```
-
-Testes das regras, do servidor (no ambiente da Cloudflare, local) e das telas. Um deles simula três computadores com a rede
-falhando e confere que nenhuma venda se perde nem se repete.
-
-```bash
-pnpm test:e2e
-```
-
-Testes de ponta a ponta no navegador (Playwright) sobre a versão de produção e o servidor local: venda completa, recarregar no meio do
-pagamento, três computadores vendendo ao mesmo tempo, fechamento com computador atrasado, painel no celular, etiquetas e tags
-medidas em milímetros e com o código de barras lido de volta, funcionamento sem internet, acessibilidade e desempenho com
-300 vendas. Na primeira vez, instale o navegador de teste com
-`pnpm exec playwright install chromium`.
-
-### Um dia inteiro no staging de verdade
-
-Fora dos testes acima, porque usa a internet e o banco do staging (seção 6). Três navegadores ligam três caixas, abrem o dia
-juntos, vendem, um deles fica sem internet e volta, um cancela a venda do outro e o dia é fechado. No fim, o teste apaga o
-que criou e confere que o staging voltou ao que era.
-
-A senha do painel do staging vem de uma variável do terminal. Digite este comando, a senha (ela não aparece) e Enter:
-
-```bash
-read -rs STAGING_ADMIN_PASSWORD && export STAGING_ADMIN_PASSWORD
-```
-
-```bash
-pnpm test:staging
-```
-
-A senha vale só naquele terminal e não fica em arquivo nem no histórico. O teste se recusa a começar se já houver um dia de
-caixa de hoje no staging ou um computador em uso na última hora: ele não se mistura com um ensaio.
-
-Foi interrompido à força (queda de luz, janela fechada)? O próximo teste limpa o que sobrou. Para limpar na hora:
-
-```bash
-pnpm clean:staging
-```
-
-Ele apaga só os computadores chamados "Teste automático" e o que eles fizeram. Não aceita outro ambiente: para a produção,
-esse comando não existe.
-
-### Repetir um teste que falha de vez em quando
-
-`E2E_TRACE=1` guarda vídeo e rastro só das falhas (em `apps/web/test-results`) e `E2E_CPU=4` deixa o processador 4 vezes mais
-lento:
-
-```bash
-E2E_TRACE=1 E2E_CPU=4 pnpm --filter @caixa/web exec playwright test --project=e2e abrir-caixa --repeat-each=200
-```
-
-### Conferir o código
-
-```bash
-pnpm typecheck
-```
-
-```bash
-pnpm lint
-```
-
-```bash
-pnpm screenshots
-```
-
-## 5. Gerar a versão de produção
-
-```bash
-pnpm build
-```
-
-O resultado fica em `apps/web/dist/`. O servidor (`apps/api`) entrega esses arquivos e a API no mesmo endereço. Para
-conferir no próprio computador, veja "Como rodar" (seção 3).
-
-## 6. Publicar (passo a passo para leigos)
-
-O sistema fica em um serviço da Cloudflare: o aplicativo, o servidor e o banco de dados juntos, em um endereço só. O
-plano gratuito basta para o bazar (as contas estão em [`notes/decisions.md`](notes/decisions.md)). Hoje só o
-**staging** está no ar, para testes: <https://<your-worker>.workers.dev> (painel em `/admin`). A
-produção ainda não existe.
-
-São dois ambientes separados, cada um com o seu banco:
-
-- **staging**: para testar. Pode errar à vontade.
-- **production**: o que o bazar usa.
-
-Faça tudo primeiro no staging. Precisa de um computador com [Node.js](https://nodejs.org) 22 ou mais novo, o
-[pnpm](https://pnpm.io) e esta pasta. Os comandos são digitados no terminal, dentro da pasta, um de cada vez.
-
-### Passo 1. Criar a conta (uma vez só)
-
-1. Use **o e-mail do bazar**, nunca o pessoal de um voluntário ou de quem programou. Assim o sistema continua com a
-   instituição quando as pessoas mudam.
-2. Crie a conta em <https://dash.cloudflare.com/sign-up> e confirme o e-mail. Não precisa de cartão de crédito.
-3. Ligue a verificação em duas etapas em _My Profile → Authentication_ e guarde os códigos de recuperação com a
-   coordenação.
-4. No menu _Workers & Pages_, escolha o nome da conta que vai aparecer no endereço (por exemplo `<your-account>`).
-
-### Passo 2. Guardar o token da conta neste computador
-
-O token é uma chave que deixa este computador publicar na conta do bazar, sem a senha da conta.
-
-1. Na Cloudflare, com o e-mail do bazar, abra _My Profile → API Tokens → Create Token_ e use o modelo
-   **Edit Cloudflare Workers**. Acrescente a permissão _Account → D1 → Edit_. Em _Account Resources_, escolha só a conta do bazar.
-2. Copie o token (ele aparece uma vez só) e o _Account ID_ (está em _Workers & Pages_, à direita).
-3. Crie o arquivo `apps/api/.env`, com estas duas linhas e os seus valores depois do `=`:
+1. **Create a Cloudflare account** with the organization's email (not a volunteer's personal one), and turn on two-factor
+   authentication. The free plan is enough.
+2. **Create an API token** (template _Edit Cloudflare Workers_, plus _Account → D1 → Edit_) and save it with the account
+   id in `apps/api/.env`, which git ignores:
 
    ```
    CLOUDFLARE_API_TOKEN=
    CLOUDFLARE_ACCOUNT_ID=
    ```
 
-**Esse arquivo é como a chave da casa.** Ele não vai para o Git. Não mande por mensagem nem cole o token em comando, conversa
-ou captura de tela. Todos os comandos daqui para baixo leem o arquivo sozinhos. Instale o programa e confira de quem é a conta:
+3. **Create the databases and your local deployment config.** The ids of your account stay in
+   `apps/api/wrangler.local.jsonc`, which git ignores:
 
-```bash
-pnpm i
-```
+   ```bash
+   cp apps/api/wrangler.example.jsonc apps/api/wrangler.local.jsonc
+   pnpm --filter @charity-bazaar-pos/api exec wrangler d1 create caixa-bazar-staging
+   # paste the database_id into wrangler.local.jsonc, replacing <your-staging-d1-database-id>
+   ```
 
-```bash
-pnpm --filter @caixa/api exec wrangler whoami
-```
+4. **Publish to staging, set the panel password and check it:**
 
-Tem que aparecer **o e-mail do bazar**. Apareceu outro? Pare e confira o arquivo.
+   ```bash
+   pnpm deploy:staging                          # typecheck, tests, build, migrations, deploy
+   pnpm admin:set-password --env staging
+   pnpm smoke https://caixa-bazar-staging.<your-account>.workers.dev
+   ```
 
-**Trocar o token** (uma vez por ano, ou quando alguém que o conhecia sair): em _My Profile → API Tokens_, abra o menu do token
-e escolha _Roll_. Copie o valor novo para o `apps/api/.env`. O valor antigo para de funcionar na hora.
+5. **Set up the panel** at `https://caixa-bazar-staging.<your-account>.workers.dev/admin`: your bazaar's name
+   (_Configurações_), the contacts and size of your tags (_Tags_), your price tiers (_Faixas_) and the PIN of the
+   terminals; then pair each register computer.
+6. **Production** is the same with `caixa-bazar` and `pnpm deploy:production`, which asks for confirmation.
 
-**Revogar o token** (computador perdido ou token visto por alguém): no mesmo menu, escolha _Delete_, **na hora**, e depois crie
-outro. O sistema publicado continua funcionando: o token só serve para publicar e mexer na conta.
+The full step-by-step guide, written for non-programmers, is in Portuguese in
+[`docs/pt-BR/README.md`](docs/pt-BR/README.md#6-publicar-passo-a-passo-para-leigos), including the rehearsal with three
+computers and how to restore data.
 
-### Passo 3. Criar o banco de dados (uma vez por ambiente)
+## Security & privacy
 
-```bash
-pnpm --filter @caixa/api exec wrangler d1 create caixa-bazar-staging
-```
+- No customer data is collected: a sale is items, amounts and payment methods.
+- Terminals pair with a one-time code and then use a random 256-bit token; the server stores only hashes. The admin
+  password is a PBKDF2 hash, and sign-in attempts are rate limited.
+- Secrets (API token, password hash) live in Cloudflare and in files that git ignores. This repository and its history
+  contain no secrets, no account ids and no personal data; every screenshot and test uses fictitious data.
 
-Aparece um número comprido (`database_id`). Se o comando perguntar se pode alterar o arquivo de configuração, responda
-**não**. Abra [`apps/api/wrangler.jsonc`](apps/api/wrangler.jsonc) e cole o número no lugar de
-`PREENCHER-COM-O-ID-DO-BANCO-DE-STAGING`. Esse número não é segredo.
+Please report vulnerabilities privately, as described in [`SECURITY.md`](SECURITY.md).
 
-### Passo 4. Publicar
+## Status & roadmap
 
-```bash
-pnpm deploy:staging
-```
+**Status:** feature-complete for the pilot. Staging is deployed and tested; production and the in-store rehearsal with the
+bazaar's own scanners, printer and print-shop tags are next.
 
-O comando mostra a conta que será usada: **confira que é a do bazar** e, se não for, aperte Ctrl+C. Depois ele roda os
-testes, monta o aplicativo, cria as tabelas e as cinco faixas de preço oficiais (R$ 5, 10, 15, 20 e 30) e publica. No fim aparece o endereço, parecido com
-`https://<your-worker>.workers.dev`. Ele pode levar alguns minutos para funcionar na primeira vez.
+**Next:** run the pilot and publish the measurements above; re-measure the CPU time of pairing and closing on staging;
+tune the tag art with the first print-shop proof.
 
-### Passo 5. Definir a senha do painel
+**Out of scope, on purpose:** inventory control, fiscal receipts (nota fiscal) and integration with the card machine
+(the payment is taken on the machine; the register only records it). Keeping these out is what keeps the system simple
+enough for volunteers.
 
-```bash
-pnpm admin:set-password --env staging
-```
+## Documentation in Portuguese
 
-Digite a senha duas vezes (ela não aparece na tela). São pelo menos 14 caracteres: use uma frase, por exemplo
-'bazar casa transitória 2027'. Invente a sua, não use o exemplo. A senha não fica escrita em nenhum arquivo: a Cloudflare guarda
-só um resumo embaralhado dela, como segredo do programa. A responsável pode trocá-la no painel, em _Configurações_.
+- [`docs/pt-BR/README.md`](docs/pt-BR/README.md): the complete manual (running, testing, deploying, the scanner,
+  labels, the bazaar day, data recovery, known limitations).
+- [`docs/pt-BR/guia-do-operador.md`](docs/pt-BR/guia-do-operador.md): the one-page guide for volunteers at the register.
+- [`docs/pt-BR/compras.md`](docs/pt-BR/compras.md): what to buy (scanner, printer, labels).
+- [`docs/pt-BR/dev-notes/`](docs/pt-BR/dev-notes/): plans, progress log, design decisions and open questions.
 
-A senha nova pode levar cerca de um minuto para valer. Até lá, o painel pode dizer que ela está errada: espere antes de
-tentar de novo, porque cada erro conta.
+## Author
 
-**Esqueceu a senha?** Rode o mesmo comando de novo; ele vale mais que a senha trocada no painel. Enquanto ninguém fizer este
-passo, o painel não deixa ninguém entrar.
+Built pro bono by **Levi Braga** ([@levimbraga](https://github.com/levimbraga)), a volunteer and Computer Science student.
 
-### Passo 6. Conferir
+Thanks to Casa Transitória Nossa Senhora Aparecida and to the bazaar's team of volunteers for their time and trust.
 
-```bash
-pnpm smoke https://<your-worker>.workers.dev
-```
+Built with the help of AI coding assistants (Claude Code).
 
-Troque pelo endereço que apareceu no passo 4. Tem que terminar com "Tudo certo". Se aparecer "o plano gratuito não teve
-processamento para a senha (1102)", repita; se continuar, veja "Problemas" abaixo.
+## License
 
-**Medir o processamento** (opcional, só no staging, uns 10 minutos): `pnpm measure:staging <endereço>` mostra quantos
-milissegundos cada tipo de pedido gasta. O plano gratuito dá 10 por pedido. Ele pede a senha do painel, **cria cerca de
-1.000 vendas de teste e fecha dias, inclusive o de hoje**: não rode no meio de um ensaio.
+[MIT](LICENSE) © 2026 Levi Braga
 
-### Passo 7. Ligar os computadores do caixa
+## Sources
 
-1. No celular ou no computador da responsável, abra o endereço com `/admin` no fim e entre com a senha.
-2. Em _Configurações_, troque o PIN dos computadores (o de fábrica é 1234).
-3. Em _Computadores → Adicionar computador do caixa_ aparece um código de 6 números, que vale por pouco tempo.
-4. No computador do caixa, abra o endereço (sem `/admin`), digite o código e um nome ("Caixa 1"). Repita para cada um.
-5. Instale o aplicativo em cada computador (seção 7).
+Information about the organization comes from:
 
-### Ensaio no bazar, com os três computadores (antes do passo 8)
-
-**Leve impresso** ([`docs/kit-ensaio/`](docs/kit-ensaio/)), tudo em papel A4 comum e **escala 100%**:
-
-| Folha                                                                                                    | Cópias                             |
-| -------------------------------------------------------------------------------------------------------- | ---------------------------------- |
-| [Lista para marcar](docs/kit-ensaio/1-checklist-do-ensaio.pdf) (este roteiro, com espaço para anotar)    | 1, frente e verso                  |
-| [Como ligar este computador ao bazar](docs/kit-ensaio/2-como-ligar-o-computador.pdf), para a responsável | 1                                  |
-| [Guia do operador](docs/kit-ensaio/3-guia-do-operador.pdf)                                               | 3, uma por computador              |
-| [Prova das tags](docs/kit-ensaio/4-prova-das-tags.pdf), para a responsável aprovar                       | 1                                  |
-| [Tags para recortar](docs/kit-ensaio/5-tags-para-recortar.pdf) e testar no leitor                        | 2 (cada folha tem 2 de cada valor) |
-
-`pnpm kit` refaz os PDFs e lê de volta todos os códigos de barras.
-
-No endereço de teste (staging), com o leitor e uma etiqueta de cada valor:
-
-1. Um computador abre o caixa; os outros dois entram. Cada um faz 3 vendas: dinheiro com troco, cartão e Pix.
-2. Os três vendem ao mesmo tempo. Compare o total com o painel no celular.
-3. Desligue a internet de um deles, faça 2 vendas e ligue de novo. As duas têm que aparecer no painel, uma vez só.
-4. Com vendas por enviar, tente fechar a janela: o navegador tem que perguntar antes.
-5. Cancele uma venda, troque o operador e registre uma retirada em **Movimentar gaveta**.
-6. Feche o dia com um computador sem internet. Ligue-o depois: as vendas dele entram como "após o fechamento".
-7. No painel, abra o mês e baixe a planilha.
-
-### Passo 8. Publicar de verdade
-
-Só depois do ensaio acima e com a autorização de quem responde pelo sistema. O token é o mesmo do staging. Crie o banco:
-
-```bash
-pnpm --filter @caixa/api exec wrangler d1 create caixa-bazar
-```
-
-Cole o número em [`apps/api/wrangler.jsonc`](apps/api/wrangler.jsonc), no lugar de `PREENCHER-COM-O-ID-DO-BANCO-DE-PRODUCAO`.
-Depois publique, defina uma senha **diferente** da do staging e confira com `pnpm smoke` e o endereço novo:
-
-```bash
-pnpm deploy:production
-```
-
-```bash
-pnpm admin:set-password --env production
-```
-
-Por fim, ligue os computadores no endereço novo (passo 7) e troque o PIN. O `deploy:production` pede para digitar
-`PUBLICAR`. O banco começa sem nenhuma venda: o que foi testado no staging não vai junto.
-
-### Publicar uma versão nova depois
-
-Rode `pnpm deploy:staging`, teste, e depois `pnpm deploy:production` **com o caixa fechado**. Os computadores mostram
-"Nova versão disponível"; a troca só acontece quando alguém toca em "Atualizar agora", nunca no meio de uma venda.
-
-Deu errado? Este comando volta o programa para a versão anterior (o banco de dados não muda):
-
-```bash
-pnpm --filter @caixa/api exec wrangler rollback --env production
-```
-
-### Problemas
-
-- **"Sem acesso à conta" ou "Authentication error":** o token falta, venceu ou foi revogado. Repita o passo 2.
-- **"Falta o número do banco de dados":** repita o passo 3 e confira se o número foi colado no ambiente certo.
-- **"Muitas tentativas com a senha errada":** depois de 5 erros no mesmo lugar, ou 15 no total, o painel espera até 1
-  hora. Para destravar na hora, rode de novo o comando do passo 5. As vendas não param.
-- **Erro 1102 ao entrar no painel:** o plano gratuito dá pouco processamento por pedido. Não apareceu nas medições no
-  staging ([`notes/decisions.md`](notes/decisions.md)). Se aparecer, tente de novo; se for frequente, avise quem cuida do
-  programa. As vendas não são afetadas.
-- **A Cloudflare fora do ar ou limite do dia atingido:** os caixas continuam vendendo e enviam depois.
-
-## 7. Instalar no computador do caixa
-
-1. Com internet, abra o endereço do aplicativo no **Google Chrome** (ou Microsoft Edge) e ligue o computador ao bazar com
-   o código do painel (seção 6, passo 7).
-2. Espere a tela aparecer por completo. Nesse momento o aplicativo inteiro é guardado no computador.
-3. Na barra de endereço, clique no ícone **Instalar** (um monitor com uma seta) e confirme. Em alguns computadores a
-   opção fica no menu ⋮ → "Transmitir, salvar e compartilhar" → "Instalar página como app".
-4. O Chrome cria um atalho **Caixa do Bazar** na área de trabalho. Use sempre esse atalho.
-5. Abra _Ajuda (?)_ → _Sobre o sistema_ e confira se "Armazenamento protegido" diz **Sim**. Se disser Não, instale o
-   aplicativo como no passo 3 e abra de novo.
-6. Teste desligando a internet: o aplicativo tem que abrir normalmente.
-
-Cuidados:
-
-- **Nunca limpe os dados do navegador deste computador.** Isso apaga as vendas que ainda não foram enviadas e desliga o
-  computador do bazar. Também não use janela anônima, nem programas de "limpeza" que mexam no Chrome.
-- O "armazenamento protegido" impede o **navegador** de apagar os dados sozinho quando falta espaço. Não impede uma pessoa
-  de limpar.
-- Use sempre o mesmo navegador e o mesmo usuário do Windows; os dados ficam ligados a eles.
-- O caixa só funciona em uma aba por vez. Se abrir outra, ela avisa e não deixa vender.
-- Ao fechar a janela com vendas por enviar, o navegador pergunta antes. Depois de 5 minutos sem enviar, aparece o contador
-  amarelo no alto da tela.
-
-## 8. Leitor de código de barras
-
-Qualquer leitor USB do tipo "teclado" que leia Code 128 serve: ele digita o código e aperta Enter. O que exigir na
-compra está em [`docs/compras.md`](docs/compras.md).
-
-### Configurar o leitor
-
-O leitor se configura **lendo códigos especiais do manual dele**. Faça isto uma vez em cada leitor, antes do bazar:
-
-1. **Ligue** o leitor na entrada USB e espere o bipe.
-2. Procure no manual e leia, nesta ordem (os nomes mudam de um modelo para outro):
-
-   | O que ajustar                 | Como costuma aparecer no manual                      | Valor certo                  |
-   | ----------------------------- | ---------------------------------------------------- | ---------------------------- |
-   | Voltar ao padrão de fábrica   | "Factory default", "Restaurar padrão"                | Ler uma vez, no começo       |
-   | Modo de ligação               | "USB HID", "USB keyboard", "Teclado USB"             | Teclado                      |
-   | Idioma do teclado             | "Keyboard layout", "Country", "Language"             | **EUA** ("US", "English")    |
-   | O que mandar depois do código | "Suffix", "Terminator", "Add CR", "Sufixo"           | **Enter** ("CR")             |
-   | Espera entre as letras        | "Inter-character delay", "Keystroke delay", "Atraso" | **0** (nenhum)               |
-   | Code 128                      | "Enable Code 128"                                    | Ligado (quase sempre já vem) |
-
-3. **Teste no Bloco de Notas:** leia uma etiqueta. Tem que aparecer algo como `BZ003` e o cursor tem que pular para a
-   linha de baixo. Não pulou: falta o Enter. Letras trocadas: o idioma do teclado está errado.
-4. **Teste no caixa:** na tela Vender, leia três etiquetas seguidas. As três peças têm que aparecer.
-
-Perdeu o manual? Procure na internet o modelo escrito embaixo do leitor, com a palavra "manual".
-
-### Como o caixa trata a leitura
-
-- Os códigos do bazar usam **só letras de A a Z sem acento e números**, que saem iguais no teclado brasileiro e no
-  americano. Maiúsculas e minúsculas não importam (Caps Lock ligado não atrapalha).
-- Não é preciso clicar em nada antes de ler. Uma leitura feita com uma janela aberta (pagamento, por exemplo) é
-  ignorada de propósito, para não virar "valor recebido". Fora da tela Vender aparece "Para ler etiquetas, volte para a
-  tela Vender".
-- **Leitor lento:** as etiquetas do bazar são reconhecidas em qualquer velocidade até 0,3 s por letra. Códigos de outros
-  produtos (8 números ou mais) são reconhecidos até cerca de 60 ms por número. Os limites estão no começo de
-  `apps/web/src/lib/scanGuard.ts`.
-- Uma tecla apertada sem querer antes da leitura (ex.: `5BZ003`) não atrapalha.
-- Etiqueta amassada ou que não lê: use os botões coloridos com o valor, ou "Valor avulso".
-
-## 9. Etiquetas
-
-Tela **Etiquetas** (funciona com o caixa fechado):
-
-1. Escolha o valor, diga quantas folhas ou quantas etiquetas e toque em "Adicionar à fila". Dá para misturar valores
-   na mesma folha.
-2. Se a folha já foi usada em parte, informe em "Começar na etiqueta nº" a primeira posição livre.
-3. Toque em "Imprimir". Na janela de impressão do navegador use **Escala 100%** (ou "Tamanho real") e **desligue
-   "Ajustar à página"**. Se a impressora reduzir a página, o código de barras sai menor e as etiquetas saem fora do
-   lugar.
-
-Os modelos que vêm prontos são a folha A4 de 21 etiquetas de 63,5 × 38,1 mm (3 × 7) e papel comum A4 para recortar
-(24 por folha, com linhas de corte).
-
-**Calibrar um modelo novo** (outra marca ou tamanho de folha):
-
-1. Em _Configurações → Modelos de etiqueta_, toque em "Novo modelo" e digite as medidas que vêm na embalagem
-   (largura e altura da etiqueta, margens, espaço entre etiquetas, colunas e linhas). A prévia mostra o resultado.
-2. Em _Etiquetas_, escolha o modelo e toque em "Imprimir folha de teste de alinhamento" — em **papel comum**.
-3. Coloque a folha impressa por cima de uma folha de etiquetas, contra a luz. Os contornos têm que coincidir.
-4. Confira a régua impressa: ela tem que medir **100 mm** com uma régua de verdade. Se medir menos, a impressão não
-   está em 100%.
-5. Se tudo estiver deslocado para um lado, corrija em "Ajuste fino" (milímetros) e repita.
-
-O código de barras é Code 128, com módulo de 0,40 mm e 13,8 mm de altura na etiqueta padrão, em preto puro — funciona
-em impressora preto e branco. Há um PDF de exemplo em [`docs/exemplo-etiquetas.pdf`](docs/exemplo-etiquetas.pdf).
-
-### Tag da gráfica
-
-Tela **Etiquetas → Arte para a gráfica** (no caixa, mesmo sem internet) ou **Tags** (no painel). Gera o **verso** da tag
-com o valor grande e o código de barras, seguindo a tag atual (a arte original fica só na cópia local, em `docs/referencia/`).
-A frente continua a mesma.
-
-1. Marque os valores e toque em "Baixar a arte": um PDF vetorial, uma página por valor, no tamanho real
-   (49,8 × 84,9 mm).
-2. Toque em "Baixar prova e instruções": um PDF em A4 com todas as tags em tamanho real, para a responsável conferir e
-   assinar, e uma folha com o que a gráfica precisa saber.
-3. Imprima a prova em **escala 100%** e leia cada código com o leitor do caixa.
-4. Mande os dois arquivos para a gráfica e peça **uma tag de cada valor** para testar antes do lote.
-
-Os contatos impressos e a medida da tag se mudam no painel, em **Tags**. As linhas vermelhas (furo e margem) ficam em
-uma camada do PDF que a gráfica desliga. Exemplos:
-[`docs/exemplo-arte-grafica.pdf`](docs/exemplo-arte-grafica.pdf) e
-[`docs/exemplo-prova-e-instrucoes.pdf`](docs/exemplo-prova-e-instrucoes.pdf).
-
-Medidas do código de barras na tag atual: Code 128, módulo de 0,33 mm, barras de 12,5 mm, 3,3 mm de branco de cada
-lado, só tinta preta. As contas estão no começo de `packages/domain/src/tagArt.ts`.
-
-**Mudou o valor de uma faixa?** As tags já impressas continuam com o valor antigo escrito. Crie uma faixa nova e mande
-fazer tags novas. A folha A4 de etiquetas continua como plano B, por exemplo enquanto a gráfica não entrega.
-
-## 10. Dia do bazar, painel e cópias
-
-### Um dia com três computadores
-
-1. Um computador toca em **Abrir caixa**, confere a data e diz quanto dinheiro há na gaveta (nada é 0). Os outros tocam em **Entrar no caixa** e só dizem o nome.
-2. Todos vendem ao mesmo tempo. As vendas do primeiro computador são A-1, A-2…; as do segundo, B-1, B-2…
-3. Outra pessoa assumiu? **Trocar**, no alto da tela. O caixa continua aberto.
-4. Entrou ou saiu dinheiro da gaveta sem ser venda? **Movimentar gaveta** (F9).
-5. No fim, **uma** pessoa toca em **Fechar o dia** (precisa de internet): avisa os outros caixas para pararem de vender,
-   confere se todos enviaram as vendas, conta o dinheiro sem ver o valor esperado, digita o total de cada maquininha e, se quiser, o do Pix, e vê o que sobrou ou faltou.
-6. Um computador ficou sem internet e não dá para esperar? Dá para fechar mesmo assim. As vendas dele entram depois,
-   destacadas no resumo do dia. Quem estava com uma venda na tela toca em **Terminar esta venda**.
-7. Um computador não fez contato no dia? O fechamento pergunta se alguém vendeu nele.
-
-Depois de fechado, o dia não reabre, e só se cancela venda feita depois do fechamento.
-
-O passo a passo para deixar ao lado do caixa está no [guia do operador](docs/guia-do-operador.md)
-([PDF para imprimir](docs/guia-do-operador.pdf)), também dentro do aplicativo em _Ajuda (?) → Guia do operador_.
-
-### Painel da responsável
-
-No celular ou no computador, abra o endereço do sistema com `/admin` no fim e digite a senha. A entrada vale 12 horas.
-
-| Parte                              | Para quê                                                                                                      |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| **Hoje**                           | Total até agora, por forma de pagamento e por computador, e se algum computador está atrasado.                |
-| **Mês**                            | Dia a dia, com total e comparação com o mês anterior. Baixa Excel (`.xlsx`) e CSV, e imprime em uma folha.    |
-| **Dias**                           | Cada dia com as vendas, a conferência e os movimentos da gaveta. Fecha um dia que ficou esquecido aberto.     |
-| **Faixas**                         | Criar, mudar e desativar faixas de preço. Os computadores recebem sozinhos. O código da tag nunca é repetido. |
-| **Tags** (em _Mais_)               | Arte para a gráfica, contatos e medida da tag.                                                                |
-| **Computadores** (em _Mais_)       | Código para ligar um computador, mudar o nome e **retirar do bazar** um computador perdido ou roubado.        |
-| **Configurações** (em _Mais_)      | PIN dos computadores e senha do painel.                                                                       |
-| **Cópia de segurança** (em _Mais_) | Baixar tudo em um arquivo.                                                                                    |
-
-- **Computador perdido ou roubado:** primeiro, e na hora, retire-o em _Computadores → Retirar do bazar_. Se alguém já
-  entrou no painel por ele, troque também a senha do painel. Um computador retirado só volta com um código novo; as
-  vendas que ficaram nele vão junto.
-- As colunas do relatório do mês ficam em `packages/domain/src/reportLayout.ts` (um arquivo só, para ajustar quando a
-  diretoria mostrar a planilha que já usa).
-- O PIN das Configurações do caixa (inicial: 1234) **só evita mudanças sem querer**. Não é proteção de segurança.
-
-### Cópias
-
-- **A nuvem é a cópia principal.** Em _Configurações → Cópia e planilhas_, o caixa diz quando enviou pela última vez.
-- **Uma vez por mês**, baixe a cópia completa no painel (_Mais → Cópia de segurança_) e guarde fora do computador. Ela leva
-  faixas, computadores, dias, vendas, peças, pagamentos e movimentos da gaveta. Não leva senha, PIN nem as chaves dos
-  computadores.
-- **Computador que ficou muito tempo sem internet:** _Configurações → Cópia e planilhas → Fazer cópia deste computador_
-  salva um arquivo na pasta Downloads, com o que ainda não foi enviado. É uma garantia: para usar o arquivo é preciso a ajuda
-  de quem cuida do programa. O aviso para fazer a cópia aparece depois de uma semana sem nuvem.
-- **Planilha de um período:** na mesma tela, "Baixar vendas (CSV)" gera dois arquivos (vendas e itens) para o Excel em
-  português. Na primeira vez o Chrome pode perguntar se o site pode baixar vários arquivos: responda "Permitir".
-
-### Recuperar dados
-
-As vendas ficam no banco de dados da nuvem (Cloudflare D1), que guarda sozinho o histórico: dá para voltar o
-banco a **qualquer minuto dos últimos 7 dias** no plano gratuito (30 dias no plano pago). Não precisa ligar
-nada; chama-se Time Travel. Quem faz é a pessoa que instalou o sistema, no computador que tem o Wrangler:
-
-```bash
-# 1. Anote o ponto atual (serve para desfazer a volta, se for preciso)
-pnpm --filter @caixa/api exec wrangler d1 time-travel info caixa-bazar --env production
-
-# 2. Volte o banco para um instante (horário em UTC: Brasília + 3 horas)
-pnpm --filter @caixa/api exec wrangler d1 time-travel restore caixa-bazar --env production --timestamp=2026-12-15T17:30:00Z
-```
-
-**Voltar o banco troca tudo o que está lá pelo que havia naquele instante.** O que foi vendido depois some do banco da
-nuvem, e **os computadores do caixa não mandam de novo o que já tinham enviado**. Por isso:
-
-1. Pare as vendas e espere todos os computadores mostrarem "✓ Sincronizado".
-2. Baixe a cópia completa pelo painel: é dela que se recupera o que foi vendido depois.
-3. Só então volte o banco.
-
-Se o dia de hoje não existir no banco que voltou, os computadores abrem esse dia de novo sozinhos ao enviar a próxima
-venda. As vendas enviadas antes da volta continuam faltando.
-
-O comando mostra o ponto anterior ("previous bookmark"): `time-travel restore … --bookmark=<esse código>` desfaz a volta.
-Para algo mais antigo que 7 dias, só a cópia completa baixada pelo painel.
-
-## 11. Estrutura do código e onde mora cada regra
-
-```
-apps/web/          O aplicativo (caixa e painel)
-  src/db/          Banco local (Dexie/IndexedDB): schema, migração e repositórios
-  src/sync/        Envio e recebimento em segundo plano
-  src/features/    Uma pasta por tela do caixa
-  src/admin/       Painel da responsável (/admin)
-  src/tagArt/      Arte da tag: PDF e prévia
-  src/lib/, hooks/, components/, app/
-  e2e/             Testes de ponta a ponta e gerador das telas (Playwright)
-apps/api/          O servidor (Cloudflare Worker + D1)
-  src/routes/      Pareamento, sincronização, fechamento e painel
-  migrations/      Tabelas e as cinco faixas oficiais
-  scripts/         Publicar, conferir, definir a senha e medir o login
-packages/domain/   As regras, sem navegador nem banco; usadas pelos dois lados
-docs/              Guia do operador, compras, exemplos e telas
-notes/             Progresso, decisões e perguntas em aberto
-```
-
-| Regra                                                    | Onde                                                          |
-| -------------------------------------------------------- | ------------------------------------------------------------- |
-| Dinheiro em centavos inteiros, ler e escrever "12,50"    | `packages/domain/src/money.ts`                                |
-| Carrinho, pagamento, divisão e troco                     | `packages/domain/src/cart.ts`, `payment.ts`                   |
-| Montar a venda, cancelar, desfazer                       | `packages/domain/src/sales.ts`                                |
-| Dia de caixa, movimentos da gaveta, letra do computador  | `packages/domain/src/cashDay.ts`                              |
-| Fechamento: esperado × informado, total e por computador | `packages/domain/src/closing.ts`                              |
-| Relatório do mês e colunas                               | `packages/domain/src/monthReport.ts`, `reportLayout.ts`       |
-| O que o caixa e o servidor trocam, e a validação         | `packages/domain/src/sync.ts`, `schemas.ts`                   |
-| Códigos das faixas (BZ001…)                              | `packages/domain/src/barcode.ts`, `tiers.ts`                  |
-| Medidas das etiquetas e da tag                           | `packages/domain/src/labels.ts`, `tagArt.ts`                  |
-| Dia de São Paulo                                         | `packages/domain/src/dates.ts`                                |
-| Gravar a venda e a fila de envio juntas                  | `apps/web/src/db/repo/salesRepo.ts`, `outboxRepo.ts`          |
-| Enviar, receber, repetir                                 | `apps/web/src/sync/syncOnce.ts`, `engine.ts`                  |
-| Reconhecer o leitor e proteger as janelas                | `apps/web/src/lib/scanGuard.ts`                               |
-| Avisos de vendas por enviar                              | `apps/web/src/app/syncSummary.ts`, `hooks/useLeaveWarning.ts` |
-| Senha, sessão e limite de tentativas                     | `apps/api/src/crypto.ts`, `auth.ts`, `limits.ts`              |
-
-Duas regras de arquitetura são verificadas pelo lint: as telas não acessam o banco direto (só pelos repositórios), e nada
-em `packages/domain/` depende do navegador.
-
-## 12. Como criar uma nova versão do banco
-
-**Banco do computador do caixa:** o passo a passo está no topo de
-[`apps/web/src/db/schema.ts`](apps/web/src/db/schema.ts). Nunca edite uma versão que já existe; acrescente a próxima e um
-teste que abre um banco da versão anterior.
-
-**Banco da nuvem:** crie o próximo arquivo em `apps/api/migrations/` (`0003_….sql`), sem editar os anteriores. O comando de
-publicar muda o banco **antes** do programa, então a mudança precisa funcionar também com a versão anterior do programa
-(acrescentar, nunca renomear ou apagar).
-
-## 13. Como funciona a sincronização
-
-- Cada venda é gravada no computador junto com uma entrada na fila de envio. Se uma for gravada, a outra também é.
-- A fila é enviada em segundo plano, logo depois da venda e a cada 10 segundos. Sem internet, tenta de novo no máximo a cada
-  minuto. Nunca segura a venda.
-- A venda espera 15 segundos na fila, para o "Desfazer" apagar de verdade. Depois disso, só cancelamento.
-- Cada registro tem um código próprio criado no computador: reenviar não duplica.
-- O servidor nunca descarta: o que não aceitar fica na tela _Sincronização_, em "Vendas ou anotações que precisam de
-  atenção".
-- O fechamento é feito no servidor, que recusa se os totais mudaram desde a conferência na tela. O que chega depois entra no dia, marcado como "após o fechamento".
-
-O desenho completo está em [`PLAN-FASE2.md`](PLAN-FASE2.md), e os motivos, em [`notes/decisions.md`](notes/decisions.md).
-
-## 14. Limitações conhecidas
-
-- **Venda não enviada só existe no computador.** Se ele quebrar ou alguém limpar o navegador antes do envio, ela se perde.
-- **Fechar o dia precisa de internet.** Vender, não.
-- **O relógio do computador precisa estar certo.** Sem internet o caixa pede para conferir a data. Venda com data no
-  futuro, ou de mais de 60 dias atrás, não entra sozinha: fica guardada na tela _Sincronização_.
-- **O PIN não é segurança**, é só uma trava contra toques sem querer. Quem usa o computador do caixa vê as vendas do dia.
-- **Cartão e Pix não são conferidos com a maquininha nem com o banco:** o sistema compara com o que a pessoa digitou.
-- **Qualquer computador ligado ao bazar pode cancelar venda de outro** e fechar o dia. Fica registrado quem fez.
-- **Impressão depende do navegador**: precisa imprimir em escala 100%; cada impressora tem margens um pouco diferentes (por
-  isso existe a folha de teste e o ajuste fino).
-- Testado no Chromium (Chrome/Edge). Firefox e Safari não foram testados no caixa e não instalam o aplicativo do mesmo jeito.
-- **Só o staging foi publicado.** O sistema ainda não foi testado com o leitor, a impressora e os computadores de verdade do bazar, nem com uma tag
-  impressa pela gráfica. Veja [`notes/open-questions.md`](notes/open-questions.md).
-
-## 15. Licença
-
-[MIT](LICENSE).
+- Tribuna de Jundiaí, [Trabalhos em prol da Casa Transitória de Jundiaí no Espaço Maxi Comunidade](https://tribunadejundiai.com.br/cidades/jundiai/trabalhos-em-prol-da-casa-transitoria-de-jundiai-no-espaco-maxi-comunidade/)
+- Tribuna de Jundiaí, [Amarela Ilustra e Saci Tintas: projeto de renovação da Casa Transitória de Jundiaí](https://tribunadejundiai.com.br/cidades/jundiai/amarela-ilustra-e-saci-tintas-projeto-de-renovacao-da-casa-transitoria-de-jundiai/)

@@ -1,4 +1,4 @@
-import { SYNC_WARNING_AFTER_MS } from '@caixa/domain/sync';
+import { SYNC_WARNING_AFTER_MS } from '@charity-bazaar-pos/domain/sync';
 import type { SyncInfo } from '../hooks/useSync';
 import { records } from '../lib/format';
 import type { SyncStatus } from '../sync/engine';

@@ -1,9 +1,14 @@
 // The admin panel (the coordinator's phone): everything here needs the session cookie.
-import { nextTierCode } from '@caixa/domain/barcode';
-import { validateTerminalName } from '@caixa/domain/cashDay';
-import type { DaySummary } from '@caixa/domain/closing';
-import { cashDayIdFor, isCashDayId, isMonthKey, previousMonth } from '@caixa/domain/dates';
-import { buildMonthReport, type MonthReport } from '@caixa/domain/monthReport';
+import { nextTierCode } from '@charity-bazaar-pos/domain/barcode';
+import { validateTerminalName } from '@charity-bazaar-pos/domain/cashDay';
+import type { DaySummary } from '@charity-bazaar-pos/domain/closing';
+import {
+  cashDayIdFor,
+  isCashDayId,
+  isMonthKey,
+  previousMonth,
+} from '@charity-bazaar-pos/domain/dates';
+import { buildMonthReport, type MonthReport } from '@charity-bazaar-pos/domain/monthReport';
 import {
   AdminLoginSchema,
   ChangePasswordSchema,
@@ -11,16 +16,21 @@ import {
   TerminalUpdateSchema,
   TierCreateSchema,
   TierUpdateSchema,
-} from '@caixa/domain/schemas';
+} from '@charity-bazaar-pos/domain/schemas';
 import {
   PIN_SALT,
   type SaleBundle,
   type ServerCashDay,
   type SharedSettings,
   type TerminalStatus,
-} from '@caixa/domain/sync';
-import { defaultTierLabel, validateTierLabel } from '@caixa/domain/tiers';
-import type { CashMovement, ISODateTime, PriceTier, Terminal } from '@caixa/domain/types';
+} from '@charity-bazaar-pos/domain/sync';
+import { defaultTierLabel, validateTierLabel } from '@charity-bazaar-pos/domain/tiers';
+import type {
+  CashMovement,
+  ISODateTime,
+  PriceTier,
+  Terminal,
+} from '@charity-bazaar-pos/domain/types';
 import { Hono } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { ADMIN_SESSION_MS, adminCookieName, requireAdmin, sameOrigin } from '../auth';

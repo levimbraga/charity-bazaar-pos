@@ -1,5 +1,6 @@
 // Generates the screenshots of every main screen and modal (pnpm screenshots).
-// They are versioned in docs/screenshots/ to be shown to the bazaar's coordinator.
+// Written to docs/screenshots/todas/ (ignored by git); scripts/readme-screenshots.mjs copies
+// the ones the README shows to docs/screenshots/. Every one uses fictitious data.
 import { expect, server, test, type Page } from './fixtures';
 import {
   ageOutbox,
@@ -24,7 +25,7 @@ for (const size of SIZES) {
     test.use({ viewport });
 
     const shot = (page: Page, name: string) =>
-      page.screenshot({ path: `../../docs/screenshots/${size.name}/${name}.png` });
+      page.screenshot({ path: `../../docs/screenshots/todas/${size.name}/${name}.png` });
 
     test('ligar o computador e vender', async ({ page }) => {
       await page.goto('/');
@@ -211,7 +212,7 @@ for (const size of SIZES) {
       await page.getByLabel('Observações (opcional)').fill('Contagem conferida por duas pessoas.');
       await shot(page, '32-fechar-4-conferencia');
       await page.screenshot({
-        path: `../../docs/screenshots/${size.name}/33-fechar-4-conferencia-inteira.png`,
+        path: `../../docs/screenshots/todas/${size.name}/33-fechar-4-conferencia-inteira.png`,
         fullPage: true,
       });
       await page.getByRole('button', { name: 'Fechar o dia' }).click();
@@ -225,7 +226,7 @@ for (const size of SIZES) {
       await shot(page, '35-resumo-do-dia');
       await page.emulateMedia({ media: 'print' });
       await page.screenshot({
-        path: `../../docs/screenshots/${size.name}/36-resumo-do-dia-impressao.png`,
+        path: `../../docs/screenshots/todas/${size.name}/36-resumo-do-dia-impressao.png`,
         fullPage: true,
       });
       await page.emulateMedia({ media: 'screen' });
@@ -346,7 +347,7 @@ for (const size of SIZES) {
       await page.getByRole('button', { name: 'Imprimir folha de teste de alinhamento' }).click();
       await expect(page.getByRole('img', { name: 'Folha de teste de alinhamento' })).toBeVisible();
       await page.screenshot({
-        path: `../../docs/screenshots/${size.name}/45-etiquetas-teste-de-alinhamento.png`,
+        path: `../../docs/screenshots/todas/${size.name}/45-etiquetas-teste-de-alinhamento.png`,
         fullPage: true,
       });
 
@@ -364,7 +365,7 @@ for (const size of SIZES) {
           page.waitForEvent('download'),
           page.getByRole('button', { name: button }).click(),
         ]);
-        if (size.width === 1366) await download.saveAs(`../../docs/${file}`);
+        if (size.width === 1366) await download.saveAs(`../../docs/pt-BR/${file}`);
       }
     });
 
@@ -406,7 +407,7 @@ for (const size of SIZES) {
       await shot(page, '53-guia');
       await page.emulateMedia({ media: 'print' });
       await page.screenshot({
-        path: `../../docs/screenshots/${size.name}/54-guia-impressao.png`,
+        path: `../../docs/screenshots/todas/${size.name}/54-guia-impressao.png`,
         fullPage: true,
       });
       await page.emulateMedia({ media: 'screen' });
@@ -429,7 +430,10 @@ for (const size of PANEL_SIZES) {
 
     test('painel', async ({ page }) => {
       const shot = (name: string, fullPage = false) =>
-        page.screenshot({ path: `../../docs/screenshots/${size.name}/${name}.png`, fullPage });
+        page.screenshot({
+          path: `../../docs/screenshots/todas/${size.name}/${name}.png`,
+          fullPage,
+        });
       const sections = page.getByRole('navigation', { name: 'Seções do painel' });
       const goTo = (name: string) => sections.getByRole('link', { name }).click();
       /** On a phone these are behind "Mais". */
@@ -466,7 +470,7 @@ for (const size of PANEL_SIZES) {
       // Back to what the browser decides by itself: paper styles when making the PDF.
       await page.emulateMedia({ media: null });
       await page.pdf({
-        path: `../../docs/screenshots/${size.name}/07-mes-impressao.pdf`,
+        path: `../../docs/screenshots/todas/${size.name}/07-mes-impressao.pdf`,
         preferCSSPageSize: true,
       });
 

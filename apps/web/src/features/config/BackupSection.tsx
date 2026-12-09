@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 import { Button } from '../../components/Button';
 import { useToast } from '../../components/toastContext';
-import { isDayKey } from '@caixa/domain/dates';
+import { isDayKey } from '@charity-bazaar-pos/domain/dates';
 import { useBackupStatus } from '../../hooks/useBackupStatus';
 import { useSyncInfo } from '../../hooks/useSync';
 import { nowMs } from '../../lib/clock';

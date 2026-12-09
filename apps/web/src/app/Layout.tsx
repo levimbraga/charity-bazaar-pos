@@ -3,7 +3,7 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import { useAnyModalOpen } from '../components/modalStack';
 import { useToast } from '../components/toastContext';
 import type { RegisterSnapshot } from '../db/repo/terminalRepo';
-import { dayKeyOfCashDay, formatDayKey } from '@caixa/domain/dates';
+import { dayKeyOfCashDay, formatDayKey } from '@charity-bazaar-pos/domain/dates';
 import PairingPage from '../features/pareamento/PairingPage';
 import { useHotkeys } from '../hooks/useHotkeys';
 import { useLeaveWarning } from '../hooks/useLeaveWarning';

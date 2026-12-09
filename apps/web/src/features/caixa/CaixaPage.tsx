@@ -4,13 +4,13 @@ import { useCart } from '../../app/cartContext';
 import { LockIcon } from '../../components/icons';
 import { joinDay } from '../../db/repo/cashDaysRepo';
 import { getOperator, type RegisterState } from '../../db/repo/terminalRepo';
-import { cartTotal } from '@caixa/domain/cart';
-import { dayKeyOfCashDay, formatDayKey } from '@caixa/domain/dates';
+import { cartTotal } from '@charity-bazaar-pos/domain/cart';
+import { dayKeyOfCashDay, formatDayKey } from '@charity-bazaar-pos/domain/dates';
 import { useOnline } from '../../hooks/useOnline';
 import { useRegister } from '../../hooks/useRegister';
 import { useSyncStatus } from '../../hooks/useSync';
 import { useTiers } from '../../hooks/useTiers';
-import type { ServerCashDay } from '@caixa/domain/sync';
+import type { ServerCashDay } from '@charity-bazaar-pos/domain/sync';
 import { formatBRL, formatTime } from '../../lib/format';
 import { SaleScreen } from './SaleScreen';
 

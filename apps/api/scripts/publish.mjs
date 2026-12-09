@@ -28,7 +28,7 @@ export function readPublishConfig() {
     return readFileSync(path.join(API_DIR, PUBLISH_CONFIG), 'utf8');
   } catch {
     throw new Error(
-      `Falta apps/api/${PUBLISH_CONFIG}. Copie apps/api/wrangler.example.jsonc com esse nome e preencha os números dos bancos (docs/pt-BR/publicar.md).`,
+      `Falta apps/api/${PUBLISH_CONFIG}. Copie apps/api/wrangler.example.jsonc com esse nome e preencha os números dos bancos (docs/pt-BR/README.md, seção 6).`,
     );
   }
 }
@@ -50,7 +50,7 @@ export function databaseId(configText, target) {
   const id = match?.[1] ?? '';
   if (!UUID.test(id) || /^[0-]+$/.test(id)) {
     throw new Error(
-      `Falta o número do banco de dados "${name}" em apps/api/${PUBLISH_CONFIG}. Veja em docs/pt-BR/publicar.md o passo "Criar o banco de dados".`,
+      `Falta o número do banco de dados "${name}" em apps/api/${PUBLISH_CONFIG}. Veja em docs/pt-BR/README.md, seção 6, o passo "Criar o banco de dados".`,
     );
   }
   return id;
@@ -80,7 +80,9 @@ async function main() {
       stdio: 'ignore',
     });
   } catch {
-    throw new Error('Sem acesso à conta. Confira o token em apps/api/.env (README, "Publicar").');
+    throw new Error(
+      'Sem acesso à conta. Confira o token em apps/api/.env (docs/pt-BR/README.md, seção 6).',
+    );
   }
   run(['exec', 'wrangler', 'whoami', ...PUBLISH_CONFIG_ARGS]);
   if (target === 'production') await confirmProduction();

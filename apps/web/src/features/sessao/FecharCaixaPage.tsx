@@ -8,18 +8,27 @@ import { LockIcon } from '../../components/icons';
 import { MoneyInput } from '../../components/MoneyInput';
 import { closeDay, fetchDayStatus, previewDay } from '../../db/repo/closingRepo';
 import { releaseHeld } from '../../db/repo/outboxRepo';
-import { CLOSING_NOTES_MAX, MAX_CARD_MACHINES, isDayOpen } from '@caixa/domain/cashDay';
-import type { DaySummary } from '@caixa/domain/closing';
-import { cashDayIdFor, dayKeyOfCashDay, formatDayKey, isCashDayId } from '@caixa/domain/dates';
-import { MAX_DRAWER_CENTS, parseBRLDetailed } from '@caixa/domain/money';
-import { OPERATOR_NAME_MAX, OPERATOR_NAME_MIN } from '@caixa/domain/sales';
+import {
+  CLOSING_NOTES_MAX,
+  MAX_CARD_MACHINES,
+  isDayOpen,
+} from '@charity-bazaar-pos/domain/cashDay';
+import type { DaySummary } from '@charity-bazaar-pos/domain/closing';
+import {
+  cashDayIdFor,
+  dayKeyOfCashDay,
+  formatDayKey,
+  isCashDayId,
+} from '@charity-bazaar-pos/domain/dates';
+import { MAX_DRAWER_CENTS, parseBRLDetailed } from '@charity-bazaar-pos/domain/money';
+import { OPERATOR_NAME_MAX, OPERATOR_NAME_MIN } from '@charity-bazaar-pos/domain/sales';
 import {
   closeBlockers,
   terminalReadiness,
   type ServerCashDay,
   type TerminalStatus,
-} from '@caixa/domain/sync';
-import type { CashDayId, Cents, ISODateTime } from '@caixa/domain/types';
+} from '@charity-bazaar-pos/domain/sync';
+import type { CashDayId, Cents, ISODateTime } from '@charity-bazaar-pos/domain/types';
 import { useDayIntegrity, useDays, useRegister, useTerminals } from '../../hooks/useRegister';
 import { formatBRL, formatTime, nowIso } from '../../lib/format';
 import { ApiError, NetworkError } from '../../sync/api';

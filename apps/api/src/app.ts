@@ -1,7 +1,7 @@
 // The API. One Hono app; the database comes in through the environment, so the
 // same code runs on Cloudflare (D1) and in Node tests (node:sqlite).
-import { DomainError } from '@caixa/domain/errors';
-import type { ISODateTime } from '@caixa/domain/types';
+import { DomainError } from '@charity-bazaar-pos/domain/errors';
+import type { ISODateTime } from '@charity-bazaar-pos/domain/types';
 import { Hono } from 'hono';
 import { isTestMode, type AppEnv } from './env';
 import { admin } from './routes/admin';

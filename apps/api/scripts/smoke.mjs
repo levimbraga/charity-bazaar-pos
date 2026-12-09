@@ -93,7 +93,7 @@ export async function smoke(address, request = fetch) {
     const text = (await response.text()).slice(0, 200);
     if (response.status === 429) return 'muitas tentativas seguidas; espere 1 hora e repita';
     if (text.includes('admin_not_configured')) {
-      return 'falta definir a senha do painel (README, "Publicar")';
+      return 'falta definir a senha do painel (docs/pt-BR/README.md, seção 6)';
     }
     if (text.includes('1102')) return 'o plano gratuito não teve processamento para a senha (1102)';
     return `respondeu ${response.status}: ${text}`;

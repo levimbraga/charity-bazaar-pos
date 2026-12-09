@@ -1,5 +1,10 @@
 // What the terminals rely on: pairing, push, pull and the closing of the day.
-import { PULL_MAX_ROWS, PUSH_MAX_BYTES, PUSH_MAX_OPS, type SyncOp } from '@caixa/domain/sync';
+import {
+  PULL_MAX_ROWS,
+  PUSH_MAX_BYTES,
+  PUSH_MAX_OPS,
+  type SyncOp,
+} from '@charity-bazaar-pos/domain/sync';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { D1Like } from '../src/d1';
 import { PAIRING_CODE_MS } from '../src/routes/pair';

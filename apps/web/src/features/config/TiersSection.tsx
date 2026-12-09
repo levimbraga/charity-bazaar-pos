@@ -1,5 +1,5 @@
-import { tierColor } from '@caixa/domain/tiers';
-import type { PriceTier } from '@caixa/domain/types';
+import { tierColor } from '@charity-bazaar-pos/domain/tiers';
+import type { PriceTier } from '@charity-bazaar-pos/domain/types';
 import { formatBRL } from '../../lib/format';
 
 /**

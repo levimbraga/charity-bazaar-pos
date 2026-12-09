@@ -1,6 +1,6 @@
-import { InvalidTemplateError } from '@caixa/domain/errors';
-import { designLabel, templateProblems } from '@caixa/domain/labels';
-import type { LabelTemplate } from '@caixa/domain/types';
+import { InvalidTemplateError } from '@charity-bazaar-pos/domain/errors';
+import { designLabel, templateProblems } from '@charity-bazaar-pos/domain/labels';
+import type { LabelTemplate } from '@charity-bazaar-pos/domain/types';
 
 export type NumericField = Exclude<keyof LabelTemplate, 'id' | 'name' | 'isDefault'>;
 

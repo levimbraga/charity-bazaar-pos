@@ -72,8 +72,8 @@ export default defineConfig(
           patterns: [
             {
               group: [
-                '@caixa/web/*',
-                '@caixa/api/*',
+                '@charity-bazaar-pos/web/*',
+                '@charity-bazaar-pos/api/*',
                 '**/db/*',
                 '**/lib/*',
                 '**/app/*',
@@ -107,7 +107,7 @@ export default defineConfig(
         {
           patterns: [
             {
-              group: ['node:*', '@caixa/web/*', '**/testing/*', '**/test/*'],
+              group: ['node:*', '@charity-bazaar-pos/web/*', '**/testing/*', '**/test/*'],
               message: 'apps/api/src runs on Cloudflare Workers: no Node modules, no test code.',
             },
           ],

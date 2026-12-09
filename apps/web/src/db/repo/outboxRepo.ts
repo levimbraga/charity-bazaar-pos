@@ -7,8 +7,8 @@ import {
   SALE_HOLD_MS,
   type OpResult,
   type SyncOp,
-} from '@caixa/domain/sync';
-import type { CashDayId, ISODateTime, UUID } from '@caixa/domain/types';
+} from '@charity-bazaar-pos/domain/sync';
+import type { CashDayId, ISODateTime, UUID } from '@charity-bazaar-pos/domain/types';
 import { db, newId, type OutboxEntry, type SyncProblem } from '../schema';
 
 export type { SyncProblem };

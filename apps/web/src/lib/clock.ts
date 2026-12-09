@@ -1,6 +1,6 @@
 // The terminal's clock, corrected by the server's. A computer with the wrong
 // date would otherwise put its sales on the wrong cash day.
-import type { ISODateTime } from '@caixa/domain/types';
+import type { ISODateTime } from '@charity-bazaar-pos/domain/types';
 
 /** Differences smaller than this are network delay, not a wrong clock. */
 export const CLOCK_TOLERANCE_MS = 5_000;

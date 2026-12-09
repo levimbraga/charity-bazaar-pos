@@ -1,6 +1,6 @@
 import { Fragment } from 'react';
 import { Link } from 'react-router';
-import guideSource from '../../../../../docs/guia-do-operador.md?raw';
+import guideSource from '../../../../../docs/pt-BR/guia-do-operador.md?raw';
 import { Button } from '../../components/Button';
 import { parseMiniMarkdown, toSections, type Block, type Inline } from './miniMarkdown';
 
@@ -59,7 +59,7 @@ function BlockView({ block }: { block: Block }) {
   }
 }
 
-/** The operator guide (docs/guia-do-operador.md), readable on screen and printable on one A4 page. */
+/** The operator guide (docs/pt-BR/guia-do-operador.md), readable on screen and printable on one A4 page. */
 export default function GuiaPage() {
   const [intro, ...sections] = SECTIONS;
   return (

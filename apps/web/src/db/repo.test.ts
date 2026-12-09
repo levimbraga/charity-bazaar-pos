@@ -2,7 +2,7 @@
 // src/sync/*.test.ts for the terminal talking to the real server).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { at, OFFICIAL_TIERS, resetDb, resetPairedDb, TERMINAL_A, TERMINAL_B } from '../test/db';
-import { addCustom, addTier, emptyCart } from '@caixa/domain/cart';
+import { addCustom, addTier, emptyCart } from '@charity-bazaar-pos/domain/cart';
 import {
   CartNotEmptyError,
   InvalidAmountError,
@@ -17,11 +17,11 @@ import {
   SessionAlreadyOpenError,
   SessionClosedError,
   UndoNotAllowedError,
-} from '@caixa/domain/errors';
-import { addPayment } from '@caixa/domain/payment';
-import { SALE_HOLD_MS, type ServerCashDay } from '@caixa/domain/sync';
-import { DAY_ID, T0, makeDay, makeSale } from '@caixa/domain/test/factories';
-import type { Cart, PriceTier } from '@caixa/domain/types';
+} from '@charity-bazaar-pos/domain/errors';
+import { addPayment } from '@charity-bazaar-pos/domain/payment';
+import { SALE_HOLD_MS, type ServerCashDay } from '@charity-bazaar-pos/domain/sync';
+import { DAY_ID, T0, makeDay, makeSale } from '@charity-bazaar-pos/domain/test/factories';
+import type { Cart, PriceTier } from '@charity-bazaar-pos/domain/types';
 import { exportBackup, getBackupStatus } from './repo/backupRepo';
 import { getDayData, getDayView, joinDay, listDays, openDay } from './repo/cashDaysRepo';
 import { getDraft, hasDraft, saveDraft } from './repo/draftRepo';

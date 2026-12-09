@@ -1,10 +1,10 @@
 // Who this computer is (its pairing with the server) and who is at the register.
-import { isDayOpen } from '@caixa/domain/cashDay';
-import { cashDayIdFor } from '@caixa/domain/dates';
-import { NotPairedError } from '@caixa/domain/errors';
-import { validateOperatorName } from '@caixa/domain/sales';
-import type { ServerCashDay } from '@caixa/domain/sync';
-import type { CashDayId, ISODateTime, Terminal } from '@caixa/domain/types';
+import { isDayOpen } from '@charity-bazaar-pos/domain/cashDay';
+import { cashDayIdFor } from '@charity-bazaar-pos/domain/dates';
+import { NotPairedError } from '@charity-bazaar-pos/domain/errors';
+import { validateOperatorName } from '@charity-bazaar-pos/domain/sales';
+import type { ServerCashDay } from '@charity-bazaar-pos/domain/sync';
+import type { CashDayId, ISODateTime, Terminal } from '@charity-bazaar-pos/domain/types';
 import { db } from '../schema';
 import { SETTING_KEYS, getSetting } from './settingsRepo';
 

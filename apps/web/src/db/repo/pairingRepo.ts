@@ -1,5 +1,5 @@
 // Linking this computer to the bazaar: a 6-digit code from the admin panel.
-import { validateTerminalName } from '@caixa/domain/cashDay';
+import { validateTerminalName } from '@charity-bazaar-pos/domain/cashDay';
 import { api } from '../../sync/api';
 import { randomToken, withServerRetry, type RetryOptions } from '../../sync/retry';
 import { saveIdentity, type Identity } from './terminalRepo';

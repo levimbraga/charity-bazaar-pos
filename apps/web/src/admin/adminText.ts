@@ -1,7 +1,7 @@
 // Words of the panel that depend on an answer of the server. Pure, tested alone.
-import type { DaySummary } from '@caixa/domain/closing';
-import { formatBRL } from '@caixa/domain/money';
-import type { CashDay } from '@caixa/domain/types';
+import type { DaySummary } from '@charity-bazaar-pos/domain/closing';
+import { formatBRL } from '@charity-bazaar-pos/domain/money';
+import type { CashDay } from '@charity-bazaar-pos/domain/types';
 import { ApiError, NetworkError } from '../sync/api';
 
 export const NO_INTERNET = 'Sem internet. Confira a conexão e tente de novo.';

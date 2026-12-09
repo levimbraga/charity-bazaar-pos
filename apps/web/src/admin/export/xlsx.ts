@@ -10,7 +10,7 @@ import {
   type SheetCell,
   type SheetModel,
   type WorkbookModel,
-} from '@caixa/domain/monthWorkbook';
+} from '@charity-bazaar-pos/domain/monthWorkbook';
 import { strToU8, zipSync } from 'fflate';
 
 export const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';

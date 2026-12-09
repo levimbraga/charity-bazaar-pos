@@ -28,7 +28,7 @@
  * them, untouched, to the `legacy*` tables, where the backup still finds them.
  */
 import Dexie, { type EntityTable, type Table } from 'dexie';
-import type { ServerCashDay, SyncOp } from '@caixa/domain/sync';
+import type { ServerCashDay, SyncOp } from '@charity-bazaar-pos/domain/sync';
 import type {
   Cart,
   CashMovement,
@@ -41,7 +41,7 @@ import type {
   Setting,
   Terminal,
   UUID,
-} from '@caixa/domain/types';
+} from '@charity-bazaar-pos/domain/types';
 
 export const DB_NAME = 'caixa-bazar';
 export const DB_SCHEMA_VERSION = 2;

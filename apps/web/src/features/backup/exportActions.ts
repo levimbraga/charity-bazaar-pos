@@ -1,8 +1,8 @@
 // Downloads offered by the day summary and by Configurações.
-import { backupFileName } from '@caixa/domain/backup';
-import { csvFileName } from '@caixa/domain/csv';
-import { dayKeyOfCashDay } from '@caixa/domain/dates';
-import type { CashDayId, DayKey } from '@caixa/domain/types';
+import { backupFileName } from '@charity-bazaar-pos/domain/backup';
+import { csvFileName } from '@charity-bazaar-pos/domain/csv';
+import { dayKeyOfCashDay } from '@charity-bazaar-pos/domain/dates';
+import type { CashDayId, DayKey } from '@charity-bazaar-pos/domain/types';
 import { exportBackup } from '../../db/repo/backupRepo';
 import { getDayData } from '../../db/repo/cashDaysRepo';
 import { buildCsvFiles, buildMovementsCsvFile } from '../../db/repo/exportRepo';

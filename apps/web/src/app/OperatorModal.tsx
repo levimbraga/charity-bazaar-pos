@@ -3,7 +3,7 @@ import { Button } from '../components/Button';
 import { Modal } from '../components/Modal';
 import { useToast } from '../components/toastContext';
 import { changeOperator } from '../db/repo/terminalRepo';
-import { OPERATOR_NAME_MAX, OPERATOR_NAME_MIN } from '@caixa/domain/sales';
+import { OPERATOR_NAME_MAX, OPERATOR_NAME_MIN } from '@charity-bazaar-pos/domain/sales';
 import { errorMessage } from '../lib/errorMessages';
 
 /** "Trocar operador": another person takes over this computer, on the same cash day. */

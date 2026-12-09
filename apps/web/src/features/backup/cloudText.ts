@@ -1,4 +1,4 @@
-import type { ISODateTime } from '@caixa/domain/types';
+import type { ISODateTime } from '@charity-bazaar-pos/domain/types';
 import { BACKUP_REMINDER_DAYS } from '../../db/repo/backupRepo';
 import type { SyncInfo } from '../../hooks/useSync';
 import { formatDateTime, records } from '../../lib/format';

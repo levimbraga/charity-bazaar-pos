@@ -3,8 +3,8 @@
 import 'fake-indexeddb/auto';
 import Dexie from 'dexie';
 import { afterEach, describe, expect, it } from 'vitest';
-import { BACKUP_SCHEMA_VERSION } from '@caixa/domain/backup';
-import { T0 } from '@caixa/domain/test/factories';
+import { BACKUP_SCHEMA_VERSION } from '@charity-bazaar-pos/domain/backup';
+import { T0 } from '@charity-bazaar-pos/domain/test/factories';
 import { TERMINAL_A } from '../test/db';
 import { exportBackup } from './repo/backupRepo';
 import { openDay } from './repo/cashDaysRepo';

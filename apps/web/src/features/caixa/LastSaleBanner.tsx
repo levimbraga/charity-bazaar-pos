@@ -1,5 +1,5 @@
 import { Button } from '../../components/Button';
-import type { Cents } from '@caixa/domain/types';
+import type { Cents } from '@charity-bazaar-pos/domain/types';
 import { formatBRL } from '../../lib/format';
 
 export interface LastSale {

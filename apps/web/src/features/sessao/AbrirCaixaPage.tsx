@@ -5,10 +5,15 @@ import { MoneyInput } from '../../components/MoneyInput';
 import { useToast } from '../../components/toastContext';
 import { getDay, joinDay, openDay } from '../../db/repo/cashDaysRepo';
 import { getOperator, type RegisterState } from '../../db/repo/terminalRepo';
-import { cashDayIdFor, dayKeyOfCashDay, formatDayKey, weekdayName } from '@caixa/domain/dates';
-import { SessionAlreadyOpenError } from '@caixa/domain/errors';
-import { MAX_DRAWER_CENTS, parseBRLDetailed } from '@caixa/domain/money';
-import { OPERATOR_NAME_MAX, OPERATOR_NAME_MIN } from '@caixa/domain/sales';
+import {
+  cashDayIdFor,
+  dayKeyOfCashDay,
+  formatDayKey,
+  weekdayName,
+} from '@charity-bazaar-pos/domain/dates';
+import { SessionAlreadyOpenError } from '@charity-bazaar-pos/domain/errors';
+import { MAX_DRAWER_CENTS, parseBRLDetailed } from '@charity-bazaar-pos/domain/money';
+import { OPERATOR_NAME_MAX, OPERATOR_NAME_MIN } from '@charity-bazaar-pos/domain/sales';
 import { useOnline } from '../../hooks/useOnline';
 import { useRegister } from '../../hooks/useRegister';
 import { errorMessage } from '../../lib/errorMessages';

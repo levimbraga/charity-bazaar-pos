@@ -1,11 +1,11 @@
-import { formatDecimal, parseBRLDetailed } from '@caixa/domain/money';
+import { formatDecimal, parseBRLDetailed } from '@charity-bazaar-pos/domain/money';
 import {
   MAX_TIER_LABEL_LENGTH,
   TIER_COLORS,
   defaultTierLabel,
   tierColor,
-} from '@caixa/domain/tiers';
-import type { PriceTier, TierColorKey } from '@caixa/domain/types';
+} from '@charity-bazaar-pos/domain/tiers';
+import type { PriceTier, TierColorKey } from '@charity-bazaar-pos/domain/types';
 import { useId, useState } from 'react';
 import { Button } from '../../components/Button';
 import { Modal } from '../../components/Modal';

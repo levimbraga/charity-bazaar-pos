@@ -1,7 +1,7 @@
 // Price tiers. Since phase 2 they are managed in the admin panel and arrive by
 // sync: the terminal only reads them.
-import { normalizeScan } from '@caixa/domain/barcode';
-import type { PriceTier } from '@caixa/domain/types';
+import { normalizeScan } from '@charity-bazaar-pos/domain/barcode';
+import type { PriceTier } from '@charity-bazaar-pos/domain/types';
 import { db } from '../schema';
 
 /** From the cheapest to the dearest (ties: oldest first), so the buttons are easy to find. */

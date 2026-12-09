@@ -4,8 +4,8 @@ import {
   buildSalesCsv,
   type CsvItemRow,
   type CsvSaleRow,
-} from '@caixa/domain/csv';
-import type { CashMovement, Payment, UUID } from '@caixa/domain/types';
+} from '@charity-bazaar-pos/domain/csv';
+import type { CashMovement, Payment, UUID } from '@charity-bazaar-pos/domain/types';
 import { db } from '../schema';
 import type { SalesData } from './salesRepo';
 

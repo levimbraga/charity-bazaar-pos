@@ -8,7 +8,7 @@ import {
   DOLLAR_DEPTH_EM,
   TAG_FONT_CHARACTERS,
   textWidthEm,
-} from '@caixa/domain/tagFont';
+} from '@charity-bazaar-pos/domain/tagFont';
 import { PDFDocument } from 'pdf-lib';
 import { describe, expect, it } from 'vitest';
 import { drawPage, pageSizesMm, readCode128 } from '../test/readBarcodes';

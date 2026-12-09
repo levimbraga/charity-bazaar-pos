@@ -1,4 +1,4 @@
-// Tiny reader for the subset of Markdown used by docs/guia-do-operador.md:
+// Tiny reader for the subset of Markdown used by docs/pt-BR/guia-do-operador.md:
 // headings (#, ##), numbered lists, bullet lists, paragraphs and **bold**.
 // The guide has one source (the .md file) for both the repository and the app.
 

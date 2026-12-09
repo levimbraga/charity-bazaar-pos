@@ -1,14 +1,19 @@
 // State, preview and closing of a cash day. Used by the terminals and by the admin panel.
-import { validateClosingInput } from '@caixa/domain/cashDay';
-import { addDays, cashDayIdFor, dayKeyOfCashDay, isCashDayId } from '@caixa/domain/dates';
-import { ClosingSchema } from '@caixa/domain/schemas';
+import { validateClosingInput } from '@charity-bazaar-pos/domain/cashDay';
+import {
+  addDays,
+  cashDayIdFor,
+  dayKeyOfCashDay,
+  isCashDayId,
+} from '@charity-bazaar-pos/domain/dates';
+import { ClosingSchema } from '@charity-bazaar-pos/domain/schemas';
 import {
   PULL_RECENT_DAYS,
   closeBlockers,
   type DayStatusResponse,
   type DaySummaryResponse,
   type TerminalStatus,
-} from '@caixa/domain/sync';
+} from '@charity-bazaar-pos/domain/sync';
 import { Hono } from 'hono';
 import * as v from 'valibot';
 import { actorOf, requireTerminalOrAdmin } from '../auth';

@@ -1,4 +1,4 @@
-import type { SaleStatus } from '@caixa/domain/types';
+import type { SaleStatus } from '@charity-bazaar-pos/domain/types';
 
 export function StatusBadge({ status }: { status: SaleStatus }) {
   return status === 'cancelled' ? (

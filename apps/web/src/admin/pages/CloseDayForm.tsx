@@ -1,9 +1,9 @@
-import type { DaySummary } from '@caixa/domain/closing';
-import { CLOSING_NOTES_MAX } from '@caixa/domain/cashDay';
-import { MAX_DRAWER_CENTS, parseBRLDetailed } from '@caixa/domain/money';
-import { OPERATOR_NAME_MAX, OPERATOR_NAME_MIN } from '@caixa/domain/sales';
-import type { ServerCashDay, TerminalStatus } from '@caixa/domain/sync';
-import type { ISODateTime } from '@caixa/domain/types';
+import type { DaySummary } from '@charity-bazaar-pos/domain/closing';
+import { CLOSING_NOTES_MAX } from '@charity-bazaar-pos/domain/cashDay';
+import { MAX_DRAWER_CENTS, parseBRLDetailed } from '@charity-bazaar-pos/domain/money';
+import { OPERATOR_NAME_MAX, OPERATOR_NAME_MIN } from '@charity-bazaar-pos/domain/sales';
+import type { ServerCashDay, TerminalStatus } from '@charity-bazaar-pos/domain/sync';
+import type { ISODateTime } from '@charity-bazaar-pos/domain/types';
 import { useId, useState } from 'react';
 import { Button } from '../../components/Button';
 import { ConfirmDialog } from '../../components/ConfirmDialog';

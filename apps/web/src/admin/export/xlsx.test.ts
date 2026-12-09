@@ -1,9 +1,9 @@
 import { writeFileSync } from 'node:fs';
-import { summarizeDay } from '@caixa/domain/closing';
-import { buildMonthReport, type MonthDayInput } from '@caixa/domain/monthReport';
-import { buildMonthWorkbook, type WorkbookModel } from '@caixa/domain/monthWorkbook';
-import { T0, makeDay, makePayment, makeSale } from '@caixa/domain/test/factories';
-import type { Payment, PaymentMethod, Sale } from '@caixa/domain/types';
+import { summarizeDay } from '@charity-bazaar-pos/domain/closing';
+import { buildMonthReport, type MonthDayInput } from '@charity-bazaar-pos/domain/monthReport';
+import { buildMonthWorkbook, type WorkbookModel } from '@charity-bazaar-pos/domain/monthWorkbook';
+import { T0, makeDay, makePayment, makeSale } from '@charity-bazaar-pos/domain/test/factories';
+import type { Payment, PaymentMethod, Sale } from '@charity-bazaar-pos/domain/types';
 import { strFromU8, unzipSync } from 'fflate';
 import { JSDOM } from 'jsdom';
 import { describe, expect, it } from 'vitest';

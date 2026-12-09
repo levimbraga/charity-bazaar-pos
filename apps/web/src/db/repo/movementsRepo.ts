@@ -1,8 +1,13 @@
 // Money taken out of the drawer ("sangria") or put into it ("reforço de troco").
-import { buildMovement, isDayOpen } from '@caixa/domain/cashDay';
-import { NoOpenSessionError } from '@caixa/domain/errors';
-import { toWireMovement } from '@caixa/domain/sync';
-import type { CashMovement, CashMovementType, Cents, ISODateTime } from '@caixa/domain/types';
+import { buildMovement, isDayOpen } from '@charity-bazaar-pos/domain/cashDay';
+import { NoOpenSessionError } from '@charity-bazaar-pos/domain/errors';
+import { toWireMovement } from '@charity-bazaar-pos/domain/sync';
+import type {
+  CashMovement,
+  CashMovementType,
+  Cents,
+  ISODateTime,
+} from '@charity-bazaar-pos/domain/types';
 import { db, newId } from '../schema';
 import { enqueue } from './outboxRepo';
 import { sellingContext } from './terminalRepo';

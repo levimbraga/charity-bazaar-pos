@@ -1,4 +1,4 @@
-import type { LabelJob } from '@caixa/domain/labels';
+import type { LabelJob } from '@charity-bazaar-pos/domain/labels';
 
 /**
  * What the print route has to draw. Kept in sessionStorage so the print page

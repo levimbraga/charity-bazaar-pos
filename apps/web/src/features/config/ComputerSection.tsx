@@ -2,7 +2,7 @@ import { Link } from 'react-router';
 import { Button } from '../../components/Button';
 import { StorageProtection } from '../../components/StorageProtection';
 import { setSoundEnabled, type AppSettings } from '../../db/repo/settingsRepo';
-import type { Terminal } from '@caixa/domain/types';
+import type { Terminal } from '@charity-bazaar-pos/domain/types';
 import { beepError, beepSaleDone, beepSuccess, setAudioEnabled } from '../../lib/audio';
 import { formatDate } from '../../lib/format';
 
