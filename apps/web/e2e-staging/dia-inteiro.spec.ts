@@ -30,6 +30,11 @@ test('three computers open, sell, lose the internet, cancel and close a day on s
   const { terminals } = await admin.today();
   const mine = terminals.filter((terminal) => terminal.name.startsWith(TEST_NAME));
   expect(mine).toHaveLength(3);
+  // Computers of rehearsals: setup.ts checked that none was used in the last hour, and the day is
+  // opened here, so none can have sold in it. The closing asks a person to say so.
+  const others = terminals
+    .filter((terminal) => terminal.active && !terminal.name.startsWith(TEST_NAME))
+    .map((terminal) => terminal.name);
   const letter = (index: number) =>
     mine.find((terminal) => terminal.name === `${TEST_NAME} ${index + 1}`)!.shortCode;
 
@@ -114,6 +119,7 @@ test('three computers open, sell, lose the internet, cancel and close a day on s
       machines: ['30'],
       pix: '20',
       terminals: mine.map((terminal) => `${terminal.name} (${terminal.shortCode})`),
+      notUsed: others,
     });
     for (const check of ['cash-difference', 'card-difference', 'pix-difference'])
       await expect(one.getByTestId(check)).toContainText('confere!');

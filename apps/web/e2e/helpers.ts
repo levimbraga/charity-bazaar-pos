@@ -141,6 +141,8 @@ export interface ClosingInput {
   pix?: string;
   /** The computers that must be up to date before going on. */
   terminals?: string[];
+  /** Computers with no contact since the day was opened, that a person says were not used. */
+  notUsed?: string[];
 }
 
 /** Walks "Fechar o dia" up to the last step (the check), without closing. */
@@ -149,6 +151,15 @@ export async function closingToReview(page: Page, input: ClosingInput): Promise<
   const status = page.getByTestId('terminal-status');
   for (const terminal of input.terminals ?? ['Caixa 1 (A)'])
     await expect(status).toContainText(`${terminal}: em dia`, { timeout: 30_000 });
+  if (input.notUsed?.length) {
+    // One box for all of them: "Ninguém vendeu em A e B hoje."
+    const box = page.getByRole('checkbox', { name: /^Ninguém vendeu em .+ hoje\.$/ });
+    for (const name of input.notUsed)
+      await expect(box).toHaveAccessibleName(
+        new RegExp(` ${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[ ,]`),
+      );
+    await box.check();
+  }
   await page.getByRole('button', { name: 'Continuar' }).click();
   await page.getByLabel(/Quanto dinheiro tem na gaveta agora/).fill(input.cash);
   await page.getByRole('button', { name: 'Continuar' }).click();

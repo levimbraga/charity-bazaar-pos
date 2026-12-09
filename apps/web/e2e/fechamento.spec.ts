@@ -345,3 +345,21 @@ test('a computer without contact since before the opening: the closing asks whet
   await confirmClosing(page);
   await expect(page.getByText('Fechado com computador pendente.')).toHaveCount(0);
 });
+
+test('two computers without contact: one box for both, as the staging test answers it', async ({
+  browser,
+  page,
+}) => {
+  await pair(page, 'Caixa 1');
+  for (const name of ['Caixa 2', 'Caixa 3']) {
+    const context = await browser.newContext();
+    await pair(await context.newPage(), name);
+    await context.close();
+  }
+  await page.waitForTimeout(1500);
+
+  await openRegister(page, 'Maria', '0');
+  await waitForSync(page);
+  await closingToReview(page, { cash: '0', notUsed: ['Caixa 2', 'Caixa 3'] });
+  await expect(page.getByTestId('cash-difference')).toContainText('confere!');
+});
