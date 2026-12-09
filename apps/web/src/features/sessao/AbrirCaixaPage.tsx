@@ -81,9 +81,11 @@ function AbrirCaixaForm({ state, defaultName }: { state: FormState; defaultName:
   /** False when the date has to be confirmed first. */
   async function open(openingFloatCents: number): Promise<boolean> {
     // Another computer may have opened the day a moment ago: ask the server first, without insisting.
+    const asked = performance.now();
     await Promise.race([syncEngine.request(), wait(CHECK_TIMEOUT_MS)]);
     // A day opened with a wrong date does not join the others and is refused later.
-    if (syncEngine.getStatus().state !== 'idle' && !dateChecked) {
+    // (Not `getStatus()`: the next round may have started, and "syncing" is not "no internet".)
+    if (!syncEngine.workedSince(asked) && !dateChecked) {
       setNoAnswer(true);
       setDateError(true);
       return false;

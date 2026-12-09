@@ -48,9 +48,8 @@ export default function SincronizacaoPage() {
 
   async function syncNow() {
     setBusy(true);
-    await syncEngine.request();
+    const after = await syncEngine.request();
     setBusy(false);
-    const after = syncEngine.getStatus();
     toast.show(
       after.state === 'idle'
         ? { kind: 'success', message: 'Sincronizado.' }

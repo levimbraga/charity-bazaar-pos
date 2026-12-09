@@ -44,8 +44,11 @@ function onServerTime(serverTime: ISODateTime): void {
 export class SyncEngine {
   private status: SyncStatus = { state: 'idle', lastError: null };
   private readonly listeners = new Set<() => void>();
-  private running: Promise<void> | null = null;
-  private again = false;
+  private running: Promise<SyncStatus> | null = null;
+  /** The round that starts when the one in progress ends, shared by everyone who asked meanwhile. */
+  private next: Promise<SyncStatus> | null = null;
+  /** `performance.now()` of the last round that worked. */
+  private lastSuccess = -Infinity;
   private failures = 0;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private started = false;
@@ -112,24 +115,38 @@ export class SyncEngine {
     window.removeEventListener('pagehide', this.onPageHide);
   }
 
-  /** Runs a round now (or right after the one in progress). Resolves when it ends; never rejects. */
-  request(): Promise<void> {
-    if (this.running) {
-      this.again = true;
-      return this.running;
-    }
+  /**
+   * Runs a round that starts after this call: now, or right after the one in
+   * progress, which may already have asked the server what the caller wants to know.
+   * Resolves with how that round ended; never rejects.
+   *
+   * Use this answer, not `getStatus()` after waiting: by then another round may have
+   * started, and "syncing" says nothing about the one that ended.
+   */
+  request(): Promise<SyncStatus> {
+    if (!this.running) return this.run();
+    this.next ??= this.running.then(() => {
+      this.next = null;
+      return this.running ?? this.run();
+    });
+    return this.next;
+  }
+
+  /** Did a whole round work since this moment (`performance.now()`)? Says whether there is internet. */
+  workedSince(moment: number): boolean {
+    return this.lastSuccess >= moment;
+  }
+
+  private run(): Promise<SyncStatus> {
     this.running = this.round().finally(() => {
       this.running = null;
-      if (this.again) {
-        this.again = false;
-        void this.request();
-      }
     });
     return this.running;
   }
 
-  private async round(): Promise<void> {
+  private async round(): Promise<SyncStatus> {
     clearTimeout(this.timer);
+    let outcome: SyncStatus;
     try {
       if (typeof navigator !== 'undefined' && navigator.onLine === false) {
         throw new NetworkError('the browser is offline');
@@ -137,7 +154,8 @@ export class SyncEngine {
       this.setStatus({ state: 'syncing', lastError: this.status.lastError });
       await syncOnce({ now: nowIso, onServerTime });
       this.failures = 0;
-      this.setStatus({ state: 'idle', lastError: null });
+      this.lastSuccess = performance.now();
+      outcome = { state: 'idle', lastError: null };
     } catch (error) {
       this.failures += 1;
       const detail = error instanceof Error ? error.message : String(error);
@@ -148,10 +166,12 @@ export class SyncEngine {
             ? 'blocked'
             : 'error';
       if (state === 'error') console.error('Sync failed', error);
-      this.setStatus({ state, lastError: detail });
+      outcome = { state, lastError: detail };
     }
+    this.setStatus(outcome);
     await this.remember();
     if (this.started) await this.schedule();
+    return outcome;
   }
 
   private async remember(): Promise<void> {
