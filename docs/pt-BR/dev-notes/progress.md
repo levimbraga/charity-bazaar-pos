@@ -402,3 +402,26 @@
 - **Documentação:** README em inglês com 15 capturas de dados fictícios; manual e notas em `docs/pt-BR/`; `LICENSE`,
   `SECURITY.md`, `CONTRIBUTING.md`, modelos de issue e CI (typecheck, lint, formatação e testes, sem segredos nem deploy).
 - Verificação: typecheck, lint, formatação, 750 testes (1 pulado), build e 42 de ponta a ponta; capturas (12 roteiros).
+
+## Estado atual (09/12/2026)
+
+- **Repositório público** em <https://github.com/levimbraga/charity-bazaar-pos>, com varredura de segredos, proteção
+  contra envio de segredos e relato privado de vulnerabilidades ativos. O CI passa na `main`.
+- **README ampliado:** como o projeto começou, o que o sistema faz, diagramas da venda offline e do fechamento,
+  decisões de projeto, testes (contagem de 09/12), impacto esperado, custo, sustentabilidade e como apoiar a
+  instituição.
+- **Correção achada pelo CI:** o "Gerado em" da planilha do mês usava o fuso do computador. Agora usa o horário de São
+  Paulo, como o resto do sistema (testado em UTC, São Paulo e Tóquio).
+- **Staging na versão atual**, publicado com `wrangler.local.jsonc`; `pnpm smoke` passou nos 9 itens. O smoke não testa
+  parear nem fechar o dia: isso é do `pnpm test:staging`, que precisa da senha do painel.
+- **Backup** com o histórico antigo em `../caixa-bazar-backup-2026-12-09.bundle`, fora do repositório e nunca enviado:
+  ele ainda tem os dados que saíram do histórico.
+
+### Próximos passos
+
+1. **Ensaio com o leitor:** testar o leitor de código de barras de verdade nas tags de prova e nas etiquetas A4.
+2. **Planilha da coordenação:** ver a planilha mensal usada hoje e ajustar o relatório do mês a ela
+   (`open-questions.md`).
+3. **Prova da gráfica:** mandar a arte, receber a prova impressa e conferir medidas e leitura dos códigos.
+4. **Ensaio no bazar:** os três computadores no staging, com o kit impresso (`pnpm kit` com `STAGING_URL`).
+5. **Produção:** criar o banco, publicar, definir a senha, ligar os computadores e trocar o PIN (manual, seção 6).
