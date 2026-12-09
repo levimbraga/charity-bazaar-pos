@@ -1,0 +1,4 @@
+# False positives: example passwords inside a unit test of the password rules
+# (packages/domain/src/schemas.test.ts). Neither is a real credential.
+00267e08b40b5a6dd815a22e5688e23a59a8e5dd:packages/domain/src/schemas.test.ts:generic-api-key:185
+cc9e5f4ff156d0cd58411466072c133ef188e8dd:packages/domain/src/schemas.test.ts:generic-api-key:188
