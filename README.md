@@ -182,8 +182,9 @@ at all.
 with a client-generated id and pushes them in batches. The server applies each operation idempotently, so a retry
 never duplicates a sale, and it never silently drops one: anything it refuses (a sale dated in the future, for
 example) comes back as a problem that stays visible on the terminal's sync screen. Terminals pull changes with a cursor
-over a global sequence number written in the same transaction as every change, so a pull never misses one. A new sale
-waits 15 seconds before being sent, so "undo" can remove it for real.
+over a global sequence number written in the same transaction as every change, so a pull never misses one. Undo is
+available for 10 seconds; sending waits 15 seconds, so an undone sale is never sent. If the sale has already left
+(opening the closing screen releases the wait), an undo is recorded as an ordinary cancellation instead.
 
 ### A sale while offline
 
