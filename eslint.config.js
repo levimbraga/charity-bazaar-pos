@@ -116,7 +116,7 @@ export default defineConfig(
     },
   },
   {
-    files: ['**/scripts/**/*.mjs', '**/*.config.{js,ts}', 'apps/web/e2e/**/*.ts'],
+    files: ['**/scripts/**/*.mjs', '**/*.config.{js,ts}', 'apps/web/{e2e,e2e-staging,kit}/**/*.ts'],
     extends: [js.configs.recommended],
     languageOptions: { globals: { ...globals.node, ...globals.browser } },
   },

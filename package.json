@@ -12,6 +12,8 @@
     "test": "pnpm -r test",
     "test:coverage": "pnpm --filter @caixa/domain test:coverage",
     "test:e2e": "pnpm --filter @caixa/web test:e2e",
+    "test:staging": "pnpm --filter @caixa/web test:staging",
+    "clean:staging": "node apps/api/scripts/clean-staging.mjs",
     "screenshots": "pnpm --filter @caixa/web screenshots",
     "deploy:staging": "node apps/api/scripts/publish.mjs staging",
     "deploy:production": "node apps/api/scripts/publish.mjs production",

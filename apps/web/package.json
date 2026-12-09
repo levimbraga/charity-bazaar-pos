@@ -12,6 +12,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test --project=e2e",
+    "test:staging": "playwright test -c playwright.staging.config.ts",
     "screenshots": "playwright test --project=screenshots",
     "typecheck": "tsc -b --noEmit",
     "icons": "node scripts/generate-icons.mjs"
