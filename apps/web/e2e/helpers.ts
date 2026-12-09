@@ -13,11 +13,20 @@ export async function waitForServiceWorker(page: Page): Promise<void> {
   });
 }
 
+/** E2E_CPU=4: the whole test on a processor 4 times slower. */
+async function slowDown(page: Page): Promise<void> {
+  const rate = Number(process.env.E2E_CPU ?? 1);
+  if (rate <= 1) return;
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate });
+}
+
 const scanField = (page: Page) => page.getByPlaceholder('Leia a etiqueta ou digite o código');
 
 /** Links this browser to the bazaar with a fresh code, as the person in charge would hand out. */
-export async function pair(page: Page, name = 'Caixa 1'): Promise<void> {
-  const code = await server().pairingCode();
+export async function pair(page: Page, name = 'Caixa 1', givenCode?: string): Promise<void> {
+  const code = givenCode ?? (await server().pairingCode());
+  await slowDown(page);
   await page.goto('/');
   await page.getByLabel('Código de 6 números').fill(code);
   await page.getByLabel('Nome deste computador').fill(name);

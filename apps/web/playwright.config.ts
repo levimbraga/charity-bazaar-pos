@@ -1,8 +1,9 @@
 import { defineConfig } from '@playwright/test';
 
 // Not the port of `pnpm --filter @caixa/api dev` (8787): the tests erase their database.
-const PORT = 8788;
-const PERSIST = '--persist-to .wrangler/e2e';
+// E2E_PORT: a second server with its own database, to repeat tests in parallel.
+const PORT = Number(process.env.E2E_PORT ?? 8788);
+const PERSIST = `--persist-to .wrangler/e2e${PORT === 8788 ? '' : `-${PORT}`}`;
 const API = 'pnpm --filter @caixa/api exec wrangler';
 
 export default defineConfig({
@@ -17,6 +18,8 @@ export default defineConfig({
     timezoneId: 'America/Sao_Paulo',
     viewport: { width: 1366, height: 768 },
     serviceWorkers: 'allow',
+    // E2E_TRACE=1: to hunt a test that fails now and then (they cost time, so not by default).
+    ...(process.env.E2E_TRACE ? { trace: 'retain-on-failure', video: 'retain-on-failure' } : {}),
   },
   projects: [
     { name: 'e2e', testIgnore: /screenshots\.spec\.ts/ },
