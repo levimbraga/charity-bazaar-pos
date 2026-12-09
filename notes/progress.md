@@ -374,5 +374,8 @@
 - Verificação: typecheck, lint, formatação, 725 testes (1 pulado), build, 41 de ponta a ponta e `pnpm kit` (5) passando.
   Numa primeira rodada, `desempenho.spec.ts` passou do limite ao finalizar com o processador 4× mais lento (248 ms; sozinho, 62 a
   84 ms em 5 repetições). Anotado em `notes/open-questions.md`.
-- **Staging:** a correção não foi publicada, e `pnpm test:staging` ainda não rodou no endereço real: depende da senha do painel, que
-  só existe no terminal de quem roda. Ensaiado contra um servidor local: passou e limpou tudo, inclusive quando interrompido no meio.
+- **Staging (09/12):** correção publicada só no staging (`e7076755`). `pnpm test:staging` falhou na 1ª rodada por causa do teste:
+  um computador do ensaio manual de 08/12 estava sem contato, e o fechamento pedia, com razão, que alguém dissesse que ele não foi
+  usado. O teste passou a responder isso (`notUsed`). 2ª rodada: **passou em 57,8 s**. Depois, `pnpm clean:staging` e, com
+  autorização, o computador "Teste1" e o dia 08/12 do ensaio manual foram apagados: o staging tem só as 5 faixas, sem
+  computadores, dias, vendas ou códigos.

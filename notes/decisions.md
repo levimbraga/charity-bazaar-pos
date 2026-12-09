@@ -786,6 +786,24 @@ servidor e outro banco local, para rodar vários loops ao mesmo tempo.
 - **Antes e depois.** O teardown roda mesmo se o teste falhar ou for interrompido. Ele limpa e compara faixas, computadores e
   dias com a foto tirada antes. Se algo sobrou de um teste morto à força, o próximo limpa antes de começar.
 
+**Primeira rodada no staging (09/12).** Processamento por pedido lido do `wrangler tail` (gravados 240 e 91 pedidos, todos
+`ok`, nenhum erro 1102):
+
+| Pedido                 | Medidos | Mediana | Maior |
+| ---------------------- | ------- | ------- | ----- |
+| Parear                 | 6       | 5,5     | 14    |
+| Fechar o dia, 5 vendas | 1       | 11      | 11    |
+| Prévia do fechamento   | 1       | 8       | 8     |
+| Entrar no painel       | 6       | 6,5     | 7     |
+| Enviar (`push`)        | 19      | 3       | 7     |
+| Perguntar novidades    | 159     | 1       | 7     |
+| Situação do dia        | 53      | 2       | 4     |
+| Painel: hoje           | 10      | 3       | 6     |
+| Painel: vendas do dia  | 56      | 1       | 3     |
+
+Dois pedidos passaram de 10 ms: o primeiro pareamento de uma rodada (14; os outros cinco, de 4 a 7) e o fechamento (11; na
+F2-M11, de 3 a 6). Os dois terminaram normalmente. Não foi mudado nada: anotado em `notes/open-questions.md`.
+
 ## Kit do ensaio (F2-M12)
 
 - `pnpm kit` gera `docs/kit-ensaio/` a partir de `apps/web/kit/` (HTML impresso pelo Chromium) e das funções das tags.
