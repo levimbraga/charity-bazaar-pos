@@ -1,7 +1,7 @@
 // The month report as a spreadsheet: what goes in each cell of the XLSX file.
 // Pure data (no file format here): the app turns this model into the .xlsx.
 // Columns, titles and order come from reportLayout.ts.
-import { dayKeyDiff, formatDateTime, formatDayKey } from './dates';
+import { BAZAAR_TIME_ZONE, dayKeyDiff, formatDateTime, formatDayKey } from './dates';
 import type { MonthReport } from './monthReport';
 import { MONTH_REPORT_COLUMNS, MONTH_REPORT_LAYOUT, monthReportCell } from './reportLayout';
 import type { ReportColumn } from './reportLayout';
@@ -99,7 +99,12 @@ function dayByDaySheet(
   const lastColumn = columnName(columns.length - 1);
   const rows: SheetCell[][] = [
     [text(report.title, 'title')],
-    [text(`Gerado em ${formatDateTime(generatedAt).replace(' ', ' às ')}`, 'subtitle')],
+    [
+      text(
+        `Gerado em ${formatDateTime(generatedAt, BAZAAR_TIME_ZONE).replace(' ', ' às ')}`,
+        'subtitle',
+      ),
+    ],
     [],
     columns.map((column) => text(column.header, isNumeric(column) ? 'headerRight' : 'header')),
   ];
