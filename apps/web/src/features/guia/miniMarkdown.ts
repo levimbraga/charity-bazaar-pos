@@ -70,3 +70,8 @@ export function toSections(blocks: readonly Block[]): GuideSection[] {
   }
   return sections.filter((section) => section.heading !== null || section.blocks.length > 0);
 }
+
+/** The text without the bold marks. */
+export function plainText(inline: readonly Inline[]): string {
+  return inline.map((part) => part.text).join('');
+}

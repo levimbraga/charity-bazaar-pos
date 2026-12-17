@@ -488,6 +488,39 @@ export function adminSuite(getDb: () => D1Like): void {
       expect(pulled.config.terminals[0]).toMatchObject({ name: 'Caixa da frente', active: false });
     });
 
+    it('saves the support contact and sends it to the terminals', async () => {
+      const cookie = await api.login();
+      const { token } = await api.pair('Caixa 1');
+      const cursor = (await api.pull(token)).body.cursor;
+      // Fictitious contact: the real one is only typed in the panel.
+      const support = {
+        name: ' Suporte ',
+        whatsapp: '(11) 90000-0000',
+        hours: 'sábados, das 9h às 17h',
+        showCall: true,
+      };
+      const saved = await api.call('PUT', '/api/admin/settings', { cookie, body: { support } });
+      expect(saved.status).toBe(200);
+      expect(saved.body.settings.support).toEqual({ ...support, name: 'Suporte' });
+      const pulled = (await api.pull(token, cursor)).body;
+      expect(pulled.config.settings.support).toEqual(saved.body.settings.support);
+      const broken = await api.call('PUT', '/api/admin/settings', {
+        cookie,
+        body: { support: { ...support, whatsapp: '9000' } },
+      });
+      expect(broken.status).toBe(400);
+      const emptied = await api.call('PUT', '/api/admin/settings', {
+        cookie,
+        body: { support: { name: '', whatsapp: '', hours: '', showCall: false } },
+      });
+      expect(emptied.body.settings.support).toEqual({
+        name: '',
+        whatsapp: '',
+        hours: '',
+        showCall: false,
+      });
+    });
+
     it('keeps the PIN as a hash and sends the settings to the terminals', async () => {
       const cookie = await api.login();
       const { token } = await api.pair('Caixa 1');
@@ -508,6 +541,8 @@ export function adminSuite(getDb: () => D1Like): void {
         contacts: { whatsapp: '(11) 90000-0000', facebook: 'Bazar', instagram: 'bazar' },
         tagWidthMm: 50,
         tagHeightMm: 84.9,
+        // Nobody chose a support contact yet: empty, never a number written in the code.
+        support: { name: '', whatsapp: '', hours: '', showCall: false },
       });
       expect((await api.pull(token, cursor)).body.config.settings).toEqual(saved.body.settings);
       expect(
@@ -846,6 +881,7 @@ export function adminSuite(getDb: () => D1Like): void {
           leftAt: null,
           active: true,
           absent: false,
+          checking: false,
         },
       ]);
       // a day with nothing yet

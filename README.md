@@ -115,24 +115,24 @@ lost.
 
 All screenshots come from a local database with fictitious data (`pnpm screenshots`).
 
-|                                                                                                                             |                                                                                                                           |
-| --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| ![Register with three items in the cart and the total](docs/screenshots/01-register-sale.png)                               | ![Sale recorded, showing the change to give back and an undo button](docs/screenshots/02-change.png)                      |
-| **Sale.** Scan the tag; the price comes from the tier.                                                                      | **Change.** Shown big after the sale, with an undo.                                                                       |
-| ![Payment split between Pix and cash](docs/screenshots/03-split-payment.png)                                                | ![Warning shown when a tag is scanned while the payment window is open](docs/screenshots/04-scan-warning-window-open.png) |
-| **Split payment.** Part Pix, part cash, with change.                                                                        | **Scan guard.** A scan with a window open never becomes a typed amount.                                                   |
-| ![Closing step 1: the state of each computer](docs/screenshots/05-closing-1-computers.png)                                  | ![Closing step 2: counting the cash](docs/screenshots/06-closing-2-cash.png)                                              |
-| **Closing, step 1.** Every computer has sent its sales.                                                                     | **Step 2.** Count the cash, blind.                                                                                        |
-| ![Closing step 3: card machine and Pix totals](docs/screenshots/07-closing-3-card-and-pix.png)                              | ![Closing step 4: expected versus counted, per method](docs/screenshots/08-closing-4-check.png)                           |
-| **Step 3.** Card machine and Pix totals.                                                                                    | **Step 4.** Expected versus counted.                                                                                      |
-| ![Printable summary of the day](docs/screenshots/09-day-summary.png)                                                        | ![Admin panel on a phone: today](docs/screenshots/10-panel-today-mobile.png)                                              |
-| **Day summary,** ready to print.                                                                                            | **Admin panel, phone:** today.                                                                                            |
-| ![Admin panel on a phone: the month](docs/screenshots/11-panel-month-mobile.png)                                            | ![Monthly report on a computer](docs/screenshots/12-monthly-report.png)                                                   |
-| **Admin panel, phone:** the month.                                                                                          | **Monthly report,** exported to Excel or CSV.                                                                             |
-| ![Print-shop tag art with fictitious contacts](docs/screenshots/13-tag-art.png)                                             | ![Pairing a new computer with a six-digit code](docs/screenshots/14-pairing.png)                                          |
-| **Tag art** for the print shop (fictitious contacts).                                                                       | **Pairing** a computer with a one-time code.                                                                              |
-| ![Register offline: the header shows three sales waiting to be sent for 12 minutes](docs/screenshots/15-sync-indicator.png) |                                                                                                                           |
-| **Offline:** selling goes on; the header counts what is not sent yet.                                                       |                                                                                                                           |
+|                                                                                                                             |                                                                                                                                               |
+| --------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| ![Register with three items in the cart and the total](docs/screenshots/01-register-sale.png)                               | ![Sale recorded, showing the change to give back and an undo button](docs/screenshots/02-change.png)                                          |
+| **Sale.** Scan the tag; the price comes from the tier.                                                                      | **Change.** Shown big after the sale, with an undo.                                                                                           |
+| ![Payment split between Pix and cash](docs/screenshots/03-split-payment.png)                                                | ![Warning shown when a tag is scanned while the payment window is open](docs/screenshots/04-scan-warning-window-open.png)                     |
+| **Split payment.** Part Pix, part cash, with change.                                                                        | **Scan guard.** A scan with a window open never becomes a typed amount.                                                                       |
+| ![Closing step 1: the state of each computer](docs/screenshots/05-closing-1-computers.png)                                  | ![Closing step 2: counting the cash](docs/screenshots/06-closing-2-cash.png)                                                                  |
+| **Closing, step 1.** Every computer has sent its sales.                                                                     | **Step 2.** Count the cash, blind.                                                                                                            |
+| ![Closing step 3: card machine and Pix totals](docs/screenshots/07-closing-3-card-and-pix.png)                              | ![Closing step 4: expected versus counted, per method](docs/screenshots/08-closing-4-check.png)                                               |
+| **Step 3.** Card machine and Pix totals.                                                                                    | **Step 4.** Expected versus counted.                                                                                                          |
+| ![Printable summary of the day](docs/screenshots/09-day-summary.png)                                                        | ![Admin panel on a phone: today](docs/screenshots/10-panel-today-mobile.png)                                                                  |
+| **Day summary,** ready to print.                                                                                            | **Admin panel, phone:** today.                                                                                                                |
+| ![Admin panel on a phone: the month](docs/screenshots/11-panel-month-mobile.png)                                            | ![Monthly report on a computer](docs/screenshots/12-monthly-report.png)                                                                       |
+| **Admin panel, phone:** the month.                                                                                          | **Monthly report,** exported to Excel or CSV.                                                                                                 |
+| ![Print-shop tag art with fictitious contacts](docs/screenshots/13-tag-art.png)                                             | ![Pairing a new computer with a six-digit code](docs/screenshots/14-pairing.png)                                                              |
+| **Tag art** for the print shop (fictitious contacts).                                                                       | **Pairing** a computer with a one-time code.                                                                                                  |
+| ![Register offline: the header shows three sales waiting to be sent for 12 minutes](docs/screenshots/15-sync-indicator.png) | ![Help screen: what to do when something goes wrong, and the support contact](docs/screenshots/16-something-went-wrong.png)                   |
+| **Offline:** selling goes on; the header counts what is not sent yet.                                                       | **Plan B:** value buttons, keep selling offline, other registers, the notebook; then WhatsApp the contact set in the panel (fictitious here). |
 
 ## Architecture
 
@@ -340,6 +340,10 @@ pnpm test:e2e                               # Playwright end-to-end (pnpm exec p
 STAGING_URL=https://caixa-bazar-staging.<your-account>.workers.dev pnpm test:staging   # needs the staging panel password
 ```
 
+`pnpm test:staging` is deliberately light (5 sales). `pnpm measure:staging` is heavy (about 1,000 sales) and asks you to
+type `MEDIR` first. **Do not run heavy tests on staging on a day the bazaar is open: the daily D1 limit is per account
+and shared with production.**
+
 ## Impact
 
 The system is ready for its pilot at the bazaar. The impact below is expected, not measured yet.
@@ -375,12 +379,35 @@ We will compare a few weeks before and after the pilot, and publish the results 
 
 ### Cost
 
-- **Infrastructure: zero**, on the Cloudflare free plan. The estimate for a busy day (300 sales, 3 terminals, 8 hours)
-  is about 15,000 rows written in D1, 15% of the free limit of 100,000 a day, and at most about 1.5 million rows read
-  with the panel open all day, 30% of the limit of 5 million. Storage on the free plan is 500 MB per database. If a
-  limit is ever reached, the registers keep selling and send the next day. Limits from the Cloudflare documentation
-  ([D1 limits](https://developers.cloudflare.com/d1/platform/limits/),
+- **Infrastructure: zero**, on the Cloudflare free plan. D1 allows 100,000 rows written a day **per account**, so
+  staging and production share it. Rows written as D1 reports them (`meta.rows_written`, indexes included), measured
+  by `apps/api/test/suite-writes.ts` on the Workers runtime:
+
+  | Action                                     | Rows written |
+  | ------------------------------------------ | -----------: |
+  | A typical sale (5 items, 1 payment)        |           11 |
+  | Cancelling a sale                          |            6 |
+  | A sync cycle with nothing new              |            0 |
+  | Opening the day / another register joining |       11 / 7 |
+  | Closing the day (preview + close)          |            5 |
+  | A register reporting while someone looks¹  |            1 |
+
+  A bazaar day (300 sales, 3 registers, 7 hours of sync every 10 s, 5 cancellations, the closing screen open 10 minutes
+  and the panel open for an hour) comes to **about 4,400 rows, 4.4% of the daily limit**. Before December 2026 every
+  sync cycle wrote the register's "last seen" time and each item wrote two rows (about 13,000 a day); a test now fails
+  if an empty cycle writes anything.
+
+  ¹ Registers record their contact only while someone looks at how they stand (closing screen, panel), at most every
+  15 s.
+
+  Reads: at most about 1.5 million rows with the panel open all day, 30% of the limit of 5 million. Storage on the free
+  plan is 500 MB per database. If a limit is ever reached, the registers keep selling and say "Os dados vão ser enviados
+  mais tarde" ("the data will be sent later"); everything goes once the limit resets at 00:00 UTC. **Do not run heavy
+  tests on staging on a day the bazaar is open**: the daily limit is shared with production. Limits from the Cloudflare
+  documentation ([D1 limits](https://developers.cloudflare.com/d1/platform/limits/),
+  [D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/),
   [Workers limits](https://developers.cloudflare.com/workers/platform/limits/)), checked in December 2026.
+
 - **Hardware:** one USB barcode scanner per register computer. A printer is optional (A4 label sheets and the day
   summary). See [`docs/pt-BR/compras.md`](docs/pt-BR/compras.md).
 
@@ -457,7 +484,9 @@ all set in the admin panel. To run your own:
 5. **Set up the panel** at `https://caixa-bazar-staging.<your-account>.workers.dev/admin`: your bazaar's name
    (_Configurações_), the contacts and size of your tags (_Tags_), your price tiers (_Faixas_) and the PIN of the
    terminals; then pair each register computer.
-6. **Production** is the same with `caixa-bazar` and `pnpm deploy:production`, which asks for confirmation.
+6. **Production** is the same steps with the Worker `caixa` and the database `caixa-bazar-production`
+   (`wrangler d1 create caixa-bazar-production`, id in `wrangler.local.jsonc`), then `pnpm deploy:production`, which
+   asks for confirmation. The register computers use `https://caixa.<your-account>.workers.dev`.
 
 The full step-by-step guide, written for non-programmers, is in Portuguese in
 [`docs/pt-BR/README.md`](docs/pt-BR/README.md#6-publicar-passo-a-passo-para-leigos), including the rehearsal with three

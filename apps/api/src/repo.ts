@@ -11,11 +11,13 @@ import {
   DEFAULT_CONTACTS,
   DEFAULT_STORE_NAME,
   DEFAULT_TAG_SIZE,
+  CONTACT_WINDOW_MS,
   type SaleBundle,
   type ServerCashDay,
   type SharedSettings,
   type TerminalStatus,
 } from '@charity-bazaar-pos/domain/sync';
+import { EMPTY_SUPPORT } from '@charity-bazaar-pos/domain/support';
 import type {
   CashDay,
   CashMovementType,
@@ -38,6 +40,7 @@ import {
   type OpeningRow,
   type PaymentRow,
   type SaleRow,
+  type ContactWindow,
   type TerminalRow,
   type TierRow,
 } from './rows';
@@ -57,6 +60,49 @@ export function metaFrom(rows: readonly MetaRow[]): { seq: number; configSeq: nu
   return { seq: valueOf('seq'), configSeq: valueOf('config_seq') };
 }
 
+// ---- Contact of the terminals ---------------------------------------------------
+
+/**
+ * Somebody is looking at how the terminals stand (closing screen, panel): open
+ * the contact window, or keep it open. While it is open the terminals write
+ * their contact (auth.ts); outside it a sync cycle with nothing new writes
+ * nothing. At most one row a minute while somebody keeps looking, two when it opens.
+ * Read the answer with `contactFrom`.
+ */
+export function contactWindowStatements(db: D1Like, now: string): D1Statement[] {
+  const nowMs = Date.parse(now);
+  return [
+    db
+      .prepare(
+        `UPDATE meta SET value = ?1
+         WHERE key = 'contact_since' AND (SELECT value FROM meta WHERE key = 'contact_until') < ?1`,
+      )
+      .bind(nowMs),
+    db
+      .prepare("UPDATE meta SET value = ?1 WHERE key = 'contact_until' AND value < ?2")
+      .bind(nowMs + CONTACT_WINDOW_MS, nowMs + CONTACT_WINDOW_MS / 2),
+    db.prepare("SELECT value FROM meta WHERE key = 'contact_since'"),
+  ];
+}
+
+/** `results` are the answers to `contactWindowStatements`, in order. */
+export function contactFrom(
+  results: readonly (D1Result | undefined)[],
+  now: string,
+): ContactWindow {
+  const since = rowsOf<{ value: number }>(results[2])[0]?.value ?? 0;
+  return { openedAt: since > 0 ? new Date(since).toISOString() : null, now };
+}
+
+/** Whoever is asking is in contact right now, whatever the row says. */
+export function callerInContact(
+  row: TerminalRow,
+  caller: TerminalRow | null,
+  now: string,
+): TerminalRow {
+  return caller?.id === row.id ? { ...row, last_seen_at: now } : row;
+}
+
 // ---- Settings ------------------------------------------------------------------
 
 export const SETTING_KEYS = {
@@ -64,6 +110,7 @@ export const SETTING_KEYS = {
   storeName: 'store_name',
   contacts: 'contacts',
   tagSize: 'tag_size',
+  support: 'support',
   /** Secret: never selected by the queries below and never part of a backup. */
   adminPassword: 'admin_password',
 } as const;
@@ -73,6 +120,7 @@ const SHARED_KEYS = [
   SETTING_KEYS.storeName,
   SETTING_KEYS.contacts,
   SETTING_KEYS.tagSize,
+  SETTING_KEYS.support,
 ]
   .map((key) => `'${key}'`)
   .join(', ');
@@ -100,6 +148,7 @@ export function sharedSettings(rows: readonly SettingRow[]): SharedSettings {
     contacts: parseJson(valueOf(SETTING_KEYS.contacts), DEFAULT_CONTACTS),
     tagWidthMm: tag.widthMm,
     tagHeightMm: tag.heightMm,
+    support: parseJson(valueOf(SETTING_KEYS.support), EMPTY_SUPPORT),
   };
 }
 
@@ -191,8 +240,16 @@ export function participantsOfDayStatement(db: D1Like, dayId: string): D1Stateme
 export function statusesFrom(
   result: D1Result | undefined,
   day: Pick<DayRow, 'received_at'>,
+  contact: ContactWindow | null = null,
+  caller: TerminalRow | null = null,
 ): TerminalStatus[] {
-  return rowsOf<TerminalRow>(result).map((row) => statusFromRow(row, day.received_at));
+  return rowsOf<TerminalRow>(result).map((row) =>
+    statusFromRow(
+      contact ? callerInContact(row, caller, contact.now) : row,
+      day.received_at,
+      contact,
+    ),
+  );
 }
 
 interface SaleTotalsRow {

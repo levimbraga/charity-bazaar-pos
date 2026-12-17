@@ -54,6 +54,17 @@ export function syncSummary(
       compact: pending > 0 ? `⚠ Retirado · ${toSend(pending)}` : '⚠ Retirado',
     };
   }
+  if (status.state === 'later') {
+    // The database of the bazaar reached its daily limit. Calm: nothing is lost, it goes later.
+    return {
+      tone: 'offline',
+      text:
+        pending > 0
+          ? `● Os dados vão ser enviados mais tarde · ${toSend(pending)}`
+          : '● Os dados vão ser enviados mais tarde',
+      compact: pending > 0 ? `● Envio mais tarde · ${toSend(pending)}` : '● Envio mais tarde',
+    };
+  }
   const late = lateMinutes(info, nowMs);
   const offline = !online || status.state === 'offline';
   if (late !== null) {

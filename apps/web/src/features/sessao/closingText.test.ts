@@ -74,6 +74,19 @@ describe('describeTerminal', () => {
   });
 });
 
+describe('a computer asked a moment ago to report', () => {
+  it('is being checked, not out of contact, even if it was silent for hours', () => {
+    expect(describeTerminal(status({ checking: true }), after(3 * 3600))).toEqual({
+      ok: false,
+      text: 'conferindo se está em dia…',
+    });
+    // Unless it still has something to send: that is what matters.
+    expect(describeTerminal(status({ checking: true, pendingCount: 1 }), after(5)).text).toMatch(
+      /^1 venda ou anotação para enviar/,
+    );
+  });
+});
+
 describe('computers that were not part of the day', () => {
   it('without contact since before the opening: says since when', () => {
     const line = describeTerminal(status({ absent: true }), after(3 * 24 * 3600));

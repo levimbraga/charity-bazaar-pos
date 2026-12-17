@@ -790,7 +790,9 @@ export function syncSuite(getDb: () => D1Like): void {
       const { a, b } = await dayWithSales();
       const before = (await api.pull(b.token)).body.cursor;
       api.advance(8 * 60 * MINUTE);
-      // both terminals in contact again at the end of the day
+      // The closing screen looks at the terminals first: that asks them to report,
+      // and both are in contact again at the end of the day.
+      await api.call('GET', `/api/days/${DAY}/status`, { token: a.token });
       await api.pull(b.token, before);
       const closing = {
         ...CLOSING,

@@ -58,6 +58,8 @@ import {
   keepsSummary,
   missingSummaries,
   openingsStatement,
+  contactFrom,
+  contactWindowStatements,
   participantsStatement,
   salesPage,
   setSettingStatement,
@@ -74,6 +76,7 @@ import {
   tierFromRow,
   type DayRow,
   type MovementRow,
+  type ContactWindow,
   type OpeningRow,
   type TerminalRow,
   type TierRow,
@@ -147,8 +150,8 @@ export interface AuditEntry {
   detail: unknown;
 }
 
-function adminTerminal(row: TerminalRow): AdminTerminal {
-  return { ...terminalFromRow(row), ...statusFromRow(row) };
+function adminTerminal(row: TerminalRow, contact: ContactWindow | null = null): AdminTerminal {
+  return { ...terminalFromRow(row), ...statusFromRow(row, null, contact) };
 }
 
 export const admin = new Hono<AppEnv>();
@@ -287,10 +290,17 @@ admin.post('/pairing-codes', async (c) => {
 });
 
 admin.get('/terminals', async (c) => {
-  const result = await c.env.DB.prepare(
-    `SELECT ${TERMINAL_COLUMNS} FROM terminals ORDER BY length(short_code), short_code`,
-  ).all<TerminalRow>();
-  return c.json({ terminals: result.results.map(adminTerminal), serverTime: c.get('now') });
+  const db = c.env.DB;
+  const now = c.get('now');
+  const [result, ...window] = await db.batch([
+    db.prepare(`SELECT ${TERMINAL_COLUMNS} FROM terminals ORDER BY length(short_code), short_code`),
+    ...contactWindowStatements(db, now),
+  ]);
+  const contact = contactFrom(window, now);
+  return c.json({
+    terminals: rowsOf<TerminalRow>(result).map((row) => adminTerminal(row, contact)),
+    serverTime: now,
+  });
 });
 
 admin.patch('/terminals/:id', async (c) => {
@@ -442,6 +452,12 @@ admin.put('/settings', async (c) => {
     );
     changed.push('contacts');
   }
+  if (body.value.support !== undefined) {
+    statements.push(
+      setSettingStatement(db, SETTING_KEYS.support, JSON.stringify(body.value.support), now),
+    );
+    changed.push('support');
+  }
   if (body.value.tagWidthMm !== undefined || body.value.tagHeightMm !== undefined) {
     const current = configFrom(await db.batch(configStatements(db))).settings;
     statements.push(
@@ -492,19 +508,21 @@ admin.get('/today', async (c) => {
   const db = c.env.DB;
   const now = c.get('now');
   const todayId = cashDayIdFor(now);
-  const [dayRows, terminalRows] = await db.batch([
+  const [dayRows, terminalRows, ...window] = await db.batch([
     db
       .prepare('SELECT * FROM cash_days WHERE id = ?1 OR closed_at IS NULL ORDER BY day_key')
       .bind(todayId),
     db.prepare(`SELECT ${TERMINAL_COLUMNS} FROM terminals ORDER BY length(short_code), short_code`),
+    ...contactWindowStatements(db, now),
   ]);
+  const contact = contactFrom(window, now);
   const all = await withSummaries(db, todayId, rowsOf<DayRow>(dayRows));
   const response: TodayResponse = {
     serverTime: now,
     todayId,
     today: all.find((entry) => entry.day.id === todayId) ?? null,
     forgotten: all.filter((entry) => entry.day.id < todayId),
-    terminals: rowsOf<TerminalRow>(terminalRows).map((row) => statusFromRow(row)),
+    terminals: rowsOf<TerminalRow>(terminalRows).map((row) => statusFromRow(row, null, contact)),
   };
   return c.json(response);
 });
@@ -635,7 +653,7 @@ admin.get('/backup', async (c) => {
     environment: c.env.ENVIRONMENT,
     exportedAt: c.get('now'),
     tiers: config.tiers,
-    terminals: config.terminalRows.map(adminTerminal),
+    terminals: config.terminalRows.map((row) => adminTerminal(row)),
     settings,
     days: daysFrom(rowsOf<DayRow>(results[3]), rowsOf<OpeningRow>(results[4])),
   };

@@ -61,4 +61,16 @@ describe('what the header says about sending', () => {
       '3 dias',
     ]);
   });
+
+  it('the database resting until tomorrow is calm, even after a long wait', () => {
+    const waiting = info({ pending: 4, pendingSince: ago(90) });
+    expect(syncSummary(status('later'), waiting, true, NOW)).toEqual({
+      tone: 'offline',
+      text: '● Os dados vão ser enviados mais tarde · 4 a enviar',
+      compact: '● Envio mais tarde · 4 a enviar',
+    });
+    expect(syncSummary(status('later'), info(), true, NOW).text).toBe(
+      '● Os dados vão ser enviados mais tarde',
+    );
+  });
 });

@@ -9,6 +9,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { CartProvider } from '../../app/CartProvider';
 import { ToastProvider } from '../../components/Toast';
 import { SETTING_KEYS, setSetting } from '../../db/repo/settingsRepo';
+import { EMPTY_SUPPORT } from '@charity-bazaar-pos/domain/support';
 import type { SharedSettings } from '@charity-bazaar-pos/domain/sync';
 import { hashPin } from '../../lib/pin';
 import { resetPairedDb } from '../../test/db';
@@ -40,6 +41,7 @@ async function setPanelPin(pin: string): Promise<void> {
     contacts: { whatsapp: '', facebook: '', instagram: '' },
     tagWidthMm: 49.8,
     tagHeightMm: 84.9,
+    support: EMPTY_SUPPORT,
   };
   await setSetting(SETTING_KEYS.shared, shared);
 }

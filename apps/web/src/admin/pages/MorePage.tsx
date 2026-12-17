@@ -14,7 +14,11 @@ const LINKS = [
     label: 'Computadores do caixa',
     detail: 'Ligar um computador novo, mudar o nome, retirar do bazar.',
   },
-  { to: '/config', label: 'Configurações', detail: 'PIN dos computadores e senha do painel.' },
+  {
+    to: '/config',
+    label: 'Configurações',
+    detail: 'Nome do bazar, contato do suporte técnico, PIN dos computadores e senha do painel.',
+  },
   { to: '/copia', label: 'Cópia de segurança', detail: 'Baixar uma cópia de tudo.' },
 ] as const;
 

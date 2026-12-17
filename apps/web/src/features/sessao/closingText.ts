@@ -55,6 +55,10 @@ export function describeTerminal(status: TerminalStatus, now: ISODateTime): Term
             : `${count} · sem contato ${contact}`,
     };
   }
+  if (readiness === 'checking') {
+    // Asked a moment ago to report: it answers within one cycle (10 s).
+    return { ok: false, text: 'conferindo se está em dia…' };
+  }
   if (readiness === 'absent' && status.lastSeenAt) {
     return {
       ok: false,

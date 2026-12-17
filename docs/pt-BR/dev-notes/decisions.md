@@ -879,3 +879,76 @@ sem segundo registro. O mesmo para parear (código sem uso ou computador inteiro
 
 **Capturas.** `pnpm screenshots` grava todas as telas em `docs/screenshots/todas/` (fora do Git) e copia as 15 do README
 para `docs/screenshots/`, todas de um banco local com dados fictícios.
+
+## Nome da produção (17/12/2026)
+
+- **Programa `caixa`, endereço `https://caixa.<your-account>.workers.dev`.** É o endereço que as voluntárias digitam e
+  que fica no ícone dos computadores: curto e sem "bazar" repetido. O staging continua `caixa-bazar-staging`.
+- **Banco `caixa-bazar-production`** (era `caixa-bazar` no modelo). Fica igual ao do staging com outro final, e o script
+  de publicar acha os dois pela mesma regra (`caixa-bazar-<ambiente>`): um nome nunca é prefixo do outro.
+- Só registrado em `wrangler.example.jsonc`, no script de publicar, nos testes e nos manuais. **Nada foi criado na
+  Cloudflare e a produção não foi publicada.** Mudar o nome depois de publicar obriga a ligar os computadores de novo
+  (os dados do navegador pertencem ao endereço); por isso a decisão vem antes.
+
+## Suporte técnico e plano B (17/12/2026)
+
+- **Contato no painel** (_Configurações → Suporte técnico_): nome, WhatsApp, horário (opcional) e "mostrar ligação"
+  (padrão: não). Guardado em `settings` (chave `support`) e enviado aos caixas na sincronização, como o nome do bazar.
+  Padrão vazio; nada no código, nos seeds nem nos testes além do contato fictício "(11) 90000-0000".
+- **Tela "?" e guia impresso (`/guia`) usam o mesmo bloco** (`TroubleBlock`), com o plano B em ordem: leitor → botões de
+  valor; sem internet → continuar vendendo; computador travado → outros caixas; nada funciona → caderno; não resolveu →
+  **Chamar no WhatsApp** (`wa.me`, mensagem "Bazar – problema no {nome do caixa}: "). Ligação (`tel:`) só como segunda
+  opção e só se ligada no painel. Sem contato: "Fale com a coordenação do bazar."
+- **O texto do plano B fica em `packages/domain/src/support.ts`** e o `docs/pt-BR/guia-do-operador.md` repete o mesmo; um
+  teste compara os dois. No `/guia`, a seção "Algo deu errado?" do .md é desenhada pelo `TroubleBlock`, com o contato.
+- **Número para o WhatsApp:** só os números, com 55 na frente quando vier com DDD (10 ou 11 dígitos). O painel recusa um
+  número que não dá para usar.
+- **Linha no painel:** _Computadores_ diz onde configurar o contato; _Mais_ cita o suporte em Configurações.
+
+## Limite diário de gravações do D1 (17/12/2026)
+
+**O aviso.** No dia 8, durante os testes no staging, a conta chegou a 82% das 100 mil linhas gravadas por dia do plano
+gratuito. O limite é **por conta**: staging e produção dividem o mesmo.
+
+**Medido** (`apps/api/test/suite-writes.ts`, D1 do runtime do Workers, `meta.rows_written` de cada consulta, índices
+incluídos):
+
+| O quê                                    |      Antes | Agora |
+| ---------------------------------------- | ---------: | ----: |
+| Venda típica (5 peças, 1 pagamento)      |         18 |    11 |
+| Cancelamento                             |          8 |     6 |
+| Ciclo de sync sem novidade               |          1 |     0 |
+| Abrir o dia / outro caixa entrar         | não medido |  11/7 |
+| Fechar o dia (prévia + fechar)           | não medido |     5 |
+| Caixa informando contato, alguém olhando |          — |     1 |
+
+Dia do bazar (300 vendas, 3 caixas, 7 h de sync a cada 10 s, 5 cancelamentos, fechamento aberto 10 min e painel aberto
+1 h): **cerca de 4.400 linhas, 4,4% do limite** (antes, cerca de 13 mil, quase tudo de "estou vivo" e de peças). As
+colunas "antes" vêm do mesmo teste com as tabelas antigas (venda: 17), mais a linha do contato que todo pedido gravava e,
+no cancelamento, o índice `idx_audit_at`.
+
+**O que mudou.**
+
+- **Ciclo sem novidade não grava nada.** Antes, todo pedido de um caixa gravava `last_seen_at` (uns 7.500 por dia). Agora
+  o caixa só grava o contato dentro da **janela de contato**: aberta por quem olha como os computadores estão (tela de
+  fechamento, situação do dia, painel _Hoje_ e _Computadores_), dura 2 minutos depois do último olhar e, nela, cada caixa
+  grava no máximo a cada 15 s. Abrir a janela grava 2 linhas (`meta.contact_since`/`contact_until`), mantê-la, 1 por
+  minuto. Um envio que grava algo também anota o contato, no máximo a cada 5 minutos (na mesma linha do
+  `pending_count`).
+- **"Conferindo":** logo que a janela abre, um caixa que ainda não respondeu aparece como _conferindo se está em dia…_
+  por até 25 s, e não como "sem contato". Ele impede o fechamento simples, como "sem contato", até responder (um ciclo,
+  10 s). Quem fechou o aplicativo direitinho não fica conferindo. O caixa que está olhando conta como em contato.
+- **Índices** (cada um conta como mais uma linha gravada): `idx_audit_at` saiu, porque nenhuma consulta filtra ou ordena
+  o histórico por data (o painel pagina por `id`). `sale_items` e `payments` viraram `WITHOUT ROWID`: a chave
+  `(sale_id, position)` era um índice escondido ao lado da tabela, e cada peça gravava duas linhas. As leituras usam a
+  mesma chave (conferido com `EXPLAIN QUERY PLAN`: puxar peças e pagamentos e os totais do dia buscam pela chave). Os
+  outros índices ficam: todos são usados (`day_key` no mês e no pull, `server_seq` no pull, `cash_day_id` nos totais e
+  nas aberturas, `login_attempts (kind, at)` no limite de tentativas).
+- **Migration `0004`**, que mantém a versão anterior funcionando (mesmas colunas).
+- **Limite atingido:** o servidor responde `503 daily_limit` (a documentação não traz o texto exato do erro do D1; o
+  servidor procura "exceeded", "quota" ou "daily limit"). O caixa continua vendendo, não culpa nenhuma venda e mostra
+  "● Os dados vão ser enviados mais tarde", com a cor de "sem internet", nunca o aviso vermelho. Testado em
+  `testing/dailyLimit.node.test.ts` (servidor) e `e2e/limite-diario.spec.ts` (caixa).
+- **Staging leve:** `pnpm test:staging` tem 5 vendas. `pnpm measure:staging` (cerca de 1.000 vendas, ~15 mil linhas) pede
+  para digitar `MEDIR` e não roda sem uma pessoa no terminal. **Não rode testes pesados no staging em dia de
+  funcionamento do bazar, porque o limite diário é compartilhado com a produção.**

@@ -2,7 +2,8 @@
 // Publishes the app and the API, always in the same order.
 //
 //   pnpm deploy:staging     -> the test address
-//   pnpm deploy:production  -> the address the bazaar uses (asks to type PUBLICAR)
+//   pnpm deploy:production  -> the address the bazaar uses, https://caixa.<account>.workers.dev
+//                              (asks to type PUBLICAR)
 //
 // Order: check -> build -> database changes -> new version. The database goes
 // first because the new version may need the new columns; the changes of the
@@ -43,7 +44,8 @@ export function parseTarget(argv) {
 
 /** The database id of the environment, taken from the text of wrangler.local.jsonc. */
 export function databaseId(configText, target) {
-  const name = target === 'production' ? 'caixa-bazar' : `caixa-bazar-${target}`;
+  // caixa-bazar-staging and caixa-bazar-production: the same rule, so one can never be taken for the other.
+  const name = `caixa-bazar-${target}`;
   const match = new RegExp(`"database_name":\\s*"${name}",\\s*"database_id":\\s*"([^"]*)"`).exec(
     configText,
   );

@@ -52,6 +52,9 @@ import {
   type TerminalRow,
 } from '../rows';
 
+/** A push that writes something also records the contact, at most this often. */
+export const CONTACT_ON_SEND_MS = 5 * 60_000;
+
 export const sync = new Hono<AppEnv>();
 sync.use('*', requireTerminal);
 
@@ -440,11 +443,21 @@ sync.post('/push', async (c) => {
         .bind(json, now, terminal.id),
     );
   }
-  if (envelope.value.pending !== terminal.pending_count) {
+  // One statement for the terminal's own row: what it still has to send and, when it
+  // sent something, the contact (at most every few minutes; the closing screen asks
+  // for a fresh one through the contact window).
+  const contactBefore = new Date(Date.parse(now) - CONTACT_ON_SEND_MS).toISOString();
+  const touchContact =
+    hasWrites && (terminal.last_seen_at === null || terminal.last_seen_at < contactBefore);
+  if (envelope.value.pending !== terminal.pending_count || touchContact) {
     statements.push(
       db
-        .prepare('UPDATE terminals SET pending_count = ?1 WHERE id = ?2')
-        .bind(envelope.value.pending, terminal.id),
+        .prepare(
+          `UPDATE terminals SET pending_count = ?1,
+                  last_seen_at = CASE WHEN ?3 THEN ?4 ELSE last_seen_at END
+           WHERE id = ?2`,
+        )
+        .bind(envelope.value.pending, terminal.id, touchContact ? 1 : 0, now),
     );
   }
   // If the transaction fails nothing was applied: the terminal sends it again.

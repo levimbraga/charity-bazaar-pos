@@ -51,14 +51,15 @@
         },
       ],
     },
+    // Production: https://caixa.<your-account>.workers.dev, database caixa-bazar-production.
     "production": {
-      "name": "caixa-bazar",
+      "name": "caixa",
       "workers_dev": true,
       "vars": { "ENVIRONMENT": "production", "ALLOW_TEST_RESET": "0" },
       "d1_databases": [
         {
           "binding": "DB",
-          "database_name": "caixa-bazar",
+          "database_name": "caixa-bazar-production",
           "database_id": "<your-production-d1-database-id>",
           "migrations_dir": "migrations",
         },

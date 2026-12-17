@@ -14,6 +14,15 @@ import {
 } from './helpers';
 import { dayIdOf, dayKey, seedBusyMonth } from './seed';
 
+/** The support contact of every screenshot: fictitious, never a real number. */
+const SUPPORT = {
+  name: 'Suporte',
+  whatsapp: '(11) 90000-0000',
+  hours: 'sábados, das 9h às 17h',
+  showCall: false,
+};
+const setSupport = () => server().admin('PUT', '/settings', { support: SUPPORT });
+
 const SIZES = [
   { name: '1366x768', width: 1366, height: 768 },
   { name: '1024x768', width: 1024, height: 768 },
@@ -28,6 +37,7 @@ for (const size of SIZES) {
       page.screenshot({ path: `../../docs/screenshots/todas/${size.name}/${name}.png` });
 
     test('ligar o computador e vender', async ({ page }) => {
+      await setSupport();
       await page.goto('/');
       await page.getByLabel('Código de 6 números').fill('482913');
       await page.getByLabel('Nome deste computador').fill('Caixa 1');
@@ -119,7 +129,26 @@ for (const size of SIZES) {
       await shot(page, '16-trocar-operador');
       await page.keyboard.press('Escape');
       await page.getByRole('button', { name: 'Ajuda e atalhos' }).click();
+      await expect(page.getByRole('link', { name: 'Chamar no WhatsApp' })).toBeVisible();
       await shot(page, '17-ajuda');
+      await page.getByTestId('trouble-block').scrollIntoViewIfNeeded();
+      await shot(page, '17b-ajuda-algo-deu-errado');
+      await page.keyboard.press('Escape');
+
+      // The database of the bazaar resting until tomorrow (daily limit of the free plan).
+      await page.route('**/api/sync/**', (route) =>
+        route.fulfill({
+          status: 503,
+          contentType: 'application/json',
+          body: JSON.stringify({ error: 'daily_limit' }),
+        }),
+      );
+      await page.getByRole('link', { name: 'Vender' }).click();
+      await expect(page.getByTestId('sync-indicator')).toContainText('mais tarde', {
+        timeout: 40_000,
+      });
+      await shot(page, '17c-envio-mais-tarde');
+      await page.unroute('**/api/sync/**');
     });
 
     test('vários computadores, vendas e fechar o dia', async ({ page, browser }) => {
@@ -370,6 +399,7 @@ for (const size of SIZES) {
     });
 
     test('configurações e sobre', async ({ page }) => {
+      await setSupport();
       await openRegister(page);
       await quickSale(page, ['BZ002', 'BZ001'], 'Pix');
       await page.getByRole('link', { name: 'Configurações' }).click();
@@ -404,6 +434,7 @@ for (const size of SIZES) {
 
       await page.goto('/guia');
       await expect(page.getByRole('heading', { name: 'Guia do operador', level: 1 })).toBeVisible();
+      await expect(page.getByTestId('support-contact')).toContainText('(11) 90000-0000');
       await shot(page, '53-guia');
       await page.emulateMedia({ media: 'print' });
       await page.screenshot({
@@ -447,6 +478,7 @@ for (const size of PANEL_SIZES) {
       };
 
       await seedBusyMonth();
+      await setSupport();
       await page.goto('/admin');
       await expect(page.getByLabel('Senha do painel')).toBeVisible();
       await shot('01-entrar');

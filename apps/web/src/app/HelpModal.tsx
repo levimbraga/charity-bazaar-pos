@@ -1,6 +1,9 @@
 import { Link } from 'react-router';
 import { Button } from '../components/Button';
 import { Modal } from '../components/Modal';
+import { TroubleBlock } from '../features/guia/TroubleBlock';
+import { useRegister } from '../hooks/useRegister';
+import { useSupport } from '../hooks/useTagSettings';
 
 const SHORTCUTS: [keys: string, action: string][] = [
   ['F2', 'Valor avulso (peça sem etiqueta)'],
@@ -14,6 +17,8 @@ const SHORTCUTS: [keys: string, action: string][] = [
 ];
 
 export function HelpModal({ onClose }: { onClose: () => void }) {
+  const support = useSupport();
+  const terminalName = useRegister()?.identity?.terminal.name ?? 'caixa';
   return (
     <Modal
       title="Ajuda e atalhos"
@@ -63,6 +68,9 @@ export function HelpModal({ onClose }: { onClose: () => void }) {
             </tbody>
           </table>
         </section>
+      </div>
+      <div className="mt-6 rounded-lg border-2 border-amber-600 bg-amber-50 p-4">
+        <TroubleBlock contact={support} terminalName={terminalName} />
       </div>
     </Modal>
   );

@@ -3,7 +3,13 @@
 import { readFileSync } from 'node:fs';
 import { PUSH_MAX_OPS } from '@charity-bazaar-pos/domain/sync';
 import { describe, expect, it } from 'vitest';
-import { PUSH_OPS, parseStaging, summarizeSamples, takeObjects } from '../scripts/measure-cpu.mjs';
+import {
+  PUSH_OPS,
+  confirmsHeavyRun,
+  parseStaging,
+  summarizeSamples,
+  takeObjects,
+} from '../scripts/measure-cpu.mjs';
 import { databaseId, parseTarget } from '../scripts/publish.mjs';
 import { parseAddress, smoke } from '../scripts/smoke.mjs';
 
@@ -39,12 +45,15 @@ describe('publish script', () => {
       );
     const staging = fill('caixa-bazar-staging', ID);
     expect(databaseId(staging, 'staging')).toBe(ID);
-    expect(databaseId(fill('caixa-bazar', ID), 'production')).toBe(ID);
-    expect(() => databaseId(fill('caixa-bazar', 'PREENCHER'), 'production')).toThrow(
+    expect(databaseId(fill('caixa-bazar-production', ID), 'production')).toBe(ID);
+    expect(() => databaseId(fill('caixa-bazar-production', 'PREENCHER'), 'production')).toThrow(
       'Falta o número do banco',
     );
     expect(() =>
-      databaseId(fill('caixa-bazar', '00000000-0000-0000-0000-000000000000'), 'production'),
+      databaseId(
+        fill('caixa-bazar-production', '00000000-0000-0000-0000-000000000000'),
+        'production',
+      ),
     ).toThrow('Falta o número do banco');
   });
 
@@ -55,6 +64,17 @@ describe('publish script', () => {
       /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i,
     );
     expect(parseJsonc(localConfig)).not.toHaveProperty('env');
+  });
+
+  it('production is the Worker "caixa" with the database caixa-bazar-production', () => {
+    const env = parseJsonc(config).env as Record<
+      string,
+      { name: string; d1_databases: { database_name: string }[] }
+    >;
+    expect(env.production?.name).toBe('caixa');
+    expect(env.production?.d1_databases[0]?.database_name).toBe('caixa-bazar-production');
+    expect(env.staging?.name).toBe('caixa-bazar-staging');
+    expect(env.staging?.d1_databases[0]?.database_name).toBe('caixa-bazar-staging');
   });
 
   it('the published environments never have the test helpers', () => {
@@ -123,13 +143,18 @@ describe('measuring on staging', () => {
     expect(PUSH_OPS).toBe(PUSH_MAX_OPS);
   });
 
+  it('is heavy: it only starts after the person types MEDIR', () => {
+    expect(confirmsHeavyRun(' MEDIR ')).toBe(true);
+    for (const answer of ['', 's', 'sim', 'medir']) expect(confirmsHeavyRun(answer)).toBe(false);
+  });
+
   it('refuses any address that is not staging: it creates sales', () => {
     expect(parseStaging('https://caixa-bazar-staging.conta.workers.dev/admin')).toBe(
       'https://caixa-bazar-staging.conta.workers.dev',
     );
     for (const wrong of [
       undefined,
-      'https://caixa-bazar.conta.workers.dev',
+      'https://caixa.conta.workers.dev',
       'http://caixa-bazar-staging.conta.workers.dev',
     ]) {
       expect(() => parseStaging(wrong)).toThrow('staging');

@@ -1,6 +1,10 @@
 // One whole day of the bazaar on the published staging: three computers, one of them
 // without internet for a while. setup.ts checks that nobody is using staging, and
 // teardown.ts erases everything that is made here.
+//
+// Light on purpose: 5 sales, a few hundred rows written to D1. The daily limit of
+// D1 is per account and shared with production: do not add volume here, and do not
+// run heavy tests on staging on a day the bazaar is open.
 import { expect, test, type Page } from '@playwright/test';
 import { TEST_NAME } from '../../api/scripts/clean-staging.mjs';
 import {

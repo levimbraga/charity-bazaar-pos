@@ -34,6 +34,11 @@ export class NetworkError extends Error {
   }
 }
 
+/** The server's database reached the free plan's daily limit: everything goes later. */
+export function isDailyLimit(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 503 && error.code === 'daily_limit';
+}
+
 const REQUEST_TIMEOUT_MS = 20_000;
 
 let transport: FetchLike = (input, init) => fetch(input, init);

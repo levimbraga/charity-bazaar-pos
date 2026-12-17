@@ -28,7 +28,7 @@ describe('clean:staging', () => {
     for (const args of [['production'], ['--env', 'production'], ['staging']]) {
       expect(() => assertStagingOnly(args, config)).toThrow('pnpm clean:staging');
     }
-    const same = id('caixa-bazar', ID, id('caixa-bazar-staging', ID, config));
+    const same = id('caixa-bazar-production', ID, id('caixa-bazar-staging', ID, config));
     expect(() => assertStagingOnly([], same)).toThrow('mesmo banco');
     expect(() => assertStagingOnly([], id('caixa-bazar-staging', 'PREENCHER', config))).toThrow(
       'Falta o número do banco',

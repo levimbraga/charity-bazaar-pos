@@ -60,13 +60,17 @@ Uma pessoa fecha por todos os computadores. Precisa de internet.
 5. Veja se confere, sobrou ou faltou. Se precisar, toque em **Contar o dinheiro de novo**.
 6. Toque em **Fechar o dia** e confirme.
 
-## Se algo der errado
+## Algo deu errado?
 
-- **Sem internet?** Continue vendendo: as vendas são enviadas sozinhas depois. Veja se o cabo ou o Wi-Fi está ligado.
+1. **O leitor não lê?** Use os botões de valor na tela.
+2. **Sem internet?** Continue vendendo. O sistema envia as vendas depois, sozinho.
+3. **Um computador travou?** Use os outros caixas. As vendas dele estão guardadas nele.
+4. **Nada funciona?** Volte ao caderno: anote cada venda (peças, valor e pagamento) para registrar depois. A fila nunca para por causa do sistema.
+5. **Não resolveu?** Chame o suporte técnico: o nome, o WhatsApp e o horário aparecem na tela **?**, no alto da tela.
+
+## Outras dúvidas
+
 - **Aviso amarelo "a enviar"?** Há vendas só neste computador. Veja a internet e avise a responsável.
 - **O navegador perguntou se quer sair?** Cancele e espere **✓ Sincronizado**. Sem internet, pode fechar: as vendas ficam guardadas.
 - **Fecharam o dia com uma venda na sua tela?** Toque em **Terminar esta venda**: ela não se perde.
 - **A tela travou ou fechou?** Abra de novo: a venda que estava na tela volta sozinha.
-- **Leu a etiqueta errada?** Toque no **−** ou no **✕** vermelho ao lado da peça.
-- **Preço, relatório do mês ou computador novo?** É no painel da responsável.
-- **Dúvida?** Toque no **?** no alto da tela.

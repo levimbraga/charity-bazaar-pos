@@ -8,7 +8,7 @@ import { nextReleaseAt, pendingCount, unsentCount } from '../db/repo/outboxRepo'
 import { SETTING_KEYS, setSetting } from '../db/repo/settingsRepo';
 import { getIdentity } from '../db/repo/terminalRepo';
 import { clockOffsetFrom, getClockOffset, nowIso, setClockOffset } from '../lib/clock';
-import { ApiError, NetworkError, api } from './api';
+import { ApiError, NetworkError, api, isDailyLimit } from './api';
 import { syncOnce } from './syncOnce';
 
 export type SyncState =
@@ -20,7 +20,12 @@ export type SyncState =
   /** The server answered with an error. */
   | 'error'
   /** The server does not accept this terminal (removed in the panel). */
-  | 'blocked';
+  | 'blocked'
+  /**
+   * The server's database is resting until tomorrow (daily limit of the free plan).
+   * Nothing is wrong here: the sales are kept and go later.
+   */
+  | 'later';
 
 export interface SyncStatus {
   state: SyncState;
@@ -164,7 +169,9 @@ export class SyncEngine {
           ? 'offline'
           : error instanceof ApiError && error.status === 401
             ? 'blocked'
-            : 'error';
+            : isDailyLimit(error)
+              ? 'later'
+              : 'error';
       if (state === 'error') console.error('Sync failed', error);
       outcome = { state, lastError: detail };
     }

@@ -1,11 +1,13 @@
 // Database rows (snake_case, 0/1 flags) to the domain's shapes.
 import type { DayOpening } from '@charity-bazaar-pos/domain/cashDay';
 import { openingConflicts } from '@charity-bazaar-pos/domain/cashDay';
-import type {
-  ServerCashDay,
-  TerminalStatus,
-  WirePayment,
-  WireSaleItem,
+import {
+  CONTACT_CHECK_MS,
+  CONTACT_REFRESH_MS,
+  type ServerCashDay,
+  type TerminalStatus,
+  type WirePayment,
+  type WireSaleItem,
 } from '@charity-bazaar-pos/domain/sync';
 import type {
   CardMachineTotal,
@@ -142,9 +144,36 @@ export function terminalFromRow(row: TerminalRow): Terminal {
   };
 }
 
+/** The contact window (repo.ts, `contactWindowStatements`) as a reader of statuses sees it. */
+export interface ContactWindow {
+  /** When the window opened; null when it never did. */
+  openedAt: string | null;
+  now: string;
+}
+
+/**
+ * Asked a moment ago to report, and has not yet. One that spoke shortly before
+ * the window opened is not asked: what it said is recent enough.
+ */
+function isChecking(row: TerminalRow, contact: ContactWindow | null): boolean {
+  if (contact?.openedAt == null || row.active !== 1) return false;
+  // It closed the app cleanly after its last contact: nobody is there to answer.
+  if (row.left_at !== null && row.last_seen_at !== null && row.left_at >= row.last_seen_at) {
+    return false;
+  }
+  const opened = Date.parse(contact.openedAt);
+  if (Date.parse(contact.now) - opened >= CONTACT_CHECK_MS) return false;
+  return row.last_seen_at === null || Date.parse(row.last_seen_at) < opened - CONTACT_REFRESH_MS;
+}
+
 /** `since`: when the day in question reached the server, or null when there is no day in question. */
-export function statusFromRow(row: TerminalRow, since: string | null = null): TerminalStatus {
+export function statusFromRow(
+  row: TerminalRow,
+  since: string | null = null,
+  contact: ContactWindow | null = null,
+): TerminalStatus {
   return {
+    checking: isChecking(row, contact),
     terminalId: row.id,
     name: row.name,
     shortCode: row.short_code,

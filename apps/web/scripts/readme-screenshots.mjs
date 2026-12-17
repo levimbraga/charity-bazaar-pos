@@ -26,6 +26,7 @@ export const README_SCREENSHOTS = {
   '13-tag-art.png': '1366x768/45b-arte-para-a-grafica.png',
   '14-pairing.png': '1366x768/01-ligar-o-computador.png',
   '15-sync-indicator.png': '1366x768/41b-vendas-sem-enviar.png',
+  '16-something-went-wrong.png': '1366x768/17b-ajuda-algo-deu-errado.png',
 };
 
 const missing = Object.values(README_SCREENSHOTS).filter(

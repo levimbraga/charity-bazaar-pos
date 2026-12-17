@@ -1,6 +1,7 @@
 import { TERMINAL_NAME_MAX, TERMINAL_NAME_MIN } from '@charity-bazaar-pos/domain/cashDay';
 import type { ISODateTime } from '@charity-bazaar-pos/domain/types';
 import { useId, useState } from 'react';
+import { Link } from 'react-router';
 import { Button } from '../../components/Button';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { Modal } from '../../components/Modal';
@@ -135,6 +136,13 @@ export default function TerminalsPage() {
     <>
       <PageTitle title="Computadores do caixa">
         <p>Cada computador que vende é ligado ao bazar uma vez, com um código.</p>
+        <p data-testid="support-hint">
+          O contato do suporte técnico, que aparece na tela “?” de cada caixa, fica em{' '}
+          <Link to="/config" className="text-link">
+            Configurações → Suporte técnico
+          </Link>
+          .
+        </p>
       </PageTitle>
 
       <Card className="mb-3">

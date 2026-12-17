@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { parseInline, parseMiniMarkdown, toSections } from './miniMarkdown';
+import { TROUBLE_STEPS } from '@charity-bazaar-pos/domain/support';
+import { parseInline, parseMiniMarkdown, plainText, toSections } from './miniMarkdown';
 
 describe('parseMiniMarkdown', () => {
   it('reads headings, lists, paragraphs and bold', () => {
@@ -60,7 +61,8 @@ describe('docs/pt-BR/guia-do-operador.md', () => {
       '6. Trocar operador',
       '7. Movimentar gaveta',
       '8. Fechar o dia',
-      'Se algo der errado',
+      'Algo deu errado?',
+      'Outras dúvidas',
     ]);
   });
 
@@ -81,5 +83,19 @@ describe('docs/pt-BR/guia-do-operador.md', () => {
         expect(item.map((part) => part.text).join('').length).toBeLessThanOrEqual(longest);
       }
     }
+  });
+
+  it('has the same plan B as the "?" screen, ending with where the contact is', () => {
+    const section = sections.find(
+      (candidate) => candidate.heading && plainText(candidate.heading) === 'Algo deu errado?',
+    );
+    const list = section?.blocks.find((block) => block.kind === 'ordered');
+    const items = list && 'items' in list ? list.items.map(plainText) : [];
+    expect(items.slice(0, TROUBLE_STEPS.length)).toEqual(
+      TROUBLE_STEPS.map((step) => `${step.problem} ${step.action}`),
+    );
+    expect(items.at(-1)).toMatch(/^Não resolveu\?.*tela \?/);
+    // No real phone number in the repository: the contact is only typed in the panel.
+    expect(source).not.toMatch(/\d{4,5}-\d{4}/);
   });
 });

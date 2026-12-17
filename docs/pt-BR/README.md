@@ -140,6 +140,10 @@ pnpm test:staging
 A senha vale só naquele terminal e não fica em arquivo nem no histórico. O teste se recusa a começar se já houver um dia de
 caixa de hoje no staging ou um computador em uso na última hora: ele não se mistura com um ensaio.
 
+O teste é leve de propósito (5 vendas, poucas centenas de linhas gravadas). **Não rode testes pesados no staging em dia de
+funcionamento do bazar, porque o limite diário é compartilhado com a produção** (100 mil linhas gravadas por dia, para a
+conta inteira).
+
 Foi interrompido à força (queda de luz, janela fechada)? O próximo teste limpa o que sobrou. Para limpar na hora:
 
 ```bash
@@ -186,12 +190,16 @@ conferir no próprio computador, veja "Como rodar" (seção 3).
 O sistema fica em um serviço da Cloudflare: o aplicativo, o servidor e o banco de dados juntos, em um endereço só. O
 plano gratuito basta para o bazar (as contas estão em [`docs/pt-BR/dev-notes/decisions.md`](dev-notes/decisions.md)). Hoje só o
 **staging** está no ar, para testes: <https://<your-worker>.workers.dev> (painel em `/admin`). A
-produção ainda não existe.
+produção ainda não existe; quando for publicada, fica em `https://caixa.<your-account>.workers.dev`.
 
 São dois ambientes separados, cada um com o seu banco:
 
-- **staging**: para testar. Pode errar à vontade.
-- **production**: o que o bazar usa.
+- **staging**: para testar. Pode errar à vontade. Programa `caixa-bazar-staging`, banco `caixa-bazar-staging`.
+- **production**: o que o bazar usa. Programa `caixa` (endereço `https://caixa.<your-account>.workers.dev`), banco
+  `caixa-bazar-production`.
+
+Os dois dividem o mesmo limite diário gratuito de gravações do banco (é por conta, não por banco). **Não rode testes
+pesados no staging em dia de funcionamento do bazar, porque o limite diário é compartilhado com a produção.**
 
 Faça tudo primeiro no staging. Precisa de um computador com [Node.js](https://nodejs.org) 22 ou mais novo, o
 [pnpm](https://pnpm.io) e esta pasta. Os comandos são digitados no terminal, dentro da pasta, um de cada vez.
@@ -292,7 +300,8 @@ processamento para a senha (1102)", repita; se continuar, veja "Problemas" abaix
 
 **Medir o processamento** (opcional, só no staging, uns 10 minutos): `pnpm measure:staging <endereço>` mostra quantos
 milissegundos cada tipo de pedido gasta. O plano gratuito dá 10 por pedido. Ele pede a senha do painel, **cria cerca de
-1.000 vendas de teste e fecha dias, inclusive o de hoje**: não rode no meio de um ensaio.
+1.000 vendas de teste e fecha dias, inclusive o de hoje**: não rode no meio de um ensaio. É pesada (cerca de 15 mil
+linhas gravadas) e pede para digitar `MEDIR` antes de começar. Não rode em dia de funcionamento do bazar.
 
 ### Passo 7. Ligar os computadores do caixa
 
@@ -333,11 +342,12 @@ No endereço de teste (staging), com o leitor e uma etiqueta de cada valor:
 Só depois do ensaio acima e com a autorização de quem responde pelo sistema. O token é o mesmo do staging. Crie o banco:
 
 ```bash
-pnpm --filter @charity-bazaar-pos/api exec wrangler d1 create caixa-bazar
+pnpm --filter @charity-bazaar-pos/api exec wrangler d1 create caixa-bazar-production
 ```
 
 Cole o número em `apps/api/wrangler.local.jsonc`, no lugar de `<your-production-d1-database-id>`.
-Depois publique, defina uma senha **diferente** da do staging e confira com `pnpm smoke` e o endereço novo:
+Depois publique, defina uma senha **diferente** da do staging e confira com `pnpm smoke` e o endereço novo,
+`https://caixa.<your-account>.workers.dev`:
 
 ```bash
 pnpm deploy:production
@@ -517,7 +527,7 @@ No celular ou no computador, abra o endereço do sistema com `/admin` no fim e d
 | **Faixas**                         | Criar, mudar e desativar faixas de preço. Os computadores recebem sozinhos. O código da tag nunca é repetido. |
 | **Tags** (em _Mais_)               | Arte para a gráfica, contatos e medida da tag.                                                                |
 | **Computadores** (em _Mais_)       | Código para ligar um computador, mudar o nome e **retirar do bazar** um computador perdido ou roubado.        |
-| **Configurações** (em _Mais_)      | PIN dos computadores e senha do painel.                                                                       |
+| **Configurações** (em _Mais_)      | Nome do bazar, suporte técnico (aparece na tela “?” dos caixas), PIN dos computadores e senha do painel.      |
 | **Cópia de segurança** (em _Mais_) | Baixar tudo em um arquivo.                                                                                    |
 
 - **Computador perdido ou roubado:** primeiro, e na hora, retire-o em _Computadores → Retirar do bazar_. Se alguém já
@@ -547,10 +557,10 @@ nada; chama-se Time Travel. Quem faz é a pessoa que instalou o sistema, no comp
 
 ```bash
 # 1. Anote o ponto atual (serve para desfazer a volta, se for preciso)
-pnpm --filter @charity-bazaar-pos/api exec wrangler d1 time-travel info caixa-bazar --env production
+pnpm --filter @charity-bazaar-pos/api exec wrangler d1 time-travel info caixa-bazar-production --env production
 
 # 2. Volte o banco para um instante (horário em UTC: Brasília + 3 horas)
-pnpm --filter @charity-bazaar-pos/api exec wrangler d1 time-travel restore caixa-bazar --env production --timestamp=2026-12-15T17:30:00Z
+pnpm --filter @charity-bazaar-pos/api exec wrangler d1 time-travel restore caixa-bazar-production --env production --timestamp=2026-12-15T17:30:00Z
 ```
 
 **Voltar o banco troca tudo o que está lá pelo que havia naquele instante.** O que foi vendido depois some do banco da

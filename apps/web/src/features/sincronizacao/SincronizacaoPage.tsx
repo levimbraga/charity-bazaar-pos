@@ -58,7 +58,9 @@ export default function SincronizacaoPage() {
             message:
               after.state === 'offline'
                 ? 'Sem internet agora. As vendas continuam guardadas neste computador.'
-                : 'Não foi possível sincronizar agora. O sistema continua tentando sozinho.',
+                : after.state === 'later'
+                  ? 'Os dados vão ser enviados mais tarde. Pode continuar vendendo normalmente.'
+                  : 'Não foi possível sincronizar agora. O sistema continua tentando sozinho.',
           },
     );
   }

@@ -22,6 +22,8 @@ import type { AppEnv } from '../env';
 import { fail, readBody, type Ctx } from '../http';
 import {
   openingsStatement,
+  contactFrom,
+  contactWindowStatements,
   participantsOfDayStatement,
   statusesFrom,
   summarize,
@@ -58,12 +60,17 @@ interface LoadedDay {
  */
 async function loadDay(c: Ctx, id: string, along: D1Statement[] = []): Promise<LoadedDay | null> {
   const db = c.env.DB;
+  const now = c.get('now');
+  const window = contactWindowStatements(db, now);
   const [day, openings, participants, ...rest] = await db.batch([
     db.prepare('SELECT * FROM cash_days WHERE id = ?1').bind(id),
     openingsStatement(db, JSON.stringify([id])),
     participantsOfDayStatement(db, id),
+    // Whoever looks at the day wants to know how the terminals stand: ask them to report.
+    ...window,
     ...along,
   ]);
+  const contact = contactFrom(rest.splice(0, window.length), now);
   const row = rowsOf<DayRow>(day)[0];
   if (!row) return null;
   if (c.get('terminal') !== null && row.closed_at !== null) {
@@ -73,7 +80,7 @@ async function loadDay(c: Ctx, id: string, along: D1Statement[] = []): Promise<L
   return {
     row,
     openings: rowsOf<OpeningRow>(openings),
-    terminals: statusesFrom(participants, row),
+    terminals: statusesFrom(participants, row, contact, c.get('terminal')),
     along: rest,
   };
 }

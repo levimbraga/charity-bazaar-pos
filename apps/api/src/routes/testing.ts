@@ -38,6 +38,7 @@ export async function resetDatabase(db: D1Like): Promise<void> {
   await db.batch([
     ...tables.map((table) => db.prepare(`DELETE FROM ${table}`)),
     db.prepare("UPDATE meta SET value = 1 WHERE key IN ('seq', 'config_seq')"),
+    db.prepare("UPDATE meta SET value = 0 WHERE key IN ('contact_since', 'contact_until')"),
     ...OFFICIAL_TIERS.map(([code, priceCents, color], index) =>
       db
         .prepare(

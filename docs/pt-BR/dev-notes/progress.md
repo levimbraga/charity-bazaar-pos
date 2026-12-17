@@ -403,7 +403,26 @@
   `SECURITY.md`, `CONTRIBUTING.md`, modelos de issue e CI (typecheck, lint, formatação e testes, sem segredos nem deploy).
 - Verificação: typecheck, lint, formatação, 750 testes (1 pulado), build e 42 de ponta a ponta; capturas (12 roteiros).
 
-## Estado atual (09/12/2026)
+## Produção nomeada, suporte técnico e limite do D1 (17/12/2026)
+
+- **Nome da produção (só registrado):** programa `caixa` (`https://caixa.<your-account>.workers.dev`) e banco
+  `caixa-bazar-production`, em `wrangler.example.jsonc`, no script de publicar, nos testes e nos manuais. Nada foi criado na
+  Cloudflare e a produção não foi publicada.
+- **Suporte técnico:** _Configurações → Suporte técnico_ no painel (nome, WhatsApp, horário, mostrar ligação), sincronizado
+  para os caixas. A tela **?** e o `/guia` mostram "Algo deu errado?" com o plano B (botões de valor, continuar sem
+  internet, outros caixas, caderno) e **Chamar no WhatsApp** com a mensagem "Bazar – problema no {caixa}: ". Sem contato:
+  "Fale com a coordenação do bazar". _Computadores_ diz onde configurar. Guia do operador com o plano B do caderno.
+- **Limite do D1 (82% no dia 8, no staging):** medido por `apps/api/test/suite-writes.ts`. Venda típica 18 → 11 linhas,
+  ciclo de sync sem novidade 1 → **0**, dia do bazar ~13 mil → **~4.400 linhas (4,4% do limite)**. Janela de contato no
+  lugar do "estou vivo" a cada ciclo; `idx_audit_at` removido; `sale_items` e `payments` `WITHOUT ROWID` (migration
+  `0004`). Limite atingido: o caixa continua vendendo e mostra "Os dados vão ser enviados mais tarde".
+- **Staging leve:** `pnpm test:staging` com 5 vendas; `pnpm measure:staging` pede para digitar `MEDIR`. Aviso no README e no
+  manual: não rodar testes pesados no staging em dia de bazar.
+- Verificação: format, lint, typecheck, 767 testes (1 pulado: 328 domínio + 182 API + 257 app), 45 de ponta a ponta
+  (novos: `suporte.spec.ts`, `limite-diario.spec.ts`) e build. Capturas refeitas com contato fictício; nova no README:
+  `16-something-went-wrong.png`. Guia impresso continua em uma folha A4 (saíram duas dúvidas menores para caber).
+
+## Estado atual (17/12/2026)
 
 - **Repositório público** em <https://github.com/levimbraga/charity-bazaar-pos>, com varredura de segredos, proteção
   contra envio de segredos e relato privado de vulnerabilidades ativos. O CI passa na `main`.
@@ -424,4 +443,5 @@
    (`open-questions.md`).
 3. **Prova da gráfica:** mandar a arte, receber a prova impressa e conferir medidas e leitura dos códigos.
 4. **Ensaio no bazar:** os três computadores no staging, com o kit impresso (`pnpm kit` com `STAGING_URL`).
-5. **Produção:** criar o banco, publicar, definir a senha, ligar os computadores e trocar o PIN (manual, seção 6).
+5. **Produção:** criar o banco `caixa-bazar-production`, publicar o programa `caixa`, definir a senha, ligar os
+   computadores, trocar o PIN e preencher o suporte técnico no painel (manual, seção 6).

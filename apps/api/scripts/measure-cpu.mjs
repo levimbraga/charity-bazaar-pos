@@ -5,6 +5,10 @@
 //
 // Only for staging: it links computers, makes about 1,000 sales and closes days.
 // It takes about 10 minutes, one request at a time.
+//
+// HEAVY: about 15,000 rows written to D1. The free limit (100,000 a day) is per
+// ACCOUNT, shared with production: it asks to type MEDIR, and never run it on a
+// day the bazaar is open. For a light check use `pnpm smoke` or `pnpm test:staging`.
 // It asks for the password of the panel (or reads it from the standard input),
 // sends the requests and reads the `cpuTime` of each one from `wrangler tail`.
 // The free plan stops a request that goes over 10 ms too often (error 1102).
@@ -113,8 +117,33 @@ async function readPassword() {
   return answer;
 }
 
+/** The word to type before the heavy measurement. */
+export const HEAVY_CONFIRMATION = 'MEDIR';
+
+export function confirmsHeavyRun(answer) {
+  return answer.trim() === HEAVY_CONFIRMATION;
+}
+
+async function confirmHeavyRun() {
+  if (!process.stdin.isTTY) {
+    throw new Error('Esta medição é pesada e só roda com uma pessoa no terminal. Nada foi feito.');
+  }
+  const rl = createInterface({ input: process.stdin, output: process.stdout });
+  const answer = await new Promise((resolve) =>
+    rl.question(
+      '\nEsta medição grava cerca de 15 mil linhas no banco. O limite gratuito do dia (100 mil) é da conta\n' +
+        'inteira e é dividido com a PRODUÇÃO. Não rode em dia de funcionamento do bazar.\n' +
+        `Digite ${HEAVY_CONFIRMATION} para continuar: `,
+      resolve,
+    ),
+  );
+  rl.close();
+  if (!confirmsHeavyRun(answer)) throw new Error('Cancelado. Nada foi enviado ao staging.');
+}
+
 async function main() {
   const origin = parseStaging(process.argv[2]);
+  await confirmHeavyRun();
   const password = await readPassword();
   const tail = openTail();
   const sent = new Map();

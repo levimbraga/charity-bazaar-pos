@@ -13,7 +13,7 @@ import { applyPushResults, readyBatch, recordFailure, unsentCount } from '../db/
 import { SETTING_KEYS, getSetting } from '../db/repo/settingsRepo';
 import { getIdentity, type Identity } from '../db/repo/terminalRepo';
 import { db } from '../db/schema';
-import { ApiError, api } from './api';
+import { ApiError, api, isDailyLimit } from './api';
 
 export interface SyncDeps {
   /** The terminal's (corrected) clock. */
@@ -118,7 +118,8 @@ export async function applyPull(response: PullResponse, now: ISODateTime): Promi
  * when it is ours: a proxy on the way says nothing about the operations.
  */
 function mayBeTheBatch(error: unknown): error is ApiError {
-  if (!(error instanceof ApiError)) return false;
+  // The database is resting until tomorrow: no operation is to blame.
+  if (!(error instanceof ApiError) || isDailyLimit(error)) return false;
   if (error.status >= 500 || error.status === 413) return true;
   return error.status === 400 && (error.code === 'invalid' || error.code === 'invalid_json');
 }

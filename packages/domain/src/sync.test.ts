@@ -50,6 +50,13 @@ describe('terminalReadiness', () => {
     expect(terminalReadiness(status({ lastSeenAt: null }), at(0))).toBe('stale');
   });
 
+  it('checking: asked to report a moment ago; it blocks a plain closing until it answers', () => {
+    const asked = status({ checking: true, lastSeenAt: at(-3 * 3_600_000) });
+    expect(terminalReadiness(asked, at(0))).toBe('checking');
+    expect(terminalReadiness({ ...asked, pendingCount: 2 }, at(0))).toBe('pending');
+    expect(closeBlockers([asked, status()], at(1_000))).toEqual([asked]);
+  });
+
   it('a terminal that closed the app with everything sent stays ready', () => {
     const left = status({ leftAt: at(1_000), lastSeenAt: at(1_000) });
     expect(terminalReadiness(left, at(3 * 3_600_000))).toBe('ready');

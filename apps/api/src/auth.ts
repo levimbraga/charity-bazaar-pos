@@ -1,4 +1,5 @@
 // Who is calling: a paired terminal (bearer token) or the admin (session cookie).
+import { CONTACT_REFRESH_MS } from '@charity-bazaar-pos/domain/sync';
 import { getCookie } from 'hono/cookie';
 import { createMiddleware } from 'hono/factory';
 import { sha256Hex } from './crypto';
@@ -24,19 +25,29 @@ function bearerToken(header: string | undefined): string | null {
   return match ? (match[1] as string) : null;
 }
 
-/** Sets `terminal`, `seq` and `configSeq`, and records the contact. Returns the refusal, if any. */
+/** Sets `terminal`, `seq` and `configSeq`, and records the contact when asked to. Returns the refusal, if any. */
 export async function authenticateTerminal(c: Ctx): Promise<Response | null> {
   const token = bearerToken(c.req.header('Authorization'));
   if (token === null) return fail(c, 401, 'unauthorized');
   const hash = await sha256Hex(token);
   const db = c.env.DB;
-  const [found, meta] = await db.batch([
+  const now = c.get('now');
+  const nowMs = Date.parse(now);
+  const [, found, meta] = await db.batch([
+    // The contact is written only while somebody looks at how the terminals stand
+    // (the contact window, repo.ts), and then at most every CONTACT_REFRESH_MS.
+    // A sync cycle with nothing new writes nothing: the free plan counts every row.
     db
       .prepare(
-        `UPDATE terminals SET last_seen_at = ?1 WHERE token_hash = ?2 AND active = 1
-         RETURNING ${TERMINAL_COLUMNS}`,
+        `UPDATE terminals SET last_seen_at = ?1
+         WHERE token_hash = ?2 AND active = 1
+           AND (last_seen_at IS NULL OR last_seen_at < ?3)
+           AND (SELECT value FROM meta WHERE key = 'contact_until') > ?4`,
       )
-      .bind(c.get('now'), hash),
+      .bind(now, hash, new Date(nowMs - CONTACT_REFRESH_MS).toISOString(), nowMs),
+    db
+      .prepare(`SELECT ${TERMINAL_COLUMNS} FROM terminals WHERE token_hash = ?1 AND active = 1`)
+      .bind(hash),
     db.prepare('SELECT key, value FROM meta'),
   ]);
   const terminal = rowsOf<TerminalRow>(found)[0];

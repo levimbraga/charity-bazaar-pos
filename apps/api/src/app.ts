@@ -10,6 +10,15 @@ import { pair } from './routes/pair';
 import { sync } from './routes/sync';
 import { testing } from './routes/testing';
 
+/**
+ * D1 answers "your daily limits have been exceeded" (the exact wording is not
+ * documented, so this looks for the words). Only the free plan has the limit.
+ */
+export function isDailyLimitError(error: unknown): boolean {
+  const message = error instanceof Error ? `${error.message} ${String(error.cause ?? '')}` : '';
+  return /\b(exceed(ed|s)?|quota)\b|daily limit|limit (reached|exceeded)/i.test(message);
+}
+
 export interface AppOptions {
   /** The server clock. Tests pass their own. */
   now?: () => ISODateTime;
@@ -49,6 +58,12 @@ export function createApp(options: AppOptions = {}): Hono<AppEnv> {
   app.onError((error, c) => {
     // A rule of the domain refused the data (a name too short, an amount out of range).
     if (error instanceof DomainError) return c.json({ error: 'invalid', detail: error.code }, 400);
+    // The free plan's daily limit of D1 (per account) was reached: queries fail until
+    // 00:00 UTC. The terminals keep selling and send later; they say so calmly.
+    if (isDailyLimitError(error)) {
+      console.error('D1 daily limit', error);
+      return c.json({ error: 'daily_limit' }, 503);
+    }
     console.error(error);
     return c.json({ error: 'internal' }, 500);
   });

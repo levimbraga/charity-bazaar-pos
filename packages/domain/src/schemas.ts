@@ -16,6 +16,12 @@ import {
 import { isCashDayId, isMonthKey } from './dates';
 import { MAX_DRAWER_CENTS, MAX_INPUT_CENTS } from './money';
 import {
+  SUPPORT_HOURS_MAX,
+  SUPPORT_NAME_MAX,
+  SUPPORT_PHONE_MAX,
+  isValidSupportPhone,
+} from './support';
+import {
   CANCEL_REASON_MAX,
   CANCEL_REASON_MIN,
   OPERATOR_NAME_MAX,
@@ -233,6 +239,19 @@ export const SettingsUpdateSchema = v.object({
   pin: v.optional(v.pipe(v.string(), v.regex(PIN_PATTERN))),
   storeName: v.optional(v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(STORE_NAME_MAX))),
   contacts: v.optional(v.object({ whatsapp: contact, facebook: contact, instagram: contact })),
+  support: v.optional(
+    v.object({
+      name: v.pipe(v.string(), v.trim(), v.maxLength(SUPPORT_NAME_MAX)),
+      whatsapp: v.pipe(
+        v.string(),
+        v.trim(),
+        v.maxLength(SUPPORT_PHONE_MAX),
+        v.check(isValidSupportPhone, 'support phone'),
+      ),
+      hours: v.pipe(v.string(), v.trim(), v.maxLength(SUPPORT_HOURS_MAX)),
+      showCall: v.boolean(),
+    }),
+  ),
   tagWidthMm: v.optional(
     v.pipe(v.number(), v.minValue(TAG_WIDTH_RANGE_MM.min), v.maxValue(TAG_WIDTH_RANGE_MM.max)),
   ),

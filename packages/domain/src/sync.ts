@@ -1,6 +1,7 @@
 // The contract between a terminal and the server. Pure types and rules: the
 // client (apps/web) and the Worker (apps/api) both import this file.
 import { checkSalesIntegrity, type DaySummary, type IntegrityProblem } from './closing';
+import type { SupportContact } from './support';
 import type {
   CashDay,
   CashDayId,
@@ -44,6 +45,20 @@ export const SALE_HOLD_MS = 15_000;
 export const TERMINAL_STALE_MS = 40_000;
 /** Background cycle while online. */
 export const SYNC_INTERVAL_MS = 10_000;
+/**
+ * The terminals record their contact only while somebody is looking at how they
+ * stand (closing screen, panel): a sync cycle with nothing new writes nothing
+ * (D1's free plan counts every row written, per account). Each look keeps the
+ * window open this long.
+ */
+export const CONTACT_WINDOW_MS = 2 * 60_000;
+/** Inside the window, a terminal writes its contact at most this often (half of TERMINAL_STALE_MS, give or take a cycle). */
+export const CONTACT_REFRESH_MS = 15_000;
+/**
+ * Right after a window opens, a terminal that has not reported yet is "conferindo",
+ * not "sem contato": it answers on its next cycle.
+ */
+export const CONTACT_CHECK_MS = 25_000;
 /** Longest wait between tries: what was not sent only exists on this computer. */
 export const SYNC_BACKOFF_MAX_MS = 60_000;
 /** Something waiting to be sent for this long gets a warning nobody misses. */
@@ -193,6 +208,8 @@ export interface SharedSettings {
   contacts: TagContacts;
   tagWidthMm: number;
   tagHeightMm: number;
+  /** Who to call when something breaks ("?" screen and printed guide). Empty by default. */
+  support: SupportContact;
 }
 
 export interface TagContacts {
@@ -264,6 +281,11 @@ export interface TerminalStatus {
    * but it may have been selling without internet: only a person knows.
    */
   absent: boolean;
+  /**
+   * Somebody just started looking and it has not reported since: it is asked to,
+   * and answers within a cycle. Optional only because older servers did not send it.
+   */
+  checking?: boolean;
 }
 
 /** Answer of `GET /api/days/:id/status`: the day and how each terminal stands. */
@@ -278,16 +300,18 @@ export interface DaySummaryResponse extends DayStatusResponse {
   summary: DaySummary;
 }
 
-export type TerminalReadiness = 'ready' | 'pending' | 'stale' | 'absent';
+export type TerminalReadiness = 'ready' | 'pending' | 'checking' | 'stale' | 'absent';
 
 /**
  * `ready`: nothing to send and either in contact right now or it left cleanly.
  * `pending`: it said it still has operations to send.
+ * `checking`: asked a moment ago to report; it answers within a cycle.
  * `stale`: no contact for a while and we cannot know what it holds.
  * `absent`: no contact at all on this day.
  */
 export function terminalReadiness(status: TerminalStatus, now: ISODateTime): TerminalReadiness {
   if (status.pendingCount > 0) return 'pending';
+  if (status.checking === true) return 'checking';
   if (status.absent) return 'absent';
   if (status.leftAt !== null && status.lastSeenAt !== null && status.leftAt >= status.lastSeenAt) {
     return 'ready';
@@ -306,7 +330,7 @@ export function closeBlockers(
 ): TerminalStatus[] {
   return statuses.filter((status) => {
     const readiness = terminalReadiness(status, now);
-    return readiness === 'pending' || readiness === 'stale';
+    return readiness === 'pending' || readiness === 'stale' || readiness === 'checking';
   });
 }
 

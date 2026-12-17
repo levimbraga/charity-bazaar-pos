@@ -3,6 +3,14 @@ import {
   ADMIN_PASSWORD_MAX,
   ADMIN_PASSWORD_MIN,
 } from '@charity-bazaar-pos/domain/schemas';
+import {
+  SUPPORT_HOURS_MAX,
+  SUPPORT_NAME_MAX,
+  SUPPORT_PHONE_MAX,
+  isValidSupportPhone,
+  supportOrEmpty,
+  type SupportContact,
+} from '@charity-bazaar-pos/domain/support';
 import { STORE_NAME_MAX } from '@charity-bazaar-pos/domain/sync';
 import { useId, useState, type FormEvent } from 'react';
 import { Button } from '../../components/Button';
@@ -278,6 +286,114 @@ function StoreNameForm({ current, onSaved }: { current: string; onSaved: () => v
   );
 }
 
+function SupportForm({ current, onSaved }: { current: SupportContact; onSaved: () => void }) {
+  const toast = useToast();
+  const nameId = useId();
+  const phoneId = useId();
+  const hoursId = useId();
+  const callId = useId();
+  const [contact, setContact] = useState(current);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const change = (changes: Partial<SupportContact>) => {
+    setContact((before) => ({ ...before, ...changes }));
+    setError(null);
+  };
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (busy) return;
+    if (!isValidSupportPhone(contact.whatsapp)) {
+      return setError(
+        'Escreva o WhatsApp com DDD, por exemplo (11) 90000-0000, ou deixe em branco.',
+      );
+    }
+    setBusy(true);
+    try {
+      await adminApi.updateSettings({ support: contact });
+      toast.show({
+        kind: 'success',
+        message: 'Contato salvo. Chega aos computadores do caixa em alguns segundos.',
+        durationMs: 7000,
+      });
+      onSaved();
+    } catch (failure) {
+      setError(adminErrorMessage(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const text = (
+    id: string,
+    label: string,
+    key: 'name' | 'whatsapp' | 'hours',
+    maxLength: number,
+    extra: { inputMode?: 'tel'; autoComplete?: string; hint?: string } = {},
+  ) => (
+    <div>
+      <label htmlFor={id} className="mb-1 block font-semibold">
+        {label}
+      </label>
+      <input
+        id={id}
+        type={key === 'whatsapp' ? 'tel' : 'text'}
+        inputMode={extra.inputMode}
+        autoComplete="off"
+        maxLength={maxLength}
+        value={contact[key]}
+        aria-invalid={key === 'whatsapp' && error ? true : undefined}
+        aria-describedby={extra.hint ? `${id}-hint` : undefined}
+        onChange={(event) => change({ [key]: event.target.value })}
+        className={fieldClass(key === 'whatsapp' && error !== null)}
+      />
+      {extra.hint && (
+        <p id={`${id}-hint`} className="mt-1 text-sm text-muted">
+          {extra.hint}
+        </p>
+      )}
+    </div>
+  );
+
+  return (
+    <Card title="Suporte técnico">
+      <p className="mb-3 text-slate-700">
+        Aparece na tela “?” de cada caixa, em “Algo deu errado?”, e no guia do operador impresso. Em
+        branco, a tela diz “Fale com a coordenação do bazar”.
+      </p>
+      <form onSubmit={(event) => void submit(event)} noValidate className="space-y-3">
+        <div className="grid gap-3 sm:grid-cols-2">
+          {text(nameId, 'Nome de quem atende', 'name', SUPPORT_NAME_MAX)}
+          {text(phoneId, 'WhatsApp (com DDD)', 'whatsapp', SUPPORT_PHONE_MAX, {
+            inputMode: 'tel',
+          })}
+        </div>
+        {text(hoursId, 'Horário (opcional)', 'hours', SUPPORT_HOURS_MAX, {
+          hint: 'Por exemplo: sábados, das 9h às 17h.',
+        })}
+        <label htmlFor={callId} className="flex min-h-12 items-center gap-3 font-semibold">
+          <input
+            id={callId}
+            type="checkbox"
+            checked={contact.showCall}
+            onChange={(event) => change({ showCall: event.target.checked })}
+            className="size-6"
+          />
+          Mostrar também o botão “Ligar”
+        </label>
+        {error && (
+          <p role="alert" className="font-semibold text-danger">
+            {error}
+          </p>
+        )}
+        <Button type="submit" variant="primary" disabled={busy}>
+          {busy ? 'Salvando…' : 'Salvar contato'}
+        </Button>
+      </form>
+    </Card>
+  );
+}
+
 export default function SettingsPage() {
   const { signOut } = useAdminSession();
   const query = useAdminData('settings', adminApi.settings);
@@ -289,6 +405,10 @@ export default function SettingsPage() {
           {({ settings }) => (
             <>
               <StoreNameForm current={settings.storeName} onSaved={() => void query.reload()} />
+              <SupportForm
+                current={supportOrEmpty(settings.support)}
+                onSaved={() => void query.reload()}
+              />
               <PinForm isDefault={settings.pinHash === ''} onSaved={() => void query.reload()} />
             </>
           )}

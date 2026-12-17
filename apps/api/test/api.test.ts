@@ -9,6 +9,7 @@ import { resetDatabase } from '../src/routes/testing';
 import { adminSuite } from './suite-admin';
 import { cutSuite } from './suite-cut';
 import { syncSuite } from './suite-sync';
+import { writesSuite } from './suite-writes';
 
 interface TestEnv {
   DB: D1Database;
@@ -47,6 +48,8 @@ describe('Workers runtime + D1', () => {
   syncSuite(() => db);
   adminSuite(() => db);
   cutSuite(() => db);
+  // Only here: the D1 of the Workers runtime reports rows_written, node:sqlite does not.
+  writesSuite(() => db);
 
   it('hashes a password with the full number of PBKDF2 iterations inside the runtime', async () => {
     const hash = await hashPassword('uma senha comprida');
